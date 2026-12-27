@@ -1,0 +1,414 @@
+@preconcurrency import CoreBluetooth
+import Foundation
+import Observation
+import SitBreakCore
+
+@Observable
+@MainActor
+final class MacUnlockClient: NSObject, MacUnlockTransport {
+    enum ConnectionState: Equatable, Sendable {
+        case idle, poweredOff, unauthorized, scanning, connecting, connected, outOfRange, writeFailed, unlocked
+    }
+
+    var state: ConnectionState = .idle {
+        didSet { onStateChanged?() }
+    }
+    var macStatus: String? {
+        didSet { onStateChanged?() }
+    }
+    var onBreakStarted: ((String) -> Void)?
+    var onUnlocked: (() -> Void)?
+    var onStateChanged: (() -> Void)?
+
+    private(set) var remoteStepTarget: Int?
+    private(set) var remoteAPTResetEnabled: Bool?
+    private(set) var remoteLiveSteps = 0
+    private(set) var remotePhase: SitBreakPhase = .idle
+    private var pendingConfigSteps: Int?
+    private var pendingConfigAPT: Bool?
+    enum OutboundCommand {
+        case unlock
+        case end
+        case start
+        case steps
+        case config
+    }
+    var inFlight: OutboundCommand?
+    var pendingStart: Data?
+    var pendingEnd: Data?
+    var pendingSteps: Data?
+    private var startAttempts = 0
+    private var remoteStatus: SitBreakBLEProtocol.StatusPayload?
+    private var labelTask: Task<Void, Never>?
+    private var labelGeneration = 0
+    private var lastAnnouncedBreakState: String?
+
+    var isConnected: Bool { state == .connected }
+
+    var breakDueAt: Date? {
+        guard let remoteStatus, remoteStatus.countsDownLocally, let startedAt = remoteStatus.startedAt else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: startedAt + remoteStatus.sitDuration)
+    }
+    var didUnlock: Bool { state == .unlocked }
+    var needsRetry: Bool { state == .outOfRange || state == .writeFailed }
+
+    var connectionLabel: String {
+        switch state {
+        case .idle: return "Mac idle"
+        case .poweredOff: return "Bluetooth off"
+        case .unauthorized: return "Bluetooth access denied"
+        case .scanning: return "Looking for Mac…"
+        case .connecting: return "Connecting…"
+        case .connected: return "Mac connected"
+        case .outOfRange: return "Mac out of range"
+        case .writeFailed: return "Unlock not sent"
+        case .unlocked: return "Unlock sent"
+        }
+    }
+
+    var central: CBCentralManager?
+    var peripheral: CBPeripheral?
+    var unlockCharacteristic: CBCharacteristic?
+    var statusCharacteristic: CBCharacteristic?
+    var pendingUnlock: Data?
+    var pendingConfig: Data?
+    var peekOnly = false
+    var keepAliveEnabled = false
+    var scanTask: Task<Void, Never>?
+    var didWriteUnlock = false
+
+    let serviceUUID = CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)
+    let unlockUUID = CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID)
+    let statusUUID = CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID)
+
+    @MainActor
+    override init() {
+        super.init()
+    }
+
+    func keepAlive() {
+        peekOnly = false
+        keepAliveEnabled = true
+        startCentralAndScan(timeout: 30)
+    }
+
+    func peekStatusWhileOpen() {
+        if keepAliveEnabled {
+            keepAlive()
+            return
+        }
+        peekOnly = true
+        didWriteUnlock = false
+        pendingUnlock = nil
+        startCentralAndScan(timeout: 8)
+    }
+
+    func prepareForBreak() {
+        peekOnly = false
+        keepAliveEnabled = true
+        didWriteUnlock = false
+        pendingUnlock = nil
+        startCentralAndScan(timeout: 20)
+    }
+
+    func sendUnlock(steps: Int, aptResetCompleted: Bool) {
+        pendingUnlock = SitBreakBLEProtocol.encodeUnlock(
+            .unlock(steps: steps, aptResetCompleted: aptResetCompleted)
+        )
+        peekOnly = false
+        flushPendingWrites()
+    }
+
+    func sendConfig(stepTarget: Int, aptResetEnabled: Bool) {
+        pendingConfigSteps = stepTarget
+        pendingConfigAPT = aptResetEnabled
+        pendingConfig = SitBreakBLEProtocol.encodeConfig(
+            .init(stepTarget: stepTarget, aptResetEnabled: aptResetEnabled)
+        )
+        flushPendingWrites()
+    }
+
+    func sendStartBreak() {
+        pendingEnd = nil
+        pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        startAttempts = 0
+        flushPendingWrites()
+    }
+
+    func sendEndBreak() {
+        pendingStart = nil
+        pendingSteps = nil
+        pendingEnd = SitBreakBLEProtocol.encodeEnd()
+        startAttempts = 0
+        flushPendingWrites()
+    }
+
+    func sendSteps(_ count: Int) {
+        pendingSteps = SitBreakBLEProtocol.encodeSteps(count)
+        flushPendingWrites()
+    }
+
+    func sleep() {
+        pendingUnlock = nil
+        pendingStart = nil
+        pendingEnd = nil
+        pendingSteps = nil
+        pendingConfig = nil
+        startAttempts = 0
+        peekOnly = false
+        keepAliveEnabled = false
+        scanTask?.cancel()
+        scanTask = nil
+        stopScan()
+        if let peripheral {
+            central?.cancelPeripheralConnection(peripheral)
+        }
+        peripheral = nil
+        unlockCharacteristic = nil
+        statusCharacteristic = nil
+        central?.delegate = nil
+        central = nil
+        clearRemoteStatus()
+        state = .idle
+    }
+
+    func startCentralAndScan(timeout: TimeInterval) {
+        scanTask?.cancel()
+        if central == nil {
+            central = CBCentralManager(delegate: self, queue: .main, options: nil)
+        } else {
+            scanIfPoweredOn()
+        }
+        scanTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(timeout))
+            guard let self, !Task.isCancelled else { return }
+            self.handleScanTimeout()
+        }
+    }
+
+    func scanIfPoweredOn() {
+        guard let central else { return }
+        switch central.state {
+        case .poweredOn:
+            if peripheral?.state == .connected, unlockCharacteristic != nil || statusCharacteristic != nil {
+                state = .connected
+                flushPendingWrites()
+                return
+            }
+            let known = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
+            if let first = known.first {
+                stopScan()
+                peripheral = first
+                first.delegate = self
+                state = .connecting
+                if first.state == .connected {
+                    first.discoverServices([serviceUUID])
+                } else {
+                    central.connect(first, options: nil)
+                }
+                return
+            }
+            state = .scanning
+            central.scanForPeripherals(withServices: [serviceUUID], options: nil)
+        case .poweredOff:
+            state = .poweredOff
+        case .unauthorized:
+            state = .unauthorized
+        default:
+            break
+        }
+    }
+
+    func handleScanTimeout() {
+        scanTask = nil
+        if state == .connected || state == .unlocked || state == .connecting {
+            return
+        }
+        stopScan()
+        if peekOnly, !keepAliveEnabled {
+            sleep()
+            return
+        }
+        if state != .unlocked {
+            state = .outOfRange
+        }
+        if keepAliveEnabled {
+            startCentralAndScan(timeout: 30)
+        }
+    }
+
+    func stopScan() {
+        central?.stopScan()
+    }
+
+    func writePendingUnlock() {
+        flushPendingWrites()
+    }
+
+    func flushPendingWrites() {
+        guard inFlight == nil else { return }
+        guard let peripheral, peripheral.state == .connected, let unlockCharacteristic else {
+            if pendingUnlock != nil || pendingEnd != nil || pendingStart != nil || pendingSteps != nil || pendingConfig != nil {
+                startCentralAndScan(timeout: 20)
+            }
+            return
+        }
+        if let pendingUnlock {
+            inFlight = .unlock
+            peripheral.writeValue(pendingUnlock, for: unlockCharacteristic, type: .withResponse)
+            return
+        }
+        if let pendingEnd {
+            inFlight = .end
+            peripheral.writeValue(pendingEnd, for: unlockCharacteristic, type: .withResponse)
+            return
+        }
+        if let pendingStart {
+            inFlight = .start
+            peripheral.writeValue(pendingStart, for: unlockCharacteristic, type: .withResponse)
+            return
+        }
+        if let pendingSteps {
+            inFlight = .steps
+            peripheral.writeValue(pendingSteps, for: unlockCharacteristic, type: .withResponse)
+            return
+        }
+        if let pendingConfig {
+            inFlight = .config
+            peripheral.writeValue(pendingConfig, for: unlockCharacteristic, type: .withResponse)
+        }
+    }
+
+    func finishWrite(failed: Bool) {
+        let command = inFlight
+        inFlight = nil
+        if failed {
+            if command == .unlock {
+                state = .writeFailed
+                return
+            }
+            if command == .steps {
+                pendingSteps = nil
+            } else if command == .start || command == .end {
+                startAttempts += 1
+                if startAttempts >= 3 {
+                    if command == .start { pendingStart = nil }
+                    if command == .end { pendingEnd = nil }
+                    startAttempts = 0
+                }
+            } else {
+                return
+            }
+            flushPendingWrites()
+            return
+        }
+        switch command {
+        case .unlock:
+            didWriteUnlock = true
+            pendingUnlock = nil
+            state = .unlocked
+            onUnlocked?()
+        case .end:
+            pendingEnd = nil
+            startAttempts = 0
+            if state != .unlocked {
+                state = .connected
+            }
+        case .start:
+            pendingStart = nil
+            startAttempts = 0
+            if state != .unlocked {
+                state = .connected
+            }
+        case .steps:
+            pendingSteps = nil
+            if state != .unlocked {
+                state = .connected
+            }
+        case .config:
+            pendingConfig = nil
+            if state != .unlocked {
+                state = .connected
+            }
+        case nil:
+            break
+        }
+        flushPendingWrites()
+    }
+
+    func applyStatus(_ payload: SitBreakBLEProtocol.StatusPayload) {
+        if payload.stepTarget == pendingConfigSteps {
+            pendingConfigSteps = nil
+        }
+        if payload.aptResetEnabled == pendingConfigAPT {
+            pendingConfigAPT = nil
+        }
+        if pendingConfigSteps == nil, remoteStepTarget != payload.stepTarget {
+            remoteStepTarget = payload.stepTarget
+        }
+        if pendingConfigAPT == nil, remoteAPTResetEnabled != payload.aptResetEnabled {
+            remoteAPTResetEnabled = payload.aptResetEnabled
+        }
+        remoteLiveSteps = payload.liveSteps
+        remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
+        remoteStatus = payload
+        let label = payload.companionLabel(at: Date())
+        if macStatus != label {
+            macStatus = label
+        } else {
+            onStateChanged?()
+        }
+        ensureLabelClock()
+        let stateValue = payload.state
+        let isBreak = stateValue == SitBreakPhase.dimRamp.rawValue
+            || stateValue == SitBreakPhase.activeBreak.rawValue
+        if isBreak, lastAnnouncedBreakState != stateValue {
+            lastAnnouncedBreakState = stateValue
+            onBreakStarted?(stateValue)
+        }
+        if !isBreak {
+            lastAnnouncedBreakState = nil
+        }
+    }
+
+    func clearRemoteStatus() {
+        remoteStatus = nil
+        remoteLiveSteps = 0
+        // Keep the last phase. A dropped link is not the Mac leaving the break.
+        labelGeneration += 1
+        labelTask?.cancel()
+        labelTask = nil
+        macStatus = nil
+        remoteStepTarget = nil
+        remoteAPTResetEnabled = nil
+    }
+
+    private func ensureLabelClock() {
+        guard remoteStatus?.countsDownLocally == true else {
+            labelGeneration += 1
+            labelTask?.cancel()
+            labelTask = nil
+            return
+        }
+        guard labelTask == nil else { return }
+        labelGeneration += 1
+        let generation = labelGeneration
+        labelTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let fraction = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1)
+                let delay = fraction == 0 ? 1 : (1 - fraction)
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, !Task.isCancelled, self.labelGeneration == generation else { return }
+                guard self.remoteStatus?.countsDownLocally == true else { break }
+                let label = self.remoteStatus?.companionLabel(at: Date())
+                if let label, self.macStatus != label {
+                    self.macStatus = label
+                }
+            }
+            guard let self, self.labelGeneration == generation else { return }
+            self.labelTask = nil
+        }
+    }
+}

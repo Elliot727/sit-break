@@ -1,0 +1,55 @@
+import SwiftUI
+
+struct MenuBarSettings: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Stepper(value: sitMinutes, in: 15...60, step: 5) {
+                LabeledContent("Sit", value: "\(model.settings.sitDurationMinutes) min")
+            }
+            Stepper(value: stepTarget, in: 50...500, step: 10) {
+                LabeledContent("Steps", value: "\(model.settings.stepTarget)")
+            }
+            Toggle("Posture reset", isOn: aptReset)
+        }
+        .font(.subheadline)
+        .foregroundStyle(SitBreakStyle.ink)
+        .tint(SitBreakStyle.cobalt)
+        .controlSize(.small)
+    }
+
+    private var sitMinutes: Binding<Int> {
+        Binding(
+            get: { model.settings.sitDurationMinutes },
+            set: { minutes in
+                var next = model.settings
+                next.sitDurationMinutes = minutes
+                model.settings = next
+            }
+        )
+    }
+
+    private var stepTarget: Binding<Int> {
+        Binding(
+            get: { model.settings.stepTarget },
+            set: { steps in
+                var next = model.settings
+                next.stepTarget = steps
+                model.settings = next
+            }
+        )
+    }
+
+    private var aptReset: Binding<Bool> {
+        Binding(
+            get: { model.settings.aptResetEnabled },
+            set: { enabled in
+                var next = model.settings
+                next.aptResetEnabled = enabled
+                next.aptResetDuration = 30
+                model.settings = next
+            }
+        )
+    }
+}

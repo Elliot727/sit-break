@@ -1,0 +1,110 @@
+import Foundation
+
+/// HID / session idle measurement used by the Mac sit timer.
+@MainActor
+public protocol IdleMeasuring: AnyObject {
+    func idleSeconds(now: Date) -> TimeInterval
+}
+
+/// Full-screen dim overlay while a break is active.
+@MainActor
+public protocol OverlayPresenting: AnyObject {
+    var onSkipHoldChanged: ((Bool) -> Void)? { get set }
+    var onSkipHoldCompleted: (() -> Void)? { get set }
+    func sync(
+        phase: SitBreakPhase,
+        dimProgress: Double,
+        skipHoldProgress: Double,
+        settings: SitBreakSettings,
+        skipHoldDuration: TimeInterval,
+        liveSteps: Int
+    )
+}
+
+/// Mac BLE peripheral: advertise SitBreak and accept UNLOCK / CONFIG / START writes.
+@MainActor
+public protocol BreakAdvertising: AnyObject {
+    /// Return true when the Mac accepts the unlock.
+    var onUnlock: ((SitBreakBLEProtocol.UnlockPayload) -> Bool)? { get set }
+    var onConfig: ((SitBreakBLEProtocol.ConfigPayload) -> Void)? { get set }
+    var onStart: (() -> Void)? { get set }
+    var onEnd: (() -> Void)? { get set }
+    var onSteps: ((Int) -> Void)? { get set }
+    func sync(status: SitBreakBLEProtocol.StatusPayload)
+}
+
+/// Local break-started alerts (Mac menu bar app or iOS companion).
+@MainActor
+public protocol BreakNotifying: AnyObject {
+    func requestPermission()
+    func notifyBreakStarted(stepTarget: Int)
+    /// Arms or clears the alert for the moment the sit countdown hits zero.
+    /// `nil` removes a pending alert. Passing a date replaces the pending one.
+    func scheduleBreakDue(at date: Date?, stepTarget: Int)
+    func clear()
+}
+
+/// Phone ↔ Watch link so a Mac break can open the Watch break screen.
+@MainActor
+public protocol CompanionLinking: AnyObject {
+    func activate()
+    func pingStartBreak()
+    func pingEndBreak()
+    func pingSteps(_ count: Int)
+    /// Tells the other device when the sit countdown hits zero. `nil` means not counting.
+    func pingBreakDue(_ date: Date?, stepTarget: Int)
+}
+
+/// iPhone / Watch BLE central talking to the Mac SitBreak service.
+@MainActor
+public protocol MacUnlockTransport: AnyObject {
+    var connectionLabel: String { get }
+    var macStatus: String? { get }
+    var remoteStepTarget: Int? { get }
+    var remoteAPTResetEnabled: Bool? { get }
+    var isConnected: Bool { get }
+    var didUnlock: Bool { get }
+    var needsRetry: Bool { get }
+    var remoteLiveSteps: Int { get }
+    var remotePhase: SitBreakPhase { get }
+    /// When the current sit hits its duration. Nil unless the Mac is counting down.
+    var breakDueAt: Date? { get }
+    var onBreakStarted: ((String) -> Void)? { get set }
+    var onUnlocked: (() -> Void)? { get set }
+    var onStateChanged: (() -> Void)? { get set }
+    func keepAlive()
+    func peekStatusWhileOpen()
+    func prepareForBreak()
+    func sendUnlock(steps: Int, aptResetCompleted: Bool)
+    func sendConfig(stepTarget: Int, aptResetEnabled: Bool)
+    func sendStartBreak()
+    func sendEndBreak()
+    func sendSteps(_ count: Int)
+    func sleep()
+}
+
+/// Live step counts for the walking phase.
+@MainActor
+public protocol StepCounting: AnyObject {
+    func updates(from start: Date) -> AsyncStream<Int>
+    /// Steps taken from `start` through now. This includes steps missed while live updates were stalled.
+    func cumulativeSteps(since start: Date) async -> Int
+    func stop()
+}
+
+/// watchOS self-care extended runtime for an in-progress break.
+@MainActor
+public protocol ExtendedRuntimeRunning: AnyObject {
+    var onExpired: (() -> Void)? { get set }
+    func startFromUserAction()
+    func invalidate()
+}
+
+/// Companion walking / APT / unlock flow.
+public enum CompanionBreakPhase: Equatable, Sendable {
+    case idle
+    case walking
+    case aptReset
+    case sending
+    case complete
+}

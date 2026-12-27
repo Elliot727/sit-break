@@ -1,0 +1,113 @@
+# Sit Break
+
+Native Swift menu bar app for macOS, with an iPhone app and an Apple Watch companion. You sit, the Mac locks, and you walk to unlock it. No backend and no extra hardware.
+
+Defaults are a 30-minute sit, 150 steps, and a 30-second posture reset. The menu bar can change the sit (15–60 minutes, step 5) and the step target (50–500, step 10), and can turn the posture reset off.
+
+The Watch app is embedded in SitBreakIOS. Running SitBreakIOS from Xcode onto a paired iPhone also installs SitBreakWatch. The phone and the Watch each talk to the Mac over CoreBluetooth. The phone and Watch talk to each other over WatchConnectivity.
+
+## Open in Xcode
+
+Linux CI and cloud agents cannot run `xcodebuild`.
+
+```bash
+git clone https://github.com/Elliot727/sit-break.git
+cd sit-break
+open SitBreak.xcodeproj
+```
+
+This is a normal Xcode project. Each app folder is a synchronized group, so a new Swift file in `SitBreakMac`, `SitBreakIOS`, or `SitBreakWatch` is part of that target. Do not generate the project.
+
+Signing: **SitBreakMac**, **SitBreakIOS**, and **SitBreakWatch** → Signing & Capabilities → your team.
+
+| Target | Bundle ID |
+| --- | --- |
+| SitBreakMac | `com.madebyelliot.SitBreak` |
+| SitBreakIOS | `com.madebyelliot.SitBreak.ios` |
+| SitBreakWatch | `com.madebyelliot.SitBreak.ios.watchkitapp` |
+
+Watch `WKCompanionAppBundleIdentifier` is `com.madebyelliot.SitBreak.ios`.
+
+### Run Mac
+
+Scheme **SitBreakMac**, destination **My Mac**, Run. Grant Bluetooth. It is a menu bar app (`LSUIElement`, no Dock icon).
+
+App Sandbox is off (`com.apple.security.app-sandbox` = false). Idle monitoring and the all-Spaces lock screen cannot run sandboxed. `com.apple.security.device.bluetooth` stays on for CoreBluetooth advertising.
+
+The Mac advertises the SitBreak service while the menu bar app is running and Bluetooth is on.
+
+### Run iPhone (installs Watch)
+
+1. Pair Apple Watch with the iPhone.
+2. Scheme **SitBreakIOS**, destination your iPhone.
+3. Run. Xcode installs SitBreak on the phone and SitBreakWatch on the paired Watch.
+4. Grant Motion and Bluetooth on the iPhone, and on the Watch when that app first opens.
+
+To debug the Watch alone: scheme **SitBreakWatch**, destination the paired Watch or a watchOS simulator.
+
+Package tests:
+
+```bash
+cd SitBreakCore && swift test
+```
+
+## What the apps do
+
+The Mac counts active sitting. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. Time away from the keyboard does not count as sitting.
+
+Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
+
+Start a break from the menu bar, the iPhone, or the Watch. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
+
+The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. The phone also sends that time to the Watch, so the Watch does not wait on a slow queued message. A dropped Bluetooth link does not cancel an alert that is already set.
+
+## Layout
+
+```
+SitBreakCore/                 Swift package (no UI frameworks)
+SitBreakMac/                  macOS 14+ menu bar (App, Design, Features, Models, Services, Resources)
+SitBreakIOS/                  iOS 17+ (embeds Watch; App, Design, Features, Models, Services, Resources)
+SitBreakWatch/                watchOS 10+ companion, same folder split as iOS
+SitBreak.xcodeproj            native Xcode project (folder-synchronized targets)
+scripts/generate-app-icons.py cobalt ring on the paper app icon
+```
+
+## SitBreakCore
+
+| Type | Role |
+| --- | --- |
+| `SitBreakEngine` | Pause-aware sit state machine. Inject `SitBreakClock` / `ManualClock`. |
+| `SitBreakPhase` | `idle`, `sitting`, `approachingLock`, `dimRamp`, `activeBreak`, `skipped` |
+| `SitBreakSettings` | Defaults: sit 30m, 150 steps, posture reset on for 30s |
+| `DailyTallyStore` | Mac `recordHit()` and `recordSkip()` |
+| `SitBreakBLEProtocol` | Locked UUIDs and the binary packet codec |
+| `BreakAlertPlanner` | When the phone or Watch should schedule, fire, or clear the stand alert |
+
+## BLE
+
+Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. The phone and Watch write commands. Every packet starts with a kind byte. Multi-byte numbers are little-endian. Status is 17 bytes: phase, flags (paused, posture reset), remaining snapshot, step target, live steps, sit duration, and `startedAt` as unix seconds (`0` means none). Companions tick the countdown from `startedAt` and do not move that anchor.
+
+| Kind | Byte | Bytes | Who writes it |
+| --- | --- | --- | --- |
+| status | 1 | 17 | Mac notifies |
+| start | 2 | 1 | Phone or Watch |
+| unlock | 3 | 4 | Phone or Watch |
+| config | 4 | 4 | Phone or Watch |
+| end | 5 | 1 | Codec only. Companions do not end a break |
+| steps | 6 | 3 | Phone or Watch |
+
+| | UUID |
+| --- | --- |
+| Service | `A15B1701-5B17-4AE0-9A4E-53495442524B` |
+| Command (write) | `A15B1702-5B17-4AE0-9A4E-53495442524B` |
+| Status (read + notify) | `A15B1703-5B17-4AE0-9A4E-53495442524B` |
+
+The advert is the service UUID only. A local name plus this 128-bit UUID does not fit in a 31-byte advert.
+
+## Privacy strings
+
+- **Mac, iOS, Watch:** `NSBluetoothAlwaysUsageDescription`
+- **iOS and Watch:** `NSMotionUsageDescription` (pedometer)
+- **iOS:** `UIBackgroundModes` = `bluetooth-central`. Restore id `sitbreak.ios.central`
+- **Watch:** `WKBackgroundModes` = `self-care`. `WKRunsIndependentlyOfCompanionApp`. Extended runtime session is self-care. The Watch does not restore Bluetooth state
+- **Mac:** `LSUIElement`. `NSBluetoothPeripheralUsageDescription`. App Sandbox off

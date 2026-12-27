@@ -1,0 +1,123 @@
+import XCTest
+@testable import SitBreakCore
+
+final class SitBreakBLEProtocolTests: XCTestCase {
+    func testUnlockCodecRoundTrip() throws {
+        let payload = UnlockPayload.unlock(steps: 150, aptResetCompleted: true)
+        let data = SitBreakBLEProtocol.encodeUnlock(payload)
+        XCTAssertEqual(Array(data), [3, 150, 0, 1])
+        let decoded = try SitBreakBLEProtocol.decodeUnlock(data)
+        XCTAssertEqual(decoded, payload)
+        XCTAssertEqual(decoded.command, "UNLOCK")
+        XCTAssertEqual(decoded.steps, 150)
+        XCTAssertTrue(decoded.aptResetCompleted)
+    }
+
+    func testUnlockWithoutAPT() throws {
+        let payload = UnlockPayload(steps: 162, aptResetCompleted: false)
+        let decoded = try SitBreakBLEProtocol.decodeUnlock(SitBreakBLEProtocol.encodeUnlock(payload))
+        XCTAssertEqual(decoded.steps, 162)
+        XCTAssertFalse(decoded.aptResetCompleted)
+    }
+
+    func testStatusCodecRoundTrip() throws {
+        let payload = StatusPayload(
+            phase: .sitting,
+            remainingSeconds: 84,
+            paused: false,
+            stepTarget: 150,
+            aptResetEnabled: true,
+            liveSteps: 40
+        )
+        let data = SitBreakBLEProtocol.encodeStatus(payload)
+        XCTAssertEqual(data.count, 17)
+        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
+        XCTAssertEqual(decoded, payload)
+        XCTAssertEqual(decoded.companionLabel, "Sitting 1:24")
+        XCTAssertEqual(decoded.liveSteps, 40)
+    }
+
+    func testStatusLabels() {
+        XCTAssertEqual(StatusPayload(phase: .idle).companionLabel, "Idle")
+        XCTAssertEqual(StatusPayload(phase: .activeBreak).companionLabel, "On a break")
+        XCTAssertEqual(
+            StatusPayload(phase: .sitting, remainingSeconds: 60, paused: true).companionLabel,
+            "Paused 1:00"
+        )
+    }
+
+    func testCountdownUsesAdvertisedStart() {
+        let start: TimeInterval = 1_700_000_000
+        let payload = StatusPayload(
+            phase: .sitting,
+            remainingSeconds: 1_800,
+            startedAt: start,
+            sitDuration: 1_800
+        )
+        let later = Date(timeIntervalSince1970: start + 90)
+        XCTAssertEqual(payload.remaining(at: later), 1_710)
+        XCTAssertEqual(payload.companionLabel(at: later), "Sitting 28:30")
+        XCTAssertTrue(payload.countsDownLocally)
+
+        var paused = payload
+        paused.paused = true
+        paused.remainingSeconds = 1_000
+        XCTAssertEqual(paused.remaining(at: later), 1_000)
+        XCTAssertEqual(paused.companionLabel(at: later), "Paused 16:40")
+        XCTAssertFalse(paused.countsDownLocally)
+    }
+
+    func testStatusWithoutStartTimeStaysFrozen() throws {
+        let payload = StatusPayload(
+            phase: .sitting,
+            remainingSeconds: 84,
+            stepTarget: 150,
+            liveSteps: 12
+        )
+        let decoded = try SitBreakBLEProtocol.decodeStatus(SitBreakBLEProtocol.encodeStatus(payload))
+        XCTAssertNil(decoded.startedAt)
+        XCTAssertEqual(decoded.sitDuration, 1_800)
+        XCTAssertEqual(decoded.liveSteps, 12)
+        XCTAssertEqual(decoded.remaining(at: Date()), 84)
+        XCTAssertFalse(decoded.countsDownLocally)
+    }
+
+    func testCommandPacketsAreSmall() throws {
+        let start = SitBreakBLEProtocol.encodeStart(.init())
+        XCTAssertEqual(Array(start), [2])
+        XCTAssertEqual(try SitBreakBLEProtocol.decodeStart(start).command, "START")
+
+        let end = SitBreakBLEProtocol.encodeEnd()
+        XCTAssertEqual(Array(end), [5])
+        XCTAssertNoThrow(try SitBreakBLEProtocol.decodeEnd(end))
+
+        let steps = SitBreakBLEProtocol.encodeSteps(1500)
+        XCTAssertEqual(Array(steps), [6, 220, 5])
+        XCTAssertEqual(try SitBreakBLEProtocol.decodeSteps(steps), 1500)
+
+        let config = SitBreakBLEProtocol.ConfigPayload(stepTarget: 200, aptResetEnabled: false)
+        let encodedConfig = SitBreakBLEProtocol.encodeConfig(config)
+        XCTAssertEqual(encodedConfig.count, 4)
+        let decoded = try SitBreakBLEProtocol.decodeConfig(encodedConfig)
+        XCTAssertEqual(decoded, config)
+        XCTAssertEqual(decoded.command, "CONFIG")
+    }
+
+    func testRejectsTruncatedPackets() {
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeUnlock(Data([0x53, 0x42])))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(Data([1])))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeSteps(Data([6, 1])))
+        let unlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(unlock))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeEnd(Data([2])))
+    }
+
+    func testStableUUIDsMatchWatchCompanion() {
+        XCTAssertEqual(SitBreakBLEProtocol.serviceUUIDString, "A15B1701-5B17-4AE0-9A4E-53495442524B")
+        XCTAssertEqual(SitBreakBLEProtocol.unlockCharacteristicUUIDString, "A15B1702-5B17-4AE0-9A4E-53495442524B")
+        XCTAssertEqual(SitBreakBLEProtocol.statusCharacteristicUUIDString, "A15B1703-5B17-4AE0-9A4E-53495442524B")
+        XCTAssertEqual(SitBreakBLEProtocol.serviceUUID.uuidString, SitBreakBLEProtocol.serviceUUIDString)
+        XCTAssertEqual(SitBreakBLEProtocol.unlockCharacteristicUUID.uuidString, SitBreakBLEProtocol.unlockCharacteristicUUIDString)
+        XCTAssertEqual(SitBreakBLEProtocol.statusCharacteristicUUID.uuidString, SitBreakBLEProtocol.statusCharacteristicUUIDString)
+    }
+}

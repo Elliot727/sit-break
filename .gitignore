@@ -1,0 +1,16 @@
+.DS_Store
+/.build
+/SitBreakCore/.build
+/SitBreakCore/.swiftpm
+*.xcodeproj/xcuserdata
+*.xcodeproj/project.xcworkspace/xcuserdata
+DerivedData
+.swiftpm
+xcuserdata
+*.xcuserstate
+.env
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM

@@ -1,0 +1,211 @@
+import Foundation
+import SitBreakCore
+@preconcurrency import UserNotifications
+@preconcurrency import WatchConnectivity
+
+@MainActor
+final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCenterDelegate, WCSessionDelegate {
+    let session: BreakSessionModel
+
+    private var ready = false
+    private var queued: [[String: Any]] = []
+    private var latestContext: [String: Any]?
+    private var nextBreakID = 0
+    /// Break id from the watch that this phone is currently in, if the watch started it.
+    private var openPeerBreakID = 0
+    /// Highest break id from the watch that this phone has already ended.
+    private var closedPeerBreakID = 0
+
+    @MainActor
+    override init() {
+        let session = BreakSessionModel()
+        self.session = session
+        super.init()
+        session.attachCompanion(self)
+        session.onIdleAppear()
+    }
+
+    func activate() {
+        UNUserNotificationCenter.current().delegate = self
+        IOSBreakNotifier().requestPermission()
+        guard WCSession.isSupported() else { return }
+        let wc = WCSession.default
+        wc.delegate = self
+        wc.activate()
+    }
+
+    func pingStartBreak() {
+        nextBreakID += 1
+        send(event: "startBreak", breakID: nextBreakID)
+        // Replaces a due context. The watch treats this as the break starting now.
+        storeContext(event: "startBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: nextBreakID)
+    }
+
+    func pingEndBreak() {
+        if openPeerBreakID > closedPeerBreakID {
+            closedPeerBreakID = openPeerBreakID
+        }
+        send(event: "endBreak", breakID: nextBreakID)
+        storeContext(event: "endBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: nextBreakID)
+    }
+
+    func pingSteps(_ count: Int) {
+        send(event: "steps", count: count, breakID: nextBreakID)
+    }
+
+    func pingBreakDue(_ date: Date?, stepTarget: Int) {
+        if let date {
+            storeContext(event: "breakDue", dueAt: date.timeIntervalSince1970, stepTarget: stepTarget, breakID: nextBreakID)
+        } else {
+            storeContext(event: "breakDueClear", dueAt: nil, stepTarget: stepTarget, breakID: nextBreakID)
+        }
+    }
+
+    /// Latest sit state for the watch. Application context replaces the queue, so a
+    /// sleeping watch still gets the current due time instead of a delayed user-info transfer.
+    private func storeContext(event: String, dueAt: TimeInterval?, stepTarget: Int, breakID: Int) {
+        var context: [String: Any] = [
+            "event": event,
+            "breakID": breakID,
+            "stepTarget": stepTarget,
+            "sentAt": Date().timeIntervalSince1970
+        ]
+        if let dueAt {
+            context["dueAt"] = dueAt
+        }
+        latestContext = context
+        pushStoredContext()
+    }
+
+    private func pushStoredContext() {
+        guard ready, WCSession.isSupported(), let latestContext else { return }
+        try? WCSession.default.updateApplicationContext(latestContext)
+    }
+
+    private func send(event: String, count: Int? = nil, breakID: Int) {
+        var payload: [String: Any] = ["event": event, "breakID": breakID]
+        if let count {
+            payload["count"] = count
+        }
+        guard WCSession.isSupported() else { return }
+        queued.append(payload)
+        flushQueued()
+    }
+
+    private func flushQueued() {
+        guard ready else { return }
+        let wc = WCSession.default
+        let batch = queued
+        queued.removeAll()
+        for payload in batch {
+            if wc.isReachable {
+                wc.sendMessage(payload, replyHandler: nil) { _ in
+                    WCSession.default.transferUserInfo(payload)
+                }
+            } else {
+                wc.transferUserInfo(payload)
+            }
+        }
+    }
+
+    private func handle(event: String?, count: Int, breakID: Int) {
+        if event == "endBreak" {
+            if breakID > closedPeerBreakID {
+                closedPeerBreakID = breakID
+            }
+            session.cancelBreak(fromRemote: true)
+            return
+        }
+        if breakID > 0, breakID <= closedPeerBreakID {
+            return
+        }
+        switch event {
+        case "startBreak":
+            if breakID > openPeerBreakID {
+                openPeerBreakID = breakID
+            }
+            session.startBreak(fromRemote: true, relayToMac: true)
+        case "steps":
+            session.adoptSteps(count)
+        default:
+            break
+        }
+    }
+
+    func handleNotificationAction(_ identifier: String) {
+        switch identifier {
+        case IOSBreakNotifier.startBreakAction, UNNotificationDefaultActionIdentifier:
+            session.startBreak()
+        case IOSBreakNotifier.openWatchAction:
+            pingStartBreak()
+        default:
+            break
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .list])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let identifier = response.actionIdentifier
+        completionHandler()
+        Task { @MainActor in
+            self.handleNotificationAction(identifier)
+        }
+    }
+
+    nonisolated func session(
+        _ session: WCSession,
+        activationDidCompleteWith activationState: WCSessionActivationState,
+        error: Error?
+    ) {
+        let isReady = activationState == .activated
+        Task { @MainActor in
+            self.ready = isReady
+            self.flushQueued()
+            if isReady {
+                self.pushStoredContext()
+            }
+        }
+    }
+
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
+        Task { @MainActor in
+            self.ready = false
+        }
+    }
+
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        Task { @MainActor in
+            self.ready = false
+            WCSession.default.activate()
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        let event = message["event"] as? String
+        let count = message["count"] as? Int ?? 0
+        let breakID = message["breakID"] as? Int ?? 0
+        Task { @MainActor in
+            self.handle(event: event, count: count, breakID: breakID)
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        let event = userInfo["event"] as? String
+        let count = userInfo["count"] as? Int ?? 0
+        let breakID = userInfo["breakID"] as? Int ?? 0
+        Task { @MainActor in
+            self.handle(event: event, count: count, breakID: breakID)
+        }
+    }
+}
