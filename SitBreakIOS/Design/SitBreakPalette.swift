@@ -15,4 +15,6 @@ enum SitBreakStyle {
     static let surface = Color.white
     /// #E8E6DF
     static let hairline = Color(red: 232 / 255, green: 230 / 255, blue: 223 / 255)
+    /// #C4C1B8 quiet ring track. The hairline disappears on the paper canvas.
+    static let track = Color(red: 196 / 255, green: 193 / 255, blue: 184 / 255)
 }

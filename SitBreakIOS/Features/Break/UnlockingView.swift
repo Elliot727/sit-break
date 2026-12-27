@@ -19,9 +19,14 @@ struct UnlockingView: View {
                     .padding(.top, 12)
                 }
             } else {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(SitBreakStyle.cobalt)
+                VStack(spacing: 14) {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(SitBreakStyle.cobalt)
+                    Text("Unlocking Mac")
+                        .font(.subheadline)
+                        .foregroundStyle(SitBreakStyle.secondaryInk)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

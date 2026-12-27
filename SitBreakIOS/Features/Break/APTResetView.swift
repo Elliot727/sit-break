@@ -13,16 +13,18 @@ struct APTResetView: View {
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
-                .padding(.top, 8)
+                .padding(.top, 10)
                 .padding(.horizontal, 12)
             Spacer(minLength: 0)
             Button("Skip") {
                 session.skipPosture()
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(SitBreakStyle.cobalt)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .padding(.vertical, 14)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle(radius: 12))
+            .tint(SitBreakStyle.cobalt)
             .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

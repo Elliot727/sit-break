@@ -4,7 +4,13 @@ struct BreakView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            PhoneHeader(
+                presence: MacPresence(
+                    isConnected: session.isConnected,
+                    connectionLabel: session.connectionLabel
+                )
+            )
             switch session.phase {
             case .idle:
                 EmptyView()

@@ -6,36 +6,28 @@ struct IdleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                ConnectionStatus(
-                    presence: MacPresence(
-                        isConnected: session.isConnected,
-                        connectionLabel: session.connectionLabel
-                    )
-                )
-                Spacer()
-                Button {
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.body)
-                        .foregroundStyle(SitBreakStyle.secondaryInk)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
+            PhoneHeader(
+                presence: MacPresence(
+                    isConnected: session.isConnected,
+                    connectionLabel: session.connectionLabel
+                ),
+                showsSettings: true
+            ) {
+                showSettings = true
             }
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 8) {
-                Text(session.countdownText)
-                    .font(.system(size: 76, weight: .regular).monospacedDigit())
-                    .foregroundStyle(SitBreakStyle.ink)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
+            VStack(spacing: 10) {
+                if session.countdownText != "—" {
+                    Text(session.countdownText)
+                        .font(.system(size: 76, weight: .regular).monospacedDigit())
+                        .foregroundStyle(SitBreakStyle.ink)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                }
                 Text("\(session.settings.stepTarget) steps to unlock")
-                    .font(.subheadline)
+                    .font(.title3)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }
 

@@ -27,6 +27,29 @@ enum MacPresence: Equatable {
     }
 }
 
+struct PhoneHeader: View {
+    var presence: MacPresence
+    var showsSettings = false
+    var onSettings: () -> Void = {}
+
+    var body: some View {
+        HStack {
+            ConnectionStatus(presence: presence)
+            Spacer()
+            if showsSettings {
+                Button(action: onSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.body)
+                        .foregroundStyle(SitBreakStyle.secondaryInk)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
+            }
+        }
+    }
+}
+
 struct ConnectionStatus: View {
     var presence: MacPresence
     @State private var dimmed = false

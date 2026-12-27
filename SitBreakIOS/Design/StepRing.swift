@@ -8,10 +8,10 @@ struct StepRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(SitBreakStyle.hairline, lineWidth: 12)
+                .stroke(SitBreakStyle.track, lineWidth: 10)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeOut(duration: 0.25), value: progress)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
