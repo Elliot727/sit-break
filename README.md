@@ -8,8 +8,6 @@ The Watch app is embedded in SitBreakIOS. Running SitBreakIOS from Xcode onto a 
 
 ## Open in Xcode
 
-Linux CI and cloud agents cannot run `xcodebuild`.
-
 ```bash
 git clone https://github.com/Elliot727/sit-break.git
 cd sit-break
@@ -18,7 +16,7 @@ open SitBreak.xcodeproj
 
 This is a normal Xcode project. Each app folder is a synchronized group, so a new Swift file in `SitBreakMac`, `SitBreakIOS`, or `SitBreakWatch` is part of that target. Do not generate the project.
 
-Signing: **SitBreakMac**, **SitBreakIOS**, and **SitBreakWatch** → Signing & Capabilities → your team.
+Signing: **SitBreakMac**, **SitBreakIOS**, and **SitBreakWatch** → Signing & Capabilities → your team. Change the `com.madebyelliot` prefix to your own on all three bundle IDs, and keep the Watch companion ID equal to the iPhone bundle ID.
 
 | Target | Bundle ID |
 | --- | --- |
@@ -111,3 +109,7 @@ The advert is the service UUID only. A local name plus this 128-bit UUID does no
 - **iOS:** `UIBackgroundModes` = `bluetooth-central`. Restore id `sitbreak.ios.central`
 - **Watch:** `WKBackgroundModes` = `self-care`. `WKRunsIndependentlyOfCompanionApp`. Extended runtime session is self-care. The Watch does not restore Bluetooth state
 - **Mac:** `LSUIElement`. `NSBluetoothPeripheralUsageDescription`. App Sandbox off
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Elliot Silver.
