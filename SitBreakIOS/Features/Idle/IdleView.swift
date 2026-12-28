@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct IdleView: View {
@@ -20,12 +21,12 @@ struct IdleView: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 10) {
+            VStack(spacing: SitBreakSpace.md) {
                 if session.countdownText != "—" {
                     Text(session.countdownText)
-                        .font(.system(size: 76, weight: .regular).monospacedDigit())
+                        .font(SitBreakFont.phoneHero)
                         .foregroundStyle(SitBreakStyle.ink)
-                        .minimumScaleFactor(0.5)
+                        .minimumScaleFactor(SitBreakLayout.minScale)
                         .lineLimit(1)
                 }
                 Text("\(session.settings.stepTarget) steps to unlock")
@@ -36,14 +37,14 @@ struct IdleView: View {
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, SitBreakSpace.sm)
                 }
                 if notifications.status == .denied {
                     Text("Notifications are off.")
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, SitBreakSpace.sm)
                 }
             }
 
@@ -53,9 +54,9 @@ struct IdleView: View {
                 session.startBreak()
             }
             .disabled(!session.canStartBreak)
-            .padding(.bottom, 8)
+            .padding(.bottom, SitBreakSpace.sm)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, SitBreakSpace.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

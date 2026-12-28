@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct PostureSettingsSheet: View {
@@ -8,17 +9,17 @@ struct PostureSettingsSheet: View {
             Text("Settings")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(SitBreakStyle.ink)
-                .padding(.horizontal, 20)
-                .padding(.top, 28)
+                .padding(.horizontal, SitBreakSpace.xl)
+                .padding(.top, SitBreakSpace.xxl)
             Toggle("Posture reset", isOn: posture)
                 .tint(SitBreakStyle.cobalt)
-                .padding(.horizontal, 20)
-                .padding(.top, 22)
+                .padding(.horizontal, SitBreakSpace.xl)
+                .padding(.top, SitBreakSpace.xl)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SitBreakStyle.surface)
-        .presentationDetents([.height(168)])
+        .presentationDetents([.height(SitBreakLayout.sheet)])
         .presentationDragIndicator(.visible)
         .presentationBackground(SitBreakStyle.surface)
         .preferredColorScheme(.light)

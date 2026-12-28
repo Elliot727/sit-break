@@ -1,10 +1,11 @@
+import SitBreakCore
 import SwiftUI
 
 struct MenuBarSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.sm) {
             Stepper(value: sitMinutes, in: 15...60, step: 5) {
                 LabeledContent("Sit", value: "\(model.settings.sitDurationMinutes) min")
             }

@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct MenuBarView: View {
@@ -5,7 +6,7 @@ struct MenuBarView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.lg) {
             MenuBarHeader(model: model)
             Text(model.phoneLinkLine)
                 .font(.subheadline)
@@ -25,9 +26,9 @@ struct MenuBarView: View {
             .foregroundStyle(SitBreakStyle.secondaryInk)
             .keyboardShortcut("q")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(width: 280)
+        .padding(.horizontal, SitBreakSpace.lg)
+        .padding(.vertical, SitBreakSpace.lg)
+        .frame(width: SitBreakLayout.menuWidth)
         .tint(SitBreakStyle.cobalt)
         .preferredColorScheme(.light)
         .background(SitBreakStyle.canvas)
@@ -36,6 +37,6 @@ struct MenuBarView: View {
     private var hairline: some View {
         Rectangle()
             .fill(SitBreakStyle.hairline)
-            .frame(height: 1)
+            .frame(height: SitBreakSpace.hairline)
     }
 }

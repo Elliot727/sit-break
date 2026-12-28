@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct BreakCompleteView: View {
@@ -13,7 +14,7 @@ struct BreakCompleteView: View {
             PrimaryBreakButton(title: "Done") {
                 session.finishAndSleep()
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, SitBreakSpace.sm)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

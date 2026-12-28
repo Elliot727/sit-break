@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct BreakView: View {
@@ -24,7 +25,7 @@ struct BreakView: View {
                 BreakCompleteView(session: session)
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, SitBreakSpace.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)

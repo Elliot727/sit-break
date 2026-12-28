@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 enum MacPresence: Equatable {
@@ -57,7 +58,7 @@ struct PhoneHeader: View {
                     Image(systemName: "gearshape")
                         .font(.body)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
-                        .frame(width: 44, height: 44)
+                        .frame(width: SitBreakLayout.hit, height: SitBreakLayout.hit)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Settings")
@@ -71,7 +72,7 @@ struct ConnectionStatus: View {
     @State private var dimmed = false
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: SitBreakSpace.sm) {
             marker
             Text(presence.title)
                 .font(.subheadline)
@@ -91,17 +92,17 @@ struct ConnectionStatus: View {
         case .online:
             Circle()
                 .fill(SitBreakStyle.unlocked)
-                .frame(width: 6, height: 6)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         case .searching:
             Circle()
                 .fill(SitBreakStyle.secondaryInk)
-                .frame(width: 6, height: 6)
-                .opacity(dimmed ? 0.2 : 1)
-                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: dimmed)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
+                .opacity(dimmed ? SitBreakLayout.dimmed : 1)
+                .animation(.easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true), value: dimmed)
         case .offline, .bluetoothOff, .bluetoothDenied:
             Circle()
-                .stroke(SitBreakStyle.secondaryInk, lineWidth: 1)
-                .frame(width: 6, height: 6)
+                .stroke(SitBreakStyle.secondaryInk, lineWidth: SitBreakSpace.hairline)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         }
     }
 }

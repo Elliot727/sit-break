@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct IdleView: View {
@@ -12,15 +13,15 @@ struct IdleView: View {
                 )
             )
             .frame(maxWidth: .infinity)
-            .padding(.top, 2)
+            .padding(.top, SitBreakSpace.xs)
 
             Spacer(minLength: 0)
 
             Text(session.todayLine)
-                .font(.system(size: 17, weight: .medium).monospacedDigit())
+                .font(SitBreakFont.tally)
                 .foregroundStyle(SitBreakStyle.ink)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(SitBreakLayout.minScale)
                 .lineLimit(2)
 
             Spacer(minLength: 0)

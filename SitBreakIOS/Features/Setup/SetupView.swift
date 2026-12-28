@@ -1,4 +1,5 @@
 import CoreBluetooth
+import SitBreakCore
 import SwiftUI
 import UserNotifications
 
@@ -10,8 +11,8 @@ struct SetupView: View {
     @State private var notifications = NotificationAccess()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.xxl) {
+            VStack(alignment: .leading, spacing: SitBreakSpace.sm) {
                 Text("Link your Mac")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(SitBreakStyle.ink)
@@ -21,7 +22,7 @@ struct SetupView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: SitBreakSpace.lg) {
                 SetupRow(title: "Bluetooth", detail: bluetoothDetail)
                 SetupRow(title: "Motion", detail: motionDetail)
                 SetupRow(title: "Notifications", detail: notificationDetail)
@@ -34,9 +35,9 @@ struct SetupView: View {
                 performAction()
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 36)
-        .padding(.bottom, 16)
+        .padding(.horizontal, SitBreakSpace.xl)
+        .padding(.top, SitBreakSpace.xxl)
+        .padding(.bottom, SitBreakSpace.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .onAppear {
@@ -134,7 +135,7 @@ private struct SetupRow: View {
             Text(title)
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.ink)
-            Spacer(minLength: 12)
+            Spacer(minLength: SitBreakSpace.md)
             Text(detail)
                 .font(.body)
                 .foregroundStyle(detail == "Linked" || detail == "On" ? SitBreakStyle.unlocked : SitBreakStyle.secondaryInk)

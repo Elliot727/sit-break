@@ -1,4 +1,5 @@
 import AppKit
+import SitBreakCore
 import SwiftUI
 
 /// Opaque paper lock screen. A vibrancy blur sits under the type and drops it below WCAG.
@@ -21,7 +22,8 @@ final class OverlayWindow: NSWindow {
         setFrameOrigin(screen.frame.origin)
         setContentSize(screen.frame.size)
         isOpaque = true
-        backgroundColor = NSColor(srgbRed: 247 / 255, green: 246 / 255, blue: 242 / 255, alpha: 1)
+        let paper = SitBreakColor.canvas
+        backgroundColor = NSColor(srgbRed: paper.red, green: paper.green, blue: paper.blue, alpha: paper.alpha)
         hasShadow = false
         ignoresMouseEvents = false
         acceptsMouseMovedEvents = true

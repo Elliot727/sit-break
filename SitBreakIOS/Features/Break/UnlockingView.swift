@@ -1,10 +1,11 @@
+import SitBreakCore
 import SwiftUI
 
 struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: SitBreakSpace.md) {
             if session.needsRetry || !session.isConnected {
                 Text("\(session.steps) steps done")
                     .font(.title2.weight(.medium).monospacedDigit())
@@ -16,10 +17,10 @@ struct UnlockingView: View {
                     PrimaryBreakButton(title: "Send Unlock") {
                         session.retryUnlock()
                     }
-                    .padding(.top, 12)
+                    .padding(.top, SitBreakSpace.md)
                 }
             } else {
-                VStack(spacing: 14) {
+                VStack(spacing: SitBreakSpace.lg) {
                     ProgressView()
                         .controlSize(.large)
                         .tint(SitBreakStyle.cobalt)

@@ -1,10 +1,11 @@
+import SitBreakCore
 import SwiftUI
 
 struct WalkingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: SitBreakSpace.xs) {
             StepRing(
                 progress: session.stepProgress,
                 steps: session.steps,
@@ -13,14 +14,14 @@ struct WalkingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let note = walkNote {
                 Text(note)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(SitBreakFont.status)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }
 #if targetEnvironment(simulator)
             Button("Add 10 steps") {
                 session.debugAddSteps()
             }
-            .font(.system(size: 10))
+            .font(SitBreakFont.cue)
             .foregroundStyle(SitBreakStyle.secondaryInk)
 #endif
         }
