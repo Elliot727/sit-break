@@ -48,7 +48,6 @@ final class WatchBreakNotifier: BreakNotifying {
         content.title = "Time to stand"
         content.body = "\(stepTarget) steps to unlock"
         content.sound = .default
-        content.interruptionLevel = .timeSensitive
         return content
     }
 }

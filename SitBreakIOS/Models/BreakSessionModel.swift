@@ -97,6 +97,7 @@ final class BreakSessionModel {
             }
         }
         notifier.requestPermission()
+        (notifier as? IOSBreakNotifier)?.rearmStoredAlert()
         syncBLE()
     }
 

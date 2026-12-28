@@ -39,7 +39,7 @@ The Mac advertises the SitBreak service while the menu bar app is running and Bl
 1. Pair Apple Watch with the iPhone.
 2. Scheme **SitBreakIOS**, destination your iPhone.
 3. Run. Xcode installs SitBreak on the phone and SitBreakWatch on the paired Watch.
-4. Grant Motion and Bluetooth on the iPhone, and on the Watch when that app first opens.
+4. On first launch the iPhone asks for Bluetooth, then Motion, then Notifications, and shows whether the Mac is linked. The Watch asks for Motion and Bluetooth the first time that app opens.
 
 To debug the Watch alone: scheme **SitBreakWatch**, destination the paired Watch or a watchOS simulator.
 
@@ -57,7 +57,9 @@ Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a
 
 Start a break from the menu bar, the iPhone, or the Watch. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
 
-The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. The phone also sends that time to the Watch, so the Watch does not wait on a slow queued message. A dropped Bluetooth link does not cancel an alert that is already set.
+The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Sit Break is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
+
+The Mac menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
 
 ## Layout
 

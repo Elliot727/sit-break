@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var menuBarTitle: String = "30:00"
     /// Set when the Mac cannot advertise. The menu shows this instead of the sit status.
     private(set) var radioNote: String?
+    /// True while the iPhone or Watch is connected over Bluetooth.
+    private(set) var phoneLinked = false
     private(set) var menuSymbol: String = "timer"
     var onInterfaceChange: (() -> Void)?
     var settings: SitBreakSettings {
@@ -61,6 +63,13 @@ final class AppModel {
         if isBreakActive { return 1 }
         let remaining = max(0, duration - engine.accumulatedActiveSit)
         return min(1, max(0, 1 - (remaining / duration)))
+    }
+
+    /// Plain pairing line for the menu. The header already names a radio failure.
+    var phoneLinkLine: String {
+        if radioNote != nil { return "iPhone not linked" }
+        if phoneLinked { return "iPhone linked" }
+        return "Open Sit Break on your iPhone"
     }
 
     var statusText: String {
@@ -126,6 +135,9 @@ final class AppModel {
         }
         peripheral.onRadioChange = { [weak self] note in
             self?.radioNote = note
+        }
+        peripheral.onPhoneLink = { [weak self] linked in
+            self?.phoneLinked = linked
         }
         notifier.requestPermission()
         countdownText = Self.format(loaded.sitDuration)

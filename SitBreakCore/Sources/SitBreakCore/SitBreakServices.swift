@@ -32,6 +32,8 @@ public protocol BreakAdvertising: AnyObject {
     var onSteps: ((Int) -> Void)? { get set }
     /// `nil` when the radio is on. Otherwise a short reason the Mac cannot advertise.
     var onRadioChange: ((String?) -> Void)? { get set }
+    /// True while an iPhone or Watch is subscribed to status.
+    var onPhoneLink: ((Bool) -> Void)? { get set }
     func sync(status: SitBreakBLEProtocol.StatusPayload)
 }
 
