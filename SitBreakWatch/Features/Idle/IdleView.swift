@@ -1,10 +1,11 @@
+import SitBreakCore
 import SwiftUI
 
 struct IdleView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: SitBreakSpace.none) {
             ConnectionStatus(
                 presence: MacPresence(
                     isConnected: session.isConnected,
@@ -12,18 +13,18 @@ struct IdleView: View {
                 )
             )
             .frame(maxWidth: .infinity)
-            .padding(.top, 2)
+            .padding(.top, SitBreakSpace.xxs)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
 
             Text(session.todayLine)
-                .font(.system(size: 17, weight: .medium).monospacedDigit())
+                .font(SitBreakFont.tally)
                 .foregroundStyle(SitBreakStyle.ink)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(SitBreakLayout.minScaleWatch)
                 .lineLimit(2)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
 
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()

@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct SkipHoldControl: View {
@@ -12,12 +13,12 @@ struct SkipHoldControl: View {
 
     var body: some View {
         let shown = max(progress, localProgress)
-        VStack(spacing: 8) {
+        VStack(spacing: SitBreakSpace.sm) {
             Text("Hold to skip")
                 .font(.body)
-                .foregroundStyle(Color(red: 58 / 255, green: 60 / 255, blue: 66 / 255))
+                .foregroundStyle(SitBreakStyle.caption)
             Capsule()
-                .fill(Color(red: 110 / 255, green: 112 / 255, blue: 118 / 255))
+                .fill(SitBreakStyle.lockTrack)
                 .overlay(alignment: .leading) {
                     GeometryReader { geo in
                         Capsule()
@@ -25,13 +26,13 @@ struct SkipHoldControl: View {
                             .frame(width: max(0, geo.size.width * shown))
                     }
                 }
-                .frame(height: 8)
+                .frame(height: SitBreakLayout.skipBar)
                 .clipShape(Capsule())
             Text("\(Int((shown * holdSeconds).rounded()))s")
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(Color(red: 58 / 255, green: 60 / 255, blue: 66 / 255))
+                .foregroundStyle(SitBreakStyle.caption)
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, SitBreakSpace.xl)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .gesture(

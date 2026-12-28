@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct IdleView: View {
@@ -7,7 +8,7 @@ struct IdleView: View {
     @State private var notifications = NotificationAccess()
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: SitBreakSpace.none) {
             PhoneHeader(
                 presence: MacPresence(
                     isConnected: session.isConnected,
@@ -18,14 +19,14 @@ struct IdleView: View {
                 showSettings = true
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
 
-            VStack(spacing: 10) {
+            VStack(spacing: SitBreakSpace.m) {
                 if session.countdownText != "—" {
                     Text(session.countdownText)
-                        .font(.system(size: 76, weight: .regular).monospacedDigit())
+                        .font(SitBreakFont.phoneHero)
                         .foregroundStyle(SitBreakStyle.ink)
-                        .minimumScaleFactor(0.5)
+                        .minimumScaleFactor(SitBreakLayout.minScaleHero)
                         .lineLimit(1)
                 }
                 Text("\(session.settings.stepTarget) steps to unlock")
@@ -36,26 +37,26 @@ struct IdleView: View {
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, SitBreakSpace.s)
                 }
                 if notifications.status == .denied {
                     Text("Notifications are off.")
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, SitBreakSpace.s)
                 }
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
 
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()
             }
             .disabled(!session.canStartBreak)
-            .padding(.bottom, 8)
+            .padding(.bottom, SitBreakSpace.sm)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, SitBreakSpace.screen)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

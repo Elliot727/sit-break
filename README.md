@@ -63,6 +63,8 @@ The Mac menu says “iPhone linked” while a phone or Watch is connected, and �
 
 ## Layout
 
+Spacing, type sizes, radii, and colors live in `SitBreakMetrics` (`SitBreakSpace`, `SitBreakType`, `SitBreakRadius`, `SitBreakLayout`, `SitBreakColor`). Each app turns those into SwiftUI in `SitBreakStyle` and `SitBreakFont`. Sit length, step target, and the skip hold stay in `SitBreakSettings`.
+
 ```
 SitBreakCore/                 Swift package (no UI frameworks)
 SitBreakMac/                  macOS 14+ menu bar (App, Design, Features, Models, Services, Resources)
@@ -82,6 +84,7 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 | `DailyTallyStore` | Mac `recordHit()` and `recordSkip()` |
 | `SitBreakBLEProtocol` | Locked UUIDs and the binary packet codec |
 | `BreakAlertPlanner` | When the phone or Watch should schedule, fire, or clear the stand alert |
+| `SitBreakMetrics` | Shared spacing, type, radii, layout sizes, and sRGB colors |
 
 ## BLE
 

@@ -1,20 +1,25 @@
+import SitBreakCore
 import SwiftUI
 
+extension Color {
+    init(_ rgba: SitBreakRGBA) {
+        self.init(red: rgba.red, green: rgba.green, blue: rgba.blue, opacity: rgba.alpha)
+    }
+}
+
 enum SitBreakStyle {
-    /// #F7F6F2
-    static let canvas = Color(red: 247 / 255, green: 246 / 255, blue: 242 / 255)
-    /// #141518
-    static let ink = Color(red: 20 / 255, green: 21 / 255, blue: 24 / 255)
-    /// #62656E
-    static let secondaryInk = Color(red: 98 / 255, green: 101 / 255, blue: 110 / 255)
-    /// #1D5BFF
-    static let cobalt = Color(red: 29 / 255, green: 91 / 255, blue: 255 / 255)
-    /// #15803D
-    static let unlocked = Color(red: 21 / 255, green: 128 / 255, blue: 61 / 255)
-    /// #FFFFFF
+    static let canvas = Color(SitBreakColor.canvas)
+    static let ink = Color(SitBreakColor.ink)
+    static let secondaryInk = Color(SitBreakColor.secondary)
+    static let cobalt = Color(SitBreakColor.cobalt)
+    static let unlocked = Color(SitBreakColor.unlocked)
     static let surface = Color.white
-    /// #E8E6DF
-    static let hairline = Color(red: 232 / 255, green: 230 / 255, blue: 223 / 255)
-    /// #C4C1B8 quiet ring track. The hairline disappears on the paper canvas.
-    static let track = Color(red: 196 / 255, green: 193 / 255, blue: 184 / 255)
+    static let hairline = Color(SitBreakColor.hairline)
+    static let track = Color(SitBreakColor.track)
+}
+
+enum SitBreakFont {
+    static let phoneHero = Font.system(size: SitBreakType.phoneHero, weight: .regular).monospacedDigit()
+    static let ringSteps = Font.system(size: SitBreakType.phoneRing, weight: .medium).monospacedDigit()
+    static let ringTarget = Font.system(size: SitBreakType.ringTarget, weight: .regular).monospacedDigit()
 }

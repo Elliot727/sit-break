@@ -1,18 +1,19 @@
+import SitBreakCore
 import SwiftUI
 
 struct MenuBarHeader: View {
     var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.xs) {
             Text(model.radioNote ?? model.statusText)
                 .font(.subheadline)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
             Text(hero)
-                .font(.system(size: 44, weight: .regular).monospacedDigit())
+                .font(SitBreakFont.menuHero)
                 .foregroundStyle(SitBreakStyle.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(SitBreakLayout.minScaleMenu)
             Text(subtitle)
                 .font(.subheadline)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
@@ -25,8 +26,8 @@ struct MenuBarHeader: View {
                             .frame(width: max(0, geo.size.width * progress))
                     }
                 }
-                .frame(height: 3)
-                .padding(.top, 10)
+                .frame(height: SitBreakLayout.menuProgress)
+                .padding(.top, SitBreakSpace.m)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

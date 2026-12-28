@@ -1,19 +1,20 @@
+import SitBreakCore
 import SwiftUI
 
 struct APTResetView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: SitBreakSpace.xs) {
             Text("\(session.aptSecondsRemaining)")
-                .font(.system(size: 46, weight: .medium).monospacedDigit())
+                .font(SitBreakFont.countdown)
                 .foregroundStyle(SitBreakStyle.ink)
             Text(session.currentCue)
-                .font(.system(size: 12))
+                .font(SitBreakFont.cue)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(SitBreakLayout.minScalePosture)
             Button("Skip") {
                 session.skipPosture()
             }

@@ -4,34 +4,29 @@ import SwiftUI
 struct OverlayView: View {
     var model: OverlayModel
 
-    /// #3A3C42 on #F7F6F2 is 10.2:1.
-    private let caption = Color(red: 58 / 255, green: 60 / 255, blue: 66 / 255)
-    /// #6E7076 on #F7F6F2 is 4.6:1. The ink arc on this track is 3.7:1.
-    private let track = Color(red: 110 / 255, green: 112 / 255, blue: 118 / 255)
-
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        VStack(spacing: SitBreakSpace.none) {
+            Spacer(minLength: SitBreakSpace.none)
             stepRing
-                .frame(width: 280, height: 280)
+                .frame(width: SitBreakLayout.lockRing, height: SitBreakLayout.lockRing)
             if model.settings.aptResetEnabled {
                 let seconds = Int(model.settings.aptResetDuration.rounded())
                 Text("Then \(seconds)s posture")
                     .font(.title3)
-                    .foregroundStyle(caption)
-                    .padding(.top, 18)
+                    .foregroundStyle(SitBreakStyle.caption)
+                    .padding(.top, SitBreakSpace.ringGap)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
             SkipHoldControl(
                 progress: model.skipHoldProgress,
                 holdSeconds: model.skipHoldDuration,
                 onHoldChanged: { model.onSkipHoldChanged?($0) },
                 onHoldCompleted: { model.onSkipHoldCompleted?() }
             )
-            .frame(maxWidth: 320)
-            .padding(.bottom, 28)
+            .frame(maxWidth: SitBreakLayout.skipMaxWidth)
+            .padding(.bottom, SitBreakSpace.huge)
         }
-        .padding(.horizontal, 32)
+        .padding(.horizontal, SitBreakSpace.page)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .contentShape(Rectangle())
@@ -46,23 +41,23 @@ struct OverlayView: View {
     private var stepRing: some View {
         ZStack {
             Circle()
-                .stroke(track, lineWidth: 12)
+                .stroke(SitBreakStyle.lockTrack, lineWidth: SitBreakLayout.lockRingStroke)
             Circle()
                 .trim(from: 0, to: stepProgress)
-                .stroke(SitBreakStyle.ink, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.25), value: stepProgress)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                .stroke(SitBreakStyle.ink, style: StrokeStyle(lineWidth: SitBreakLayout.lockRingStroke, lineCap: .round))
+                .rotationEffect(.degrees(SitBreakLayout.ringStart))
+                .animation(.easeOut(duration: SitBreakLayout.ringMotion), value: stepProgress)
+            HStack(alignment: .firstTextBaseline, spacing: SitBreakSpace.sm) {
                 Text("\(model.liveSteps)")
-                    .font(.system(size: 64, weight: .medium).monospacedDigit())
+                    .font(SitBreakFont.lockSteps)
                     .foregroundStyle(SitBreakStyle.ink)
                 Text("/ \(model.settings.stepTarget)")
-                    .font(.system(size: 24, weight: .regular).monospacedDigit())
-                    .foregroundStyle(caption)
+                    .font(SitBreakFont.lockTarget)
+                    .foregroundStyle(SitBreakStyle.caption)
             }
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(SitBreakLayout.minScaleHero)
             .lineLimit(1)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, SitBreakSpace.huge)
         }
     }
 }

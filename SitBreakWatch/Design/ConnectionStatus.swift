@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 enum MacPresence: Equatable {
@@ -48,10 +49,10 @@ struct ConnectionStatus: View {
     @State private var dimmed = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: SitBreakSpace.xs) {
             marker
             Text(presence.title)
-                .font(.system(size: 11, weight: .medium))
+                .font(SitBreakFont.status)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
         }
         .accessibilityElement(children: .combine)
@@ -68,17 +69,17 @@ struct ConnectionStatus: View {
         case .online:
             Circle()
                 .fill(SitBreakStyle.unlocked)
-                .frame(width: 5, height: 5)
+                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
         case .searching:
             Circle()
                 .fill(SitBreakStyle.secondaryInk)
-                .frame(width: 5, height: 5)
-                .opacity(dimmed ? 0.2 : 1)
-                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: dimmed)
+                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
+                .opacity(dimmed ? SitBreakLayout.dimmed : 1)
+                .animation(.easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true), value: dimmed)
         case .offline, .bluetoothOff, .bluetoothDenied:
             Circle()
-                .stroke(SitBreakStyle.secondaryInk, lineWidth: 1)
-                .frame(width: 5, height: 5)
+                .stroke(SitBreakStyle.secondaryInk, lineWidth: SitBreakSpace.hairline)
+                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
         }
     }
 }

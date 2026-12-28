@@ -1,15 +1,16 @@
+import SitBreakCore
 import SwiftUI
 
 struct MenuBarActions: View {
     var model: AppModel
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: SitBreakSpace.xxs) {
             Button("Start Break") {
                 model.startBreakNow()
             }
             .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 8))
+            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.menu))
             .disabled(model.isBreakActive)
             .keyboardShortcut("b")
 

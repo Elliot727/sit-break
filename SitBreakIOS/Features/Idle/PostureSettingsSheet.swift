@@ -1,24 +1,25 @@
+import SitBreakCore
 import SwiftUI
 
 struct PostureSettingsSheet: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.none) {
             Text("Settings")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(SitBreakStyle.ink)
-                .padding(.horizontal, 20)
-                .padding(.top, 28)
+                .padding(.horizontal, SitBreakSpace.xxl)
+                .padding(.top, SitBreakSpace.huge)
             Toggle("Posture reset", isOn: posture)
                 .tint(SitBreakStyle.cobalt)
-                .padding(.horizontal, 20)
-                .padding(.top, 22)
-            Spacer(minLength: 0)
+                .padding(.horizontal, SitBreakSpace.xxl)
+                .padding(.top, SitBreakSpace.sheetGap)
+            Spacer(minLength: SitBreakSpace.none)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SitBreakStyle.surface)
-        .presentationDetents([.height(168)])
+        .presentationDetents([.height(SitBreakLayout.settingsSheet)])
         .presentationDragIndicator(.visible)
         .presentationBackground(SitBreakStyle.surface)
         .preferredColorScheme(.light)

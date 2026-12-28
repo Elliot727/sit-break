@@ -1,4 +1,5 @@
 import CoreBluetooth
+import SitBreakCore
 import SwiftUI
 import UserNotifications
 
@@ -10,8 +11,8 @@ struct SetupView: View {
     @State private var notifications = NotificationAccess()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.huge) {
+            VStack(alignment: .leading, spacing: SitBreakSpace.sm) {
                 Text("Link your Mac")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(SitBreakStyle.ink)
@@ -21,22 +22,22 @@ struct SetupView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: SitBreakSpace.xl) {
                 SetupRow(title: "Bluetooth", detail: bluetoothDetail)
                 SetupRow(title: "Motion", detail: motionDetail)
                 SetupRow(title: "Notifications", detail: notificationDetail)
                 SetupRow(title: "Mac", detail: macDetail)
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: SitBreakSpace.none)
 
             PrimaryBreakButton(title: actionTitle) {
                 performAction()
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 36)
-        .padding(.bottom, 16)
+        .padding(.horizontal, SitBreakSpace.screen)
+        .padding(.top, SitBreakSpace.setupTop)
+        .padding(.bottom, SitBreakSpace.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .onAppear {
@@ -134,7 +135,7 @@ private struct SetupRow: View {
             Text(title)
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.ink)
-            Spacer(minLength: 12)
+            Spacer(minLength: SitBreakSpace.l)
             Text(detail)
                 .font(.body)
                 .foregroundStyle(detail == "Linked" || detail == "On" ? SitBreakStyle.unlocked : SitBreakStyle.secondaryInk)

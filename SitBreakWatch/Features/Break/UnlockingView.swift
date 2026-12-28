@@ -1,16 +1,17 @@
+import SitBreakCore
 import SwiftUI
 
 struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: SitBreakSpace.s) {
             if session.needsRetry || !session.isConnected {
                 Text("\(session.steps) steps done · walk near Mac")
-                    .font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .font(SitBreakFont.unlock)
                     .foregroundStyle(SitBreakStyle.ink)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(SitBreakLayout.minScaleWatch)
                 if session.needsRetry {
                     PrimaryBreakButton(title: "Unlock") {
                         session.retryUnlock()

@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct StepRing: View {
@@ -8,23 +9,23 @@ struct StepRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(SitBreakStyle.track, lineWidth: 10)
+                .stroke(SitBreakStyle.track, lineWidth: SitBreakLayout.phoneRingStroke)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.25), value: progress)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: SitBreakLayout.phoneRingStroke, lineCap: .round))
+                .rotationEffect(.degrees(SitBreakLayout.ringStart))
+                .animation(.easeOut(duration: SitBreakLayout.ringMotion), value: progress)
+            HStack(alignment: .firstTextBaseline, spacing: SitBreakSpace.s) {
                 Text("\(steps)")
-                    .font(.system(size: 56, weight: .medium).monospacedDigit())
+                    .font(SitBreakFont.ringSteps)
                     .foregroundStyle(SitBreakStyle.ink)
                 Text("/ \(target)")
-                    .font(.system(size: 22, weight: .regular).monospacedDigit())
+                    .font(SitBreakFont.ringTarget)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }
-            .minimumScaleFactor(0.4)
+            .minimumScaleFactor(SitBreakLayout.minScaleTight)
             .lineLimit(1)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, SitBreakSpace.huge)
         }
         .aspectRatio(1, contentMode: .fit)
     }

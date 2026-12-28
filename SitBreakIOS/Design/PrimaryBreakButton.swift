@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct PrimaryBreakButton: View {
@@ -9,10 +10,10 @@ struct PrimaryBreakButton: View {
             Text(title)
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
+                .padding(.vertical, SitBreakSpace.xl)
         }
         .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.control))
         .tint(SitBreakStyle.cobalt)
     }
 }
