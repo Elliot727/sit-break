@@ -53,6 +53,10 @@ final class BreakSessionModel {
         }
     }
 
+    var canStartBreak: Bool {
+        !MacPresence(isConnected: isConnected, connectionLabel: connectionLabel).blocksNewBreak
+    }
+
     var stepProgress: Double {
         guard settings.stepTarget > 0 else { return 0 }
         return min(1, Double(steps) / Double(settings.stepTarget))
@@ -220,6 +224,7 @@ final class BreakSessionModel {
             if tellMac { ble.sendStartBreak() }
             return
         }
+        guard canStartBreak else { return }
         hapticPlayed = false
         countedBreak = false
         aptResetCompleted = false

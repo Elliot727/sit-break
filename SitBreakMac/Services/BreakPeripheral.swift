@@ -12,6 +12,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     var onStart: (() -> Void)?
     var onEnd: (() -> Void)?
     var onSteps: ((Int) -> Void)?
+    var onRadioChange: ((String?) -> Void)?
 
     private var manager: CBPeripheralManager!
     private var unlockCharacteristic: CBMutableCharacteristic?
@@ -89,11 +90,22 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     private func handleManagerState(_ peripheral: CBPeripheralManager) {
         log.info("Bluetooth state \(peripheral.state.rawValue)")
         if peripheral.state == .poweredOn {
+            onRadioChange?(nil)
             rebuildService()
         } else {
             serviceReady = false
             if peripheral.isAdvertising {
                 peripheral.stopAdvertising()
+            }
+            switch peripheral.state {
+            case .poweredOff:
+                onRadioChange?("Bluetooth is off")
+            case .unauthorized:
+                onRadioChange?("Bluetooth is blocked")
+            case .unsupported:
+                onRadioChange?("No Bluetooth on this Mac")
+            default:
+                onRadioChange?("Bluetooth is unavailable")
             }
         }
     }

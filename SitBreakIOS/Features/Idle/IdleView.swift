@@ -36,6 +36,7 @@ struct IdleView: View {
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()
             }
+            .disabled(!session.canStartBreak)
             .padding(.bottom, 8)
         }
         .padding(.horizontal, 24)

@@ -11,8 +11,8 @@ struct WalkingView: View {
                 target: session.settings.stepTarget
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel) == .offline {
-                Text("Out of range")
+            if let note = walkNote {
+                Text(note)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }
@@ -25,5 +25,14 @@ struct WalkingView: View {
 #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var walkNote: String? {
+        switch MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel) {
+        case .offline: "Out of range"
+        case .bluetoothOff: "Bluetooth off"
+        case .bluetoothDenied: "Bluetooth blocked"
+        case .online, .searching: nil
+        }
     }
 }

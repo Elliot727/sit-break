@@ -5,7 +5,7 @@ struct MenuBarHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(model.statusText)
+            Text(model.radioNote ?? model.statusText)
                 .font(.subheadline)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
             Text(hero)
