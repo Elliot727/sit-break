@@ -9,18 +9,42 @@ final class IOSBreakNotifier: BreakNotifying {
     static let openWatchAction = "sitbreak.openWatch"
     static let requestIdentifier = "sitbreak.ios.break-started"
     static let dueIdentifier = "sitbreak.ios.break-due"
+    private static let dueKey = "sitbreak.ios.alertDue"
+    private static let stepsKey = "sitbreak.ios.alertSteps"
 
     func requestPermission() {
         registerCategory()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+    /// Puts a saved stand alert back on the system queue. iOS shows it even if the app is closed.
+    func rearmStoredAlert() {
+        let defaults = UserDefaults.standard
+        let due = defaults.double(forKey: Self.dueKey)
+        guard due > 0 else { return }
+        let date = Date(timeIntervalSince1970: due)
+        let steps = defaults.integer(forKey: Self.stepsKey)
+        let until = date.timeIntervalSinceNow
+        if until >= 1 {
+            scheduleBreakDue(at: date, stepTarget: steps)
+        } else if -until < 15 * 60 {
+            defaults.removeObject(forKey: Self.dueKey)
+            notifyBreakStarted(stepTarget: steps)
+        } else {
+            defaults.removeObject(forKey: Self.dueKey)
+        }
+    }
+
     func scheduleBreakDue(at date: Date?, stepTarget: Int) {
         let center = UNUserNotificationCenter.current()
+        let defaults = UserDefaults.standard
         guard let date else {
+            defaults.removeObject(forKey: Self.dueKey)
             center.removePendingNotificationRequests(withIdentifiers: [Self.dueIdentifier])
             return
         }
+        defaults.set(date.timeIntervalSince1970, forKey: Self.dueKey)
+        defaults.set(stepTarget, forKey: Self.stepsKey)
         let interval = date.timeIntervalSinceNow
         guard interval >= 1 else { return }
         registerCategory()
@@ -56,7 +80,6 @@ final class IOSBreakNotifier: BreakNotifying {
         content.sound = .default
         content.categoryIdentifier = Self.categoryIdentifier
         content.userInfo = ["event": "startBreak", "stepTarget": stepTarget]
-        content.interruptionLevel = .timeSensitive
         return content
     }
 

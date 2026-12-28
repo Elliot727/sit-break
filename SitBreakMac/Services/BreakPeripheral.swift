@@ -13,6 +13,8 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     var onEnd: (() -> Void)?
     var onSteps: ((Int) -> Void)?
     var onRadioChange: ((String?) -> Void)?
+    var onPhoneLink: ((Bool) -> Void)?
+    private var linkedCentrals: Set<UUID> = []
 
     private var manager: CBPeripheralManager!
     private var unlockCharacteristic: CBMutableCharacteristic?
@@ -63,7 +65,18 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         didSubscribeTo characteristic: CBCharacteristic
     ) {
         SitBreakMainQueue.assumeIsolated {
+            self.notePhoneLink(central.identifier, subscribed: true)
             self.pushStatus()
+        }
+    }
+
+    nonisolated func peripheralManager(
+        _ peripheral: CBPeripheralManager,
+        central: CBCentral,
+        didUnsubscribeFrom characteristic: CBCharacteristic
+    ) {
+        SitBreakMainQueue.assumeIsolated {
+            self.notePhoneLink(central.identifier, subscribed: false)
         }
     }
 
@@ -87,6 +100,15 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         }
     }
 
+    private func notePhoneLink(_ central: UUID, subscribed: Bool) {
+        if subscribed {
+            linkedCentrals.insert(central)
+        } else {
+            linkedCentrals.remove(central)
+        }
+        onPhoneLink?(!linkedCentrals.isEmpty)
+    }
+
     private func handleManagerState(_ peripheral: CBPeripheralManager) {
         log.info("Bluetooth state \(peripheral.state.rawValue)")
         if peripheral.state == .poweredOn {
@@ -94,6 +116,8 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             rebuildService()
         } else {
             serviceReady = false
+            linkedCentrals.removeAll()
+            onPhoneLink?(false)
             if peripheral.isAdvertising {
                 peripheral.stopAdvertising()
             }

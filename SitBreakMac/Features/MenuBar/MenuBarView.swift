@@ -7,6 +7,9 @@ struct MenuBarView: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 16) {
             MenuBarHeader(model: model)
+            Text(model.phoneLinkLine)
+                .font(.subheadline)
+                .foregroundStyle(model.phoneLinked ? SitBreakStyle.unlocked : SitBreakStyle.secondaryInk)
             MenuBarActions(model: model)
             hairline
             MenuBarSettings(model: model)
