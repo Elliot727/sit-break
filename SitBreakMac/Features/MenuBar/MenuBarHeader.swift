@@ -13,7 +13,7 @@ struct MenuBarHeader: View {
                 .font(SitBreakFont.menuHero)
                 .foregroundStyle(SitBreakStyle.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(SitBreakLayout.minScaleMenu)
+                .minimumScaleFactor(SitBreakLayout.minScale)
             Text(subtitle)
                 .font(.subheadline)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
@@ -26,8 +26,8 @@ struct MenuBarHeader: View {
                             .frame(width: max(0, geo.size.width * progress))
                     }
                 }
-                .frame(height: SitBreakLayout.menuProgress)
-                .padding(.top, SitBreakSpace.m)
+                .frame(height: SitBreakSpace.xs)
+                .padding(.top, SitBreakSpace.md)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -58,7 +58,7 @@ struct PhoneHeader: View {
                     Image(systemName: "gearshape")
                         .font(.body)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
-                        .frame(width: SitBreakLayout.gearHit, height: SitBreakLayout.gearHit)
+                        .frame(width: SitBreakLayout.hit, height: SitBreakLayout.hit)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Settings")
@@ -72,7 +72,7 @@ struct ConnectionStatus: View {
     @State private var dimmed = false
 
     var body: some View {
-        HStack(spacing: SitBreakSpace.dotGap) {
+        HStack(spacing: SitBreakSpace.sm) {
             marker
             Text(presence.title)
                 .font(.subheadline)
@@ -92,17 +92,17 @@ struct ConnectionStatus: View {
         case .online:
             Circle()
                 .fill(SitBreakStyle.unlocked)
-                .frame(width: SitBreakLayout.phoneDot, height: SitBreakLayout.phoneDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         case .searching:
             Circle()
                 .fill(SitBreakStyle.secondaryInk)
-                .frame(width: SitBreakLayout.phoneDot, height: SitBreakLayout.phoneDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
                 .opacity(dimmed ? SitBreakLayout.dimmed : 1)
                 .animation(.easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true), value: dimmed)
         case .offline, .bluetoothOff, .bluetoothDenied:
             Circle()
                 .stroke(SitBreakStyle.secondaryInk, lineWidth: SitBreakSpace.hairline)
-                .frame(width: SitBreakLayout.phoneDot, height: SitBreakLayout.phoneDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         }
     }
 }

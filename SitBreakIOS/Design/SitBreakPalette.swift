@@ -19,7 +19,7 @@ enum SitBreakStyle {
 }
 
 enum SitBreakFont {
-    static let phoneHero = Font.system(size: SitBreakType.phoneHero, weight: .regular).monospacedDigit()
-    static let ringSteps = Font.system(size: SitBreakType.phoneRing, weight: .medium).monospacedDigit()
-    static let ringTarget = Font.system(size: SitBreakType.ringTarget, weight: .regular).monospacedDigit()
+    static let phoneHero = Font.system(size: SitBreakType.hero, weight: .regular).monospacedDigit()
+    static let ringSteps = Font.system(size: SitBreakType.ring, weight: .medium).monospacedDigit()
+    static let ringTarget = Font.system(size: SitBreakType.title, weight: .regular).monospacedDigit()
 }

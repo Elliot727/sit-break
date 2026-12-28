@@ -20,7 +20,7 @@ enum SitBreakStyle {
 }
 
 enum SitBreakFont {
-    static let menuHero = Font.system(size: SitBreakType.menuHero, weight: .regular).monospacedDigit()
-    static let lockSteps = Font.system(size: SitBreakType.lockSteps, weight: .medium).monospacedDigit()
-    static let lockTarget = Font.system(size: SitBreakType.lockTarget, weight: .regular).monospacedDigit()
+    static let menuHero = Font.system(size: SitBreakType.display, weight: .regular).monospacedDigit()
+    static let lockSteps = Font.system(size: SitBreakType.lock, weight: .medium).monospacedDigit()
+    static let lockTarget = Font.system(size: SitBreakType.title, weight: .regular).monospacedDigit()
 }

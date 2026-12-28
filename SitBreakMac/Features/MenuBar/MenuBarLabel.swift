@@ -7,7 +7,7 @@ struct MenuBarLabel: View {
     let countdown: String
 
     var body: some View {
-        HStack(spacing: SitBreakSpace.tight) {
+        HStack(spacing: SitBreakSpace.xs) {
             Image(systemName: symbolName)
             Text(labelText)
                 .monospacedDigit()

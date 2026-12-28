@@ -9,13 +9,13 @@ struct StepRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(SitBreakStyle.track, lineWidth: SitBreakLayout.phoneRingStroke)
+                .stroke(SitBreakStyle.track, lineWidth: SitBreakSpace.sm)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: SitBreakLayout.phoneRingStroke, lineCap: .round))
+                .stroke(SitBreakStyle.cobalt, style: StrokeStyle(lineWidth: SitBreakSpace.sm, lineCap: .round))
                 .rotationEffect(.degrees(SitBreakLayout.ringStart))
                 .animation(.easeOut(duration: SitBreakLayout.ringMotion), value: progress)
-            HStack(alignment: .firstTextBaseline, spacing: SitBreakSpace.s) {
+            HStack(alignment: .firstTextBaseline, spacing: SitBreakSpace.sm) {
                 Text("\(steps)")
                     .font(SitBreakFont.ringSteps)
                     .foregroundStyle(SitBreakStyle.ink)
@@ -23,9 +23,9 @@ struct StepRing: View {
                     .font(SitBreakFont.ringTarget)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }
-            .minimumScaleFactor(SitBreakLayout.minScaleTight)
+            .minimumScaleFactor(SitBreakLayout.minScale)
             .lineLimit(1)
-            .padding(.horizontal, SitBreakSpace.huge)
+            .padding(.horizontal, SitBreakSpace.xxl)
         }
         .aspectRatio(1, contentMode: .fit)
     }

@@ -14,7 +14,7 @@ struct APTResetView: View {
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .minimumScaleFactor(SitBreakLayout.minScalePosture)
+                .minimumScaleFactor(SitBreakLayout.minScale)
             Button("Skip") {
                 session.skipPosture()
             }

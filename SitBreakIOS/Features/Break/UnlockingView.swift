@@ -5,7 +5,7 @@ struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.l) {
+        VStack(spacing: SitBreakSpace.md) {
             if session.needsRetry || !session.isConnected {
                 Text("\(session.steps) steps done")
                     .font(.title2.weight(.medium).monospacedDigit())
@@ -17,10 +17,10 @@ struct UnlockingView: View {
                     PrimaryBreakButton(title: "Send Unlock") {
                         session.retryUnlock()
                     }
-                    .padding(.top, SitBreakSpace.l)
+                    .padding(.top, SitBreakSpace.md)
                 }
             } else {
-                VStack(spacing: SitBreakSpace.menuPad) {
+                VStack(spacing: SitBreakSpace.lg) {
                     ProgressView()
                         .controlSize(.large)
                         .tint(SitBreakStyle.cobalt)

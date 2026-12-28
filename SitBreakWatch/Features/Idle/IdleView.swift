@@ -5,7 +5,7 @@ struct IdleView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.none) {
+        VStack(spacing: 0) {
             ConnectionStatus(
                 presence: MacPresence(
                     isConnected: session.isConnected,
@@ -13,18 +13,18 @@ struct IdleView: View {
                 )
             )
             .frame(maxWidth: .infinity)
-            .padding(.top, SitBreakSpace.xxs)
+            .padding(.top, SitBreakSpace.xs)
 
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
 
             Text(session.todayLine)
                 .font(SitBreakFont.tally)
                 .foregroundStyle(SitBreakStyle.ink)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(SitBreakLayout.minScaleWatch)
+                .minimumScaleFactor(SitBreakLayout.minScale)
                 .lineLimit(2)
 
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
 
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()

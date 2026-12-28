@@ -6,12 +6,12 @@ struct BreakCompleteView: View {
 
     var body: some View {
         VStack(spacing: SitBreakSpace.sm) {
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
             Text("Mac unlocked")
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(SitBreakStyle.unlocked)
                 .multilineTextAlignment(.center)
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
             PrimaryBreakButton(title: "Done") {
                 session.finishAndSleep()
             }

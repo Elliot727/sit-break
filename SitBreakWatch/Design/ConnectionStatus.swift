@@ -69,17 +69,17 @@ struct ConnectionStatus: View {
         case .online:
             Circle()
                 .fill(SitBreakStyle.unlocked)
-                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         case .searching:
             Circle()
                 .fill(SitBreakStyle.secondaryInk)
-                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
                 .opacity(dimmed ? SitBreakLayout.dimmed : 1)
                 .animation(.easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true), value: dimmed)
         case .offline, .bluetoothOff, .bluetoothDenied:
             Circle()
                 .stroke(SitBreakStyle.secondaryInk, lineWidth: SitBreakSpace.hairline)
-                .frame(width: SitBreakLayout.watchDot, height: SitBreakLayout.watchDot)
+                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
         }
     }
 }

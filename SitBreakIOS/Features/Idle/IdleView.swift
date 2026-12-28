@@ -8,7 +8,7 @@ struct IdleView: View {
     @State private var notifications = NotificationAccess()
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.none) {
+        VStack(spacing: 0) {
             PhoneHeader(
                 presence: MacPresence(
                     isConnected: session.isConnected,
@@ -19,14 +19,14 @@ struct IdleView: View {
                 showSettings = true
             }
 
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
 
-            VStack(spacing: SitBreakSpace.m) {
+            VStack(spacing: SitBreakSpace.md) {
                 if session.countdownText != "—" {
                     Text(session.countdownText)
                         .font(SitBreakFont.phoneHero)
                         .foregroundStyle(SitBreakStyle.ink)
-                        .minimumScaleFactor(SitBreakLayout.minScaleHero)
+                        .minimumScaleFactor(SitBreakLayout.minScale)
                         .lineLimit(1)
                 }
                 Text("\(session.settings.stepTarget) steps to unlock")
@@ -37,18 +37,18 @@ struct IdleView: View {
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, SitBreakSpace.s)
+                        .padding(.top, SitBreakSpace.sm)
                 }
                 if notifications.status == .denied {
                     Text("Notifications are off.")
                         .font(.subheadline)
                         .foregroundStyle(SitBreakStyle.secondaryInk)
                         .multilineTextAlignment(.center)
-                        .padding(.top, SitBreakSpace.s)
+                        .padding(.top, SitBreakSpace.sm)
                 }
             }
 
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
 
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()
@@ -56,7 +56,7 @@ struct IdleView: View {
             .disabled(!session.canStartBreak)
             .padding(.bottom, SitBreakSpace.sm)
         }
-        .padding(.horizontal, SitBreakSpace.screen)
+        .padding(.horizontal, SitBreakSpace.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SitBreakStyle.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

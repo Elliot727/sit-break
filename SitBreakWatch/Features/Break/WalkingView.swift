@@ -5,7 +5,7 @@ struct WalkingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.xxs) {
+        VStack(spacing: SitBreakSpace.xs) {
             StepRing(
                 progress: session.stepProgress,
                 steps: session.steps,
@@ -21,7 +21,7 @@ struct WalkingView: View {
             Button("Add 10 steps") {
                 session.debugAddSteps()
             }
-            .font(SitBreakFont.fine)
+            .font(SitBreakFont.cue)
             .foregroundStyle(SitBreakStyle.secondaryInk)
 #endif
         }

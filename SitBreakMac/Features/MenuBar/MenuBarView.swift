@@ -6,7 +6,7 @@ struct MenuBarView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(alignment: .leading, spacing: SitBreakSpace.xl) {
+        VStack(alignment: .leading, spacing: SitBreakSpace.lg) {
             MenuBarHeader(model: model)
             Text(model.phoneLinkLine)
                 .font(.subheadline)
@@ -26,8 +26,8 @@ struct MenuBarView: View {
             .foregroundStyle(SitBreakStyle.secondaryInk)
             .keyboardShortcut("q")
         }
-        .padding(.horizontal, SitBreakSpace.xl)
-        .padding(.vertical, SitBreakSpace.menuPad)
+        .padding(.horizontal, SitBreakSpace.lg)
+        .padding(.vertical, SitBreakSpace.lg)
         .frame(width: SitBreakLayout.menuWidth)
         .tint(SitBreakStyle.cobalt)
         .preferredColorScheme(.light)

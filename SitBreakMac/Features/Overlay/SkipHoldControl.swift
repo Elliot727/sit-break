@@ -26,13 +26,13 @@ struct SkipHoldControl: View {
                             .frame(width: max(0, geo.size.width * shown))
                     }
                 }
-                .frame(height: SitBreakLayout.skipBar)
+                .frame(height: SitBreakSpace.sm)
                 .clipShape(Capsule())
             Text("\(Int((shown * holdSeconds).rounded()))s")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(SitBreakStyle.caption)
         }
-        .padding(.vertical, SitBreakSpace.xl)
+        .padding(.vertical, SitBreakSpace.lg)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .gesture(

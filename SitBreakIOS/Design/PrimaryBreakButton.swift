@@ -10,10 +10,10 @@ struct PrimaryBreakButton: View {
             Text(title)
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, SitBreakSpace.xl)
+                .padding(.vertical, SitBreakSpace.lg)
         }
         .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.control))
+        .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
         .tint(SitBreakStyle.cobalt)
     }
 }

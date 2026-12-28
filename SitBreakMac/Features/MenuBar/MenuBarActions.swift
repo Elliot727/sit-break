@@ -5,12 +5,12 @@ struct MenuBarActions: View {
     var model: AppModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.xxs) {
+        VStack(spacing: SitBreakSpace.xs) {
             Button("Start Break") {
                 model.startBreakNow()
             }
             .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.menu))
+            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.sm))
             .disabled(model.isBreakActive)
             .keyboardShortcut("b")
 

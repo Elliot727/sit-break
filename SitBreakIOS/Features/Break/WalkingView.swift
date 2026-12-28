@@ -5,26 +5,26 @@ struct WalkingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.none) {
+        VStack(spacing: 0) {
             StepRing(
                 progress: session.stepProgress,
                 steps: session.steps,
                 target: session.settings.stepTarget
             )
-            .padding(.horizontal, SitBreakSpace.huge)
-            .frame(maxWidth: SitBreakLayout.phoneRingMax)
+            .padding(.horizontal, SitBreakSpace.xxl)
+            .frame(maxWidth: SitBreakLayout.phoneRing)
             Text(statusLine)
                 .font(.subheadline)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
-                .padding(.top, SitBreakSpace.xxl)
+                .padding(.top, SitBreakSpace.xl)
 #if targetEnvironment(simulator)
             Button("Add 10 steps") {
                 session.debugAddSteps()
             }
             .font(.caption)
             .foregroundStyle(SitBreakStyle.secondaryInk)
-            .padding(.top, SitBreakSpace.l)
+            .padding(.top, SitBreakSpace.md)
 #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

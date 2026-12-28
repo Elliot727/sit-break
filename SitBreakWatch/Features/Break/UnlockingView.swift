@@ -5,13 +5,13 @@ struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.s) {
+        VStack(spacing: SitBreakSpace.sm) {
             if session.needsRetry || !session.isConnected {
                 Text("\(session.steps) steps done · walk near Mac")
                     .font(SitBreakFont.unlock)
                     .foregroundStyle(SitBreakStyle.ink)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(SitBreakLayout.minScaleWatch)
+                    .minimumScaleFactor(SitBreakLayout.minScale)
                 if session.needsRetry {
                     PrimaryBreakButton(title: "Unlock") {
                         session.retryUnlock()

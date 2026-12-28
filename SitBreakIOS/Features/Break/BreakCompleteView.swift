@@ -5,12 +5,12 @@ struct BreakCompleteView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.none) {
-            Spacer(minLength: SitBreakSpace.none)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
             Text("Mac unlocked")
                 .font(.title.weight(.semibold))
                 .foregroundStyle(SitBreakStyle.unlocked)
-            Spacer(minLength: SitBreakSpace.none)
+            Spacer(minLength: 0)
             PrimaryBreakButton(title: "Done") {
                 session.finishAndSleep()
             }

@@ -5,8 +5,8 @@ struct APTResetView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.none) {
-            Spacer(minLength: SitBreakSpace.none)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
             Text("\(session.aptSecondsRemaining)")
                 .font(SitBreakFont.phoneHero)
                 .foregroundStyle(SitBreakStyle.ink)
@@ -14,17 +14,17 @@ struct APTResetView: View {
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
-                .padding(.top, SitBreakSpace.m)
-                .padding(.horizontal, SitBreakSpace.l)
-            Spacer(minLength: SitBreakSpace.none)
+                .padding(.top, SitBreakSpace.md)
+                .padding(.horizontal, SitBreakSpace.md)
+            Spacer(minLength: 0)
             Button("Skip") {
                 session.skipPosture()
             }
             .font(.body.weight(.semibold))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, SitBreakSpace.menuPad)
+            .padding(.vertical, SitBreakSpace.lg)
             .buttonStyle(.bordered)
-            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.control))
+            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
             .tint(SitBreakStyle.cobalt)
             .padding(.bottom, SitBreakSpace.sm)
         }
