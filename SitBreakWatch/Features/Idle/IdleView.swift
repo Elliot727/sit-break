@@ -28,6 +28,7 @@ struct IdleView: View {
             PrimaryBreakButton(title: "Start Break") {
                 session.startBreak()
             }
+            .disabled(!session.canStartBreak)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toolbar(.hidden, for: .navigationBar)

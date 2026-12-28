@@ -15,6 +15,8 @@ final class AppModel {
     /// only refreshes when this string changes (once a second).
     private(set) var countdownText: String = "30:00"
     private(set) var menuBarTitle: String = "30:00"
+    /// Set when the Mac cannot advertise. The menu shows this instead of the sit status.
+    private(set) var radioNote: String?
     private(set) var menuSymbol: String = "timer"
     var onInterfaceChange: (() -> Void)?
     var settings: SitBreakSettings {
@@ -121,6 +123,9 @@ final class AppModel {
         }
         peripheral.onSteps = { [weak self] count in
             self?.noteCompanionSteps(count)
+        }
+        peripheral.onRadioChange = { [weak self] note in
+            self?.radioNote = note
         }
         notifier.requestPermission()
         countdownText = Self.format(loaded.sitDuration)
