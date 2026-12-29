@@ -17,19 +17,24 @@ struct SitBreakIOSApp: App {
 
 private struct PhoneRoot: View {
     var session: BreakSessionModel
+    @AppStorage("sitbreak.ios.intro.v1") private var introSeen = false
     @AppStorage("sitbreak.ios.setup.v2") private var setupDone = false
 
     var body: some View {
         NavigationStack {
             Group {
-                if !setupDone, session.phase == .idle {
+                if session.phase != .idle {
+                    BreakView(session: session)
+                } else if !introSeen {
+                    IntroView {
+                        introSeen = true
+                    }
+                } else if !setupDone {
                     SetupView(session: session) {
                         setupDone = true
                     }
-                } else if session.phase == .idle {
-                    IdleView(session: session)
                 } else {
-                    BreakView(session: session)
+                    IdleView(session: session)
                 }
             }
         }

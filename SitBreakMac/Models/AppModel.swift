@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
+    /// True after the centered intro is dismissed. Linking a device does not set this.
+    private(set) var introDismissed = false
     private(set) var menuSymbol: String = "timer"
     var onInterfaceChange: (() -> Void)?
     var settings: SitBreakSettings {
@@ -72,6 +74,11 @@ final class AppModel {
         return "Open Sit Break on your iPhone"
     }
 
+    /// Shown until the button is pressed. A linked iPhone does not close it.
+    var showsCompanionIntro: Bool {
+        !introDismissed
+    }
+
     var statusText: String {
         if isPaused { return "Paused" }
         switch phase {
@@ -107,6 +114,7 @@ final class AppModel {
         self.overlay = overlay
         self.peripheral = peripheral
         self.notifier = notifier
+        introDismissed = UserDefaults.standard.bool(forKey: Self.introDismissedKey)
         tally = tallyStore.tally()
         overlay.onSkipHoldChanged = { [weak self] holding in
             Task { @MainActor in
@@ -137,12 +145,21 @@ final class AppModel {
             self?.radioNote = note
         }
         peripheral.onPhoneLink = { [weak self] linked in
-            self?.phoneLinked = linked
+            self?.notePhoneLink(linked)
         }
         notifier.requestPermission()
         countdownText = Self.format(loaded.sitDuration)
         menuBarTitle = countdownText
         startClock()
+    }
+
+    func dismissCompanionIntro() {
+        introDismissed = true
+        UserDefaults.standard.set(true, forKey: Self.introDismissedKey)
+    }
+
+    func notePhoneLink(_ linked: Bool) {
+        phoneLinked = linked
     }
 
     func startBreakNow() {
@@ -390,6 +407,8 @@ final class AppModel {
             lastNotifiedBreakPhase = nil
         }
     }
+
+    private static let introDismissedKey = "sitbreak.mac.intro.dismissed"
 
     static func format(_ interval: TimeInterval) -> String {
         let total = max(0, Int(interval.rounded()))
