@@ -46,6 +46,17 @@ final class BreakAlertPlannerTests: XCTestCase {
         )
     }
 
+    func testRecentDeliverySuppressesASecondBanner() {
+        var planner = BreakAlertPlanner()
+        let now = Date(timeIntervalSince1970: 5_000)
+        planner.suppressDuplicates(since: now)
+        XCTAssertEqual(planner.breakStarted(stepTarget: 150, now: now.addingTimeInterval(10)), .none)
+        XCTAssertEqual(
+            planner.breakStarted(stepTarget: 150, now: now.addingTimeInterval(50)),
+            .deliverNow(stepTarget: 150)
+        )
+    }
+
     func testGraceLockDoesNotAlertTwiceAndAFinishedSitDoesNotBlockTheNext() {
         var grace = BreakAlertPlanner()
         let now = Date(timeIntervalSince1970: 1_000)

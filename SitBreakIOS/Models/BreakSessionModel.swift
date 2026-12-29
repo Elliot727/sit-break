@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SitBreakCore
+import UIKit
 
 @Observable
 @MainActor
@@ -35,6 +36,12 @@ final class BreakSessionModel {
     private var alertPlan = BreakAlertPlanner()
     /// Steps that arrived before this phone entered the walk, usually from the watch.
     private var carriedSteps = 0
+    /// Remote total at the moment this phone's pedometer started. New steps add to it.
+    private var stepBaseline = 0
+    private var stepOrigin = Date()
+    private var aptDeadline: Date?
+    private var wasLinked = false
+    private var backgroundHold: UIBackgroundTaskIdentifier = .invalid
 
     /// Shown during a break so a dropped link does not look like the walk stopped.
     var macLinkLabel: String {
@@ -86,9 +93,7 @@ final class BreakSessionModel {
         }
         ble.onUnlocked = { [weak self] in
             Task { @MainActor in
-                self?.phase = .complete
-                self?.stopMotionAndTimers()
-                self?.playSuccessHapticOnce()
+                self?.showComplete()
             }
         }
         ble.onStateChanged = { [weak self] in
@@ -96,8 +101,9 @@ final class BreakSessionModel {
                 self?.syncBLE()
             }
         }
-        notifier.requestPermission()
-        (notifier as? IOSBreakNotifier)?.rearmStoredAlert()
+        if let fired = (notifier as? IOSBreakNotifier)?.rearmStoredAlert() {
+            alertPlan.suppressDuplicates(since: fired)
+        }
         syncBLE()
     }
 
@@ -123,8 +129,12 @@ final class BreakSessionModel {
 
     func startBreak(fromRemote: Bool = false, relayToMac: Bool = false) {
         let tellMac = !fromRemote || relayToMac
-        guard phase == .idle else {
-            if tellMac { ble.sendStartBreak() }
+        if phase == .complete {
+            // The done screen stays until a new break actually starts. A leftover
+            // notification tap must not lock the Mac again.
+            guard fromRemote else { return }
+        } else if phase != .idle {
+            if tellMac, phase == .walking { ble.sendStartBreak() }
             return
         }
         guard canStartBreak else { return }
@@ -133,12 +143,14 @@ final class BreakSessionModel {
         let carried = max(carriedSteps, ble.remoteLiveSteps)
         steps = 0
         carriedSteps = 0
+        stepBaseline = min(settings.stepTarget, max(0, carried))
+        stepOrigin = Date()
         phase = .walking
         ble.prepareForBreak()
         if tellMac { ble.sendStartBreak() }
         if !fromRemote { companion?.pingStartBreak() }
-        if carried > 0 { mergeSteps(carried, broadcast: false) }
-        let origin = Date()
+        if stepBaseline > 0 { applyTotal(stepBaseline, broadcast: false) }
+        let origin = stepOrigin
         stepTask?.cancel()
         stepPoll?.cancel()
         stepTask = Task { @MainActor [weak self] in
@@ -159,14 +171,15 @@ final class BreakSessionModel {
 
     /// Leaves the walk only after the Mac has already ended it. The phone cannot end a break.
     func cancelBreak(fromRemote: Bool = false) {
-        guard fromRemote, phase != .idle else { return }
-        stopMotionAndTimers()
-        phase = .idle
-        steps = 0
-        carriedSteps = 0
-        aptSecondsRemaining = 0
-        sawMacBreak = false
-        companion?.pingEndBreak()
+        guard fromRemote, phase != .idle, phase != .complete else { return }
+        abandonWalk()
+    }
+
+    func foregrounded() {
+        if phase == .walking {
+            refreshLocalSteps()
+        }
+        tickAPT()
     }
 
     func retryUnlock() {
@@ -183,14 +196,60 @@ final class BreakSessionModel {
 
     func finishAndSleep() {
         stopMotionAndTimers()
+        endBackgroundHold()
         ble.sleep()
         phase = .idle
         steps = 0
+        carriedSteps = 0
+        stepBaseline = 0
+        aptDeadline = nil
+        sawMacBreak = false
+    }
+
+    private func showComplete() {
+        let already = phase == .complete
+        phase = .complete
+        stopMotionAndTimers()
+        endBackgroundHold()
+        playSuccessHapticOnce()
+        guard !already else { return }
+        notifier.clear()
+        companion?.pingEndBreak()
+    }
+
+    private func abandonWalk() {
+        stopMotionAndTimers()
+        endBackgroundHold()
+        phase = .idle
+        steps = 0
+        carriedSteps = 0
+        stepBaseline = 0
+        aptSecondsRemaining = 0
+        aptDeadline = nil
+        sawMacBreak = false
+        notifier.clear()
+        companion?.pingEndBreak()
+    }
+
+    private func holdBackground() {
+        guard backgroundHold == .invalid else { return }
+        backgroundHold = UIApplication.shared.beginBackgroundTask(withName: "sitbreak.posture") { [weak self] in
+            Task { @MainActor in
+                self?.tickAPT()
+                self?.endBackgroundHold()
+            }
+        }
+    }
+
+    private func endBackgroundHold() {
+        guard backgroundHold != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundHold)
+        backgroundHold = .invalid
     }
 
 #if targetEnvironment(simulator)
     func debugAddSteps(_ amount: Int = 10) {
-        handleSteps(steps + amount)
+        applyTotal(steps + amount, broadcast: true)
     }
 #endif
 
@@ -208,9 +267,14 @@ final class BreakSessionModel {
         if phase == .walking, ble.remoteLiveSteps > steps {
             adoptSteps(ble.remoteLiveSteps)
         }
+        let linked = ble.isConnected
+        if phase == .walking, linked, !wasLinked {
+            refreshLocalSteps()
+        }
+        wasLinked = linked
         // A disconnect clears the packet but the walk keeps going until a real status says it ended.
         // Arm or clear the alert before a skip ping, so the end is the last thing the watch hears.
-        if ble.isConnected {
+        if linked {
             syncBreakAlert()
             handleMacPhase(ble.remotePhase)
         }
@@ -226,7 +290,14 @@ final class BreakSessionModel {
 
     private func syncBreakAlert() {
         guard isConnected else { return }
-        performAlert(alertPlan.receiveDue(ble.breakDueAt, stepTarget: settings.stepTarget))
+        // The break status has no due time. Clearing it here drops the scheduled
+        // banner before breakStarted can see it, and a second banner is posted.
+        switch ble.remotePhase {
+        case .dimRamp, .activeBreak:
+            return
+        default:
+            performAlert(alertPlan.receiveDue(ble.breakDueAt, stepTarget: settings.stepTarget))
+        }
     }
 
     private func performAlert(_ command: BreakAlertCommand) {
@@ -247,9 +318,10 @@ final class BreakSessionModel {
     }
 
     func adoptSteps(_ liveSteps: Int) {
-        carriedSteps = max(carriedSteps, max(0, liveSteps))
+        let remote = max(0, liveSteps)
+        carriedSteps = max(carriedSteps, remote)
         guard phase == .walking else { return }
-        mergeSteps(liveSteps, broadcast: false)
+        applyTotal(remote, broadcast: false)
     }
 
     private func handleMacPhase(_ macPhase: SitBreakPhase) {
@@ -258,33 +330,38 @@ final class BreakSessionModel {
             sawMacBreak = true
         case .skipped:
             guard phase == .walking || phase == .aptReset || phase == .sending else { return }
-            cancelBreak(fromRemote: true)
+            abandonWalk()
         case .idle, .sitting, .approachingLock:
             // Skip returns to sitting within a tick, so a missed "skipped" packet
             // still ends the walk. Leave the complete screen alone.
             guard sawMacBreak else { return }
+            if phase == .sending {
+                sawMacBreak = false
+                showComplete()
+                return
+            }
             let shouldEnd = phase == .walking || phase == .aptReset
             sawMacBreak = false
             guard shouldEnd else { return }
-            cancelBreak(fromRemote: true)
+            abandonWalk()
         }
     }
 
     private func handleMacBreakStarted() {
-        let alreadyWalking = phase != .idle
+        let alreadyWalking = phase == .walking || phase == .aptReset || phase == .sending
         startBreak(fromRemote: true)
         guard !alreadyWalking else { return }
         performAlert(alertPlan.breakStarted(stepTarget: settings.stepTarget))
         companion?.pingStartBreak()
     }
 
-    private func handleSteps(_ liveSteps: Int) {
+    private func handleSteps(_ localSinceJoin: Int) {
         guard phase == .walking else { return }
-        mergeSteps(liveSteps, broadcast: true)
+        applyTotal(stepBaseline + max(0, localSinceJoin), broadcast: true)
     }
 
-    private func mergeSteps(_ liveSteps: Int, broadcast: Bool) {
-        let merged = min(settings.stepTarget, max(steps, liveSteps))
+    private func applyTotal(_ total: Int, broadcast: Bool) {
+        let merged = min(settings.stepTarget, max(steps, max(0, total)))
         guard merged > steps else { return }
         steps = merged
         carriedSteps = max(carriedSteps, steps)
@@ -303,9 +380,20 @@ final class BreakSessionModel {
         }
     }
 
+    private func refreshLocalSteps() {
+        let origin = stepOrigin
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let count = await self.stepCounter.cumulativeSteps(since: origin)
+            self.handleSteps(count)
+        }
+    }
+
     private func beginAPT() {
         phase = .aptReset
-        aptSecondsRemaining = Int(settings.aptResetDuration.rounded())
+        aptDeadline = Date().addingTimeInterval(settings.aptResetDuration)
+        aptSecondsRemaining = max(1, Int(settings.aptResetDuration.rounded()))
+        holdBackground()
         cueIndex = 0
         aptTask?.cancel()
         cueTask?.cancel()
@@ -326,13 +414,14 @@ final class BreakSessionModel {
     }
 
     private func tickAPT() {
-        guard phase == .aptReset else { return }
-        if aptSecondsRemaining <= 1 {
+        guard phase == .aptReset, let aptDeadline else { return }
+        let left = aptDeadline.timeIntervalSinceNow
+        if left <= 0 {
             aptResetCompleted = true
             finishResetAndUnlock()
             return
         }
-        aptSecondsRemaining -= 1
+        aptSecondsRemaining = max(1, Int(left.rounded()))
     }
 
     private func finishResetAndUnlock() {

@@ -48,6 +48,13 @@ public struct BreakAlertPlanner: Equatable, Sendable {
         return .schedule(date, stepTarget: stepTarget)
     }
 
+    /// A banner that already fired. Used when the app opens after the due time
+    /// so connecting to an in-progress break does not post a second one.
+    public mutating func suppressDuplicates(since date: Date) {
+        if let lastDelivery, lastDelivery > date { return }
+        lastDelivery = date
+    }
+
     public mutating func breakStarted(stepTarget: Int, now: Date = Date()) -> BreakAlertCommand {
         if let scheduledDue, scheduledDue.timeIntervalSince(now) <= imminentWindow {
             // On time, or the Mac locked during grace after the banner already fired.

@@ -13,26 +13,37 @@ final class IOSBreakNotifier: BreakNotifying {
     private static let stepsKey = "sitbreak.ios.alertSteps"
 
     func requestPermission() {
-        registerCategory()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        requestPermission(completion: nil)
     }
 
-    /// Puts a saved stand alert back on the system queue. iOS shows it even if the app is closed.
-    func rearmStoredAlert() {
+    func requestPermission(completion: (@MainActor () -> Void)?) {
+        registerCategory()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
+            Task { @MainActor in
+                completion?()
+            }
+        }
+    }
+
+    /// Puts a future stand alert back on the system queue.
+    /// A due time that already passed returns now, so the caller can suppress a second banner.
+    /// The scheduled notification is what fires. Posting again here stacks a duplicate.
+    func rearmStoredAlert() -> Date? {
         let defaults = UserDefaults.standard
         let due = defaults.double(forKey: Self.dueKey)
-        guard due > 0 else { return }
+        guard due > 0 else { return nil }
         let date = Date(timeIntervalSince1970: due)
         let steps = defaults.integer(forKey: Self.stepsKey)
         let until = date.timeIntervalSinceNow
         if until >= 1 {
             scheduleBreakDue(at: date, stepTarget: steps)
-        } else if -until < 15 * 60 {
-            defaults.removeObject(forKey: Self.dueKey)
-            notifyBreakStarted(stepTarget: steps)
-        } else {
-            defaults.removeObject(forKey: Self.dueKey)
+            return nil
         }
+        defaults.removeObject(forKey: Self.dueKey)
+        if -until < 15 * 60 {
+            return Date()
+        }
+        return nil
     }
 
     func scheduleBreakDue(at date: Date?, stepTarget: Int) {
