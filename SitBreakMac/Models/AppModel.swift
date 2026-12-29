@@ -223,11 +223,10 @@ final class AppModel {
             }
             let phaseNow = engine.phase
             let inSession = phaseNow == .sitting || phaseNow == .approachingLock
-            let walkedAway = idle >= engine.timing.naturalIdleReset
             let readyForBreak = phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin
-            if !walkedAway && !readyForBreak && (idle < 0.25 || inSession) {
-                // Keep counting while they are at the desk. HID idle under the
-                // reset window is reading, not a paused timer.
+            if !readyForBreak && (idle < 0.25 || inSession) {
+                // Keep counting through reading and other time without keyboard
+                // input. A few quiet minutes does not wipe the sit.
                 engine.notePresent(idle: idle < 0.25 ? 0 : idle, at: clock.now)
             } else {
                 engine.noteIdle(seconds: idle, at: clock.now)
