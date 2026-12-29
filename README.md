@@ -59,7 +59,7 @@ Start a break from the menu bar, the iPhone, or the Watch. The step count is the
 
 The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Sit Break is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
 
-Until an iPhone or Watch has linked, or you choose Got it, the Mac menu says this Mac locks after you sit and that you unlock it by walking with the iPhone or Watch. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
+The first time the Mac app opens, a rounded paper window in the center of the screen says you need the iPhone app: this Mac locks after you sit, and you unlock it by walking with the iPhone or Watch. The Watch app installs with the iPhone app. Got it closes it. Linking an iPhone or Watch does not. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
 
 ## Layout
 

@@ -8,13 +8,9 @@ struct MenuBarView: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: SitBreakSpace.lg) {
             MenuBarHeader(model: model)
-            if model.showsCompanionIntro {
-                companionIntro
-            } else {
-                Text(model.phoneLinkLine)
-                    .font(.subheadline)
-                    .foregroundStyle(model.phoneLinked ? SitBreakStyle.unlocked : SitBreakStyle.secondaryInk)
-            }
+            Text(model.phoneLinkLine)
+                .font(.subheadline)
+                .foregroundStyle(model.phoneLinked ? SitBreakStyle.unlocked : SitBreakStyle.secondaryInk)
             MenuBarActions(model: model)
             hairline
             MenuBarSettings(model: model)
@@ -36,29 +32,6 @@ struct MenuBarView: View {
         .tint(SitBreakStyle.cobalt)
         .preferredColorScheme(.light)
         .background(SitBreakStyle.canvas)
-    }
-
-    private var companionIntro: some View {
-        VStack(alignment: .leading, spacing: SitBreakSpace.sm) {
-            Text("Your Mac locks after you sit. Walk with your iPhone or Apple Watch to unlock.")
-                .font(.subheadline)
-                .foregroundStyle(SitBreakStyle.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Open Sit Break on your iPhone.")
-                .font(.subheadline)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("The Watch app installs with the iPhone app.")
-                .font(.subheadline)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Got it") {
-                model.dismissCompanionIntro()
-            }
-            .buttonStyle(.borderless)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(SitBreakStyle.cobalt)
-        }
     }
 
     private var hairline: some View {

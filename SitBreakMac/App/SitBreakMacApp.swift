@@ -38,6 +38,7 @@ final class MenuBarController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var model: AppModel?
+    private var introPanel: CompanionIntroPanel?
     private var renderedTitle = ""
     private var renderedSymbol = ""
 
@@ -60,6 +61,26 @@ final class MenuBarController: NSObject {
         popover.contentViewController = host
         popover.behavior = .transient
         render()
+        // The status item window is not on screen until this turn ends.
+        Task { @MainActor in
+            self.presentIntroIfNeeded()
+        }
+    }
+
+    private func presentIntroIfNeeded() {
+        guard let model, model.showsCompanionIntro, introPanel == nil else { return }
+        let panel = CompanionIntroPanel(model: model) { [weak self] in
+            self?.closeIntro()
+        }
+        panel.centerOnScreen()
+        introPanel = panel
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func closeIntro() {
+        introPanel?.orderOut(nil)
+        introPanel = nil
     }
 
     func render() {
