@@ -96,10 +96,11 @@ public protocol StepCounting: AnyObject {
     func stop()
 }
 
-/// watchOS self-care extended runtime for an in-progress break.
+/// watchOS physical-therapy runtime so a walk keeps counting with the wrist down.
 @MainActor
 public protocol ExtendedRuntimeRunning: AnyObject {
     var onExpired: (() -> Void)? { get set }
+    var isRunning: Bool { get }
     func startFromUserAction()
     func invalidate()
 }

@@ -1,3 +1,4 @@
+import CoreBluetooth
 import Foundation
 import SitBreakCore
 @preconcurrency import UserNotifications
@@ -22,12 +23,15 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         self.session = session
         super.init()
         session.attachCompanion(self)
-        session.onIdleAppear()
+        // Creating the central asks for Bluetooth. Wait until setup, unless iOS
+        // has already decided, so a relaunch can restore the link.
+        if CBManager.authorization != .notDetermined {
+            session.onIdleAppear()
+        }
     }
 
     func activate() {
         UNUserNotificationCenter.current().delegate = self
-        IOSBreakNotifier().requestPermission()
         guard WCSession.isSupported() else { return }
         let wc = WCSession.default
         wc.delegate = self
@@ -42,15 +46,26 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     func pingEndBreak() {
-        if openPeerBreakID > closedPeerBreakID {
-            closedPeerBreakID = openPeerBreakID
+        let id = currentBreakID()
+        if id > closedPeerBreakID {
+            closedPeerBreakID = id
         }
-        send(event: "endBreak", breakID: nextBreakID)
-        storeContext(event: "endBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: nextBreakID)
+        send(event: "endBreak", breakID: id)
+        storeContext(event: "endBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: id)
     }
 
     func pingSteps(_ count: Int) {
-        send(event: "steps", count: count, breakID: nextBreakID)
+        let id = max(nextBreakID, openPeerBreakID)
+        guard id > 0 else { return }
+        send(event: "steps", count: count, breakID: id)
+    }
+
+    /// Id shared with the other device. A phone-started walk used to send 0, and a later replay looked current.
+    private func currentBreakID() -> Int {
+        let id = max(nextBreakID, openPeerBreakID)
+        if id > 0 { return id }
+        nextBreakID = 1
+        return 1
     }
 
     func pingBreakDue(_ date: Date?, stepTarget: Int) {
@@ -83,7 +98,11 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     private func send(event: String, count: Int? = nil, breakID: Int) {
-        var payload: [String: Any] = ["event": event, "breakID": breakID]
+        var payload: [String: Any] = [
+            "event": event,
+            "breakID": breakID,
+            "sentAt": Date().timeIntervalSince1970
+        ]
         if let count {
             payload["count"] = count
         }
@@ -109,14 +128,15 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     private func handle(event: String?, count: Int, breakID: Int) {
+        guard breakID > 0 else { return }
         if event == "endBreak" {
-            if breakID > closedPeerBreakID {
-                closedPeerBreakID = breakID
-            }
+            if breakID <= closedPeerBreakID { return }
+            if openPeerBreakID > 0, breakID < openPeerBreakID { return }
+            closedPeerBreakID = breakID
             session.cancelBreak(fromRemote: true)
             return
         }
-        if breakID > 0, breakID <= closedPeerBreakID {
+        if breakID <= closedPeerBreakID {
             return
         }
         switch event {
@@ -195,7 +215,9 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         let event = message["event"] as? String
         let count = message["count"] as? Int ?? 0
         let breakID = message["breakID"] as? Int ?? 0
+        let sentAt = message["sentAt"] as? Double ?? 0
         Task { @MainActor in
+            guard self.isFresh(sentAt) else { return }
             self.handle(event: event, count: count, breakID: breakID)
         }
     }
@@ -204,8 +226,15 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         let event = userInfo["event"] as? String
         let count = userInfo["count"] as? Int ?? 0
         let breakID = userInfo["breakID"] as? Int ?? 0
+        let sentAt = userInfo["sentAt"] as? Double ?? 0
         Task { @MainActor in
+            guard self.isFresh(sentAt) else { return }
             self.handle(event: event, count: count, breakID: breakID)
         }
+    }
+
+    private func isFresh(_ sentAt: Double) -> Bool {
+        guard sentAt > 0 else { return false }
+        return Date().timeIntervalSince1970 - sentAt <= 20 * 60
     }
 }

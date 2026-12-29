@@ -20,6 +20,7 @@ struct SitBreakWatchApp: App {
 
 private struct WatchRoot: View {
     var session: BreakSessionModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -29,6 +30,11 @@ private struct WatchRoot: View {
                 } else {
                     BreakView(session: session)
                 }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                session.foregrounded()
             }
         }
     }

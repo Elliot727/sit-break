@@ -54,7 +54,7 @@ public struct SitBreakTiming: Equatable, Sendable {
     public var approachingLead: TimeInterval
     /// Minimum input-idle seconds in the approaching window to start the dim ramp.
     public var idleTriggerMin: TimeInterval
-    /// Maximum idle seconds treated as a “good pause” (longer idle is a natural break).
+    /// Unused. A long quiet stretch no longer ends the sit.
     public var idleTriggerMax: TimeInterval
     /// Extra active-sit time before a lock is forced even if the user never pauses.
     public var graceCap: TimeInterval

@@ -32,12 +32,12 @@
 	<true/>
 	<key>WKBackgroundModes</key>
 	<array>
-		<string>self-care</string>
+		<string>physical-therapy</string>
 	</array>
 	<key>WKExtendedRuntimeSession</key>
 	<dict>
 		<key>WKExtendedRuntimeSessionMode</key>
-		<string>self-care</string>
+		<string>physical-therapy</string>
 	</dict>
 </dict>
 </plist>

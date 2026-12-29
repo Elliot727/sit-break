@@ -44,6 +44,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         case config
     }
     var inFlight: OutboundCommand?
+    /// Bytes currently being written. A newer step total can replace `pendingSteps` mid-write.
+    var inFlightPayload: Data?
     var pendingStart: Data?
     var pendingEnd: Data?
     var pendingSteps: Data?
@@ -52,7 +54,17 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     private var labelTask: Task<Void, Never>?
     private var labelGeneration = 0
 
-    var isConnected: Bool { state == .connected }
+    /// Still linked while an unlock write has succeeded or failed. `state` alone
+    /// would look disconnected and the walk would ignore the Mac leaving the break.
+    var isConnected: Bool {
+        guard peripheral?.state == .connected else { return false }
+        switch state {
+        case .connected, .unlocked, .writeFailed:
+            return true
+        default:
+            return false
+        }
+    }
 
     var breakDueAt: Date? {
         guard let remoteStatus, remoteStatus.countsDownLocally, let startedAt = remoteStatus.startedAt else {
@@ -278,41 +290,51 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
             return
         }
         if let pendingUnlock {
-            inFlight = .unlock
-            peripheral.writeValue(pendingUnlock, for: unlockCharacteristic, type: .withResponse)
+            beginWrite(pendingUnlock, as: .unlock, peripheral: peripheral, characteristic: unlockCharacteristic)
             return
         }
         if let pendingEnd {
-            inFlight = .end
-            peripheral.writeValue(pendingEnd, for: unlockCharacteristic, type: .withResponse)
+            beginWrite(pendingEnd, as: .end, peripheral: peripheral, characteristic: unlockCharacteristic)
             return
         }
         if let pendingStart {
-            inFlight = .start
-            peripheral.writeValue(pendingStart, for: unlockCharacteristic, type: .withResponse)
+            beginWrite(pendingStart, as: .start, peripheral: peripheral, characteristic: unlockCharacteristic)
             return
         }
         if let pendingSteps {
-            inFlight = .steps
-            peripheral.writeValue(pendingSteps, for: unlockCharacteristic, type: .withResponse)
+            beginWrite(pendingSteps, as: .steps, peripheral: peripheral, characteristic: unlockCharacteristic)
             return
         }
         if let pendingConfig {
-            inFlight = .config
-            peripheral.writeValue(pendingConfig, for: unlockCharacteristic, type: .withResponse)
+            beginWrite(pendingConfig, as: .config, peripheral: peripheral, characteristic: unlockCharacteristic)
         }
+    }
+
+    private func beginWrite(
+        _ data: Data,
+        as command: OutboundCommand,
+        peripheral: CBPeripheral,
+        characteristic: CBCharacteristic
+    ) {
+        inFlight = command
+        inFlightPayload = data
+        peripheral.writeValue(data, for: characteristic, type: .withResponse)
     }
 
     func finishWrite(failed: Bool) {
         let command = inFlight
+        let sent = inFlightPayload
         inFlight = nil
+        inFlightPayload = nil
         if failed {
             if command == .unlock {
                 state = .writeFailed
                 return
             }
             if command == .steps {
-                pendingSteps = nil
+                if pendingSteps == sent {
+                    pendingSteps = nil
+                }
             } else if command == .start || command == .end {
                 startAttempts += 1
                 if startAttempts >= 3 {
@@ -345,7 +367,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
                 state = .connected
             }
         case .steps:
-            pendingSteps = nil
+            if pendingSteps == sent {
+                pendingSteps = nil
+            }
             if state != .unlocked {
                 state = .connected
             }
@@ -423,6 +447,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         macStatus = nil
         remoteStepTarget = nil
         remoteAPTResetEnabled = nil
+        // A dropped link is not "we already handled this break."
+        lastAnnouncedBreakState = nil
     }
 
     private func ensureLabelClock() {

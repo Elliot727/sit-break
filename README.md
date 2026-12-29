@@ -112,7 +112,7 @@ The advert is the service UUID only. A local name plus this 128-bit UUID does no
 - **Mac, iOS, Watch:** `NSBluetoothAlwaysUsageDescription`
 - **iOS and Watch:** `NSMotionUsageDescription` (pedometer)
 - **iOS:** `UIBackgroundModes` = `bluetooth-central`. Restore id `sitbreak.ios.central`
-- **Watch:** `WKBackgroundModes` = `self-care`. `WKRunsIndependentlyOfCompanionApp`. Extended runtime session is self-care. The Watch does not restore Bluetooth state
+- **Watch:** `WKBackgroundModes` = `physical-therapy`. `WKRunsIndependentlyOfCompanionApp`. The extended runtime session keeps counting for up to an hour with the wrist down. The Watch does not restore Bluetooth state
 - **Mac:** `LSUIElement`. `NSBluetoothPeripheralUsageDescription`. App Sandbox off
 
 ## License

@@ -2,7 +2,7 @@ import Foundation
 import SitBreakCore
 import WatchKit
 
-/// Starts a self-care `WKExtendedRuntimeSession` only after the user begins a break.
+/// Physical-therapy session. It keeps running for up to an hour with the wrist down.
 @MainActor
 final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegate, ExtendedRuntimeRunning {
     private var session: WKExtendedRuntimeSession?
@@ -44,6 +44,8 @@ final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegat
         error: Error?
     ) {
         Task { @MainActor in
+            // A late callback from the session we just replaced must not drop the new one.
+            guard self.session === extendedRuntimeSession else { return }
             self.session = nil
         }
     }

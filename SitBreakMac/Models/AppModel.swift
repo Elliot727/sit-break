@@ -49,6 +49,8 @@ final class AppModel {
     private var advertisedRemaining = 0
     /// Highest step count reported by a companion during the current break.
     private var companionSteps = 0
+    /// Second device can still get a success after the first unlock.
+    private var unlockAcceptedUntil: Date?
     /// Steps shown in the menu while a break is on screen.
     private(set) var reportedSteps = 0
 
@@ -277,13 +279,22 @@ final class AppModel {
     @discardableResult
     private func handleUnlock(_ payload: SitBreakBLEProtocol.UnlockPayload) -> Bool {
         guard payload.command == SitBreakBLEProtocol.unlockCommand else { return false }
-        guard phase == .dimRamp || phase == .activeBreak else { return false }
         guard payload.steps >= settings.stepTarget else { return false }
-        if settings.aptResetEnabled && !payload.aptResetCompleted { return false }
-        engine.unlock()
-        recordOutcomeIfNeeded()
-        publish()
-        return true
+        if phase == .dimRamp || phase == .activeBreak {
+            // Posture Skip sends aptResetCompleted false and still unlocks. The Mac
+            // skip hold is the only path that records a skip.
+            engine.unlock()
+            unlockAcceptedUntil = Date().addingTimeInterval(45)
+            recordOutcomeIfNeeded()
+            publish()
+            return true
+        }
+        // The other phone or Watch finished the same break. Accept the write so
+        // that device can leave the retry screen. A skip does not open this window.
+        if let unlockAcceptedUntil, Date() < unlockAcceptedUntil {
+            return true
+        }
+        return false
     }
 
     private func handleConfig(_ payload: SitBreakBLEProtocol.ConfigPayload) {
@@ -341,8 +352,8 @@ final class AppModel {
     }
 
     /// While the sit is running and not paused, companions tick from one `startedAt`.
-    /// That anchor is captured once per segment. Pausing, walking away, or starting
-    /// the break clears it and sends a frozen `remainingSeconds` instead.
+    /// That anchor is captured once per segment. Pausing or starting the break
+    /// clears it and sends a frozen `remainingSeconds` instead.
     private func statusPayload(at wall: Date) -> SitBreakBLEProtocol.StatusPayload {
         let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
         let counting = !isPaused && (phase == .sitting || phase == .approachingLock)

@@ -17,6 +17,7 @@ struct SitBreakIOSApp: App {
 
 private struct PhoneRoot: View {
     var session: BreakSessionModel
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("sitbreak.ios.intro.v1") private var introSeen = false
     @AppStorage("sitbreak.ios.setup.v2") private var setupDone = false
 
@@ -36,6 +37,11 @@ private struct PhoneRoot: View {
                 } else {
                     IdleView(session: session)
                 }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                session.foregrounded()
             }
         }
     }

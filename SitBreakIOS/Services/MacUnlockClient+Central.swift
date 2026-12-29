@@ -52,6 +52,13 @@ extension MacUnlockClient: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         SitBreakMainQueue.assumeIsolated {
             if self.didWriteUnlock {
+                self.unlockCharacteristic = nil
+                self.statusCharacteristic = nil
+                self.peripheral = nil
+                if self.keepAliveEnabled {
+                    self.state = .scanning
+                    self.startCentralAndScan(timeout: 10)
+                }
                 return
             }
             self.unlockCharacteristic = nil

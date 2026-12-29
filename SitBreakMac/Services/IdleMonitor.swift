@@ -5,29 +5,14 @@ import SitBreakCore
 /// Session idle time from HID events. Does not require Accessibility permission.
 @MainActor
 final class IdleMonitor: IdleMeasuring {
-    private let eventTypes: [CGEventType] = [
-        .mouseMoved,
-        .leftMouseDown,
-        .rightMouseDown,
-        .otherMouseDown,
-        .scrollWheel,
-        .keyDown,
-        .flagsChanged,
-        .tabletPointer,
-    ]
+    /// `kCGAnyInputEventType` (`~0`). Per-type queries return 0 when that type has
+    /// never happened, and the shortest of those zeros hides a real pause.
+    private let anyInput = CGEventType(rawValue: UInt32.max)!
 
     func idleSeconds(now: Date = Date()) -> TimeInterval {
         _ = now
-        var shortest = TimeInterval.greatestFiniteMagnitude
-        for type in eventTypes {
-            let seconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type)
-            if seconds.isFinite {
-                shortest = min(shortest, TimeInterval(seconds))
-            }
-        }
-        if !shortest.isFinite || shortest == .greatestFiniteMagnitude {
-            return 0
-        }
-        return max(0, shortest)
+        let seconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        guard seconds.isFinite else { return 0 }
+        return max(0, seconds)
     }
 }

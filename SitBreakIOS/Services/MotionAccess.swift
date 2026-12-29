@@ -45,10 +45,8 @@ final class NotificationAccess {
     }
 
     func request() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] _, _ in
-            Task { @MainActor in
-                self?.refresh()
-            }
+        IOSBreakNotifier().requestPermission { [weak self] in
+            self?.refresh()
         }
     }
 }
