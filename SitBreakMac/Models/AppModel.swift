@@ -19,6 +19,9 @@ final class AppModel {
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
+    /// True after the menu intro is dismissed, or after a companion has linked once.
+    private(set) var introDismissed = false
+    private var companionSeen = false
     private(set) var menuSymbol: String = "timer"
     var onInterfaceChange: (() -> Void)?
     var settings: SitBreakSettings {
@@ -72,6 +75,11 @@ final class AppModel {
         return "Open Sit Break on your iPhone"
     }
 
+    /// Shown until Got it, or until an iPhone or Watch links. The sit timer still runs.
+    var showsCompanionIntro: Bool {
+        !introDismissed && !companionSeen
+    }
+
     var statusText: String {
         if isPaused { return "Paused" }
         switch phase {
@@ -107,6 +115,8 @@ final class AppModel {
         self.overlay = overlay
         self.peripheral = peripheral
         self.notifier = notifier
+        introDismissed = UserDefaults.standard.bool(forKey: Self.introDismissedKey)
+        companionSeen = UserDefaults.standard.bool(forKey: Self.companionSeenKey)
         tally = tallyStore.tally()
         overlay.onSkipHoldChanged = { [weak self] holding in
             Task { @MainActor in
@@ -137,12 +147,24 @@ final class AppModel {
             self?.radioNote = note
         }
         peripheral.onPhoneLink = { [weak self] linked in
-            self?.phoneLinked = linked
+            self?.notePhoneLink(linked)
         }
         notifier.requestPermission()
         countdownText = Self.format(loaded.sitDuration)
         menuBarTitle = countdownText
         startClock()
+    }
+
+    func dismissCompanionIntro() {
+        introDismissed = true
+        UserDefaults.standard.set(true, forKey: Self.introDismissedKey)
+    }
+
+    func notePhoneLink(_ linked: Bool) {
+        phoneLinked = linked
+        guard linked, !companionSeen else { return }
+        companionSeen = true
+        UserDefaults.standard.set(true, forKey: Self.companionSeenKey)
     }
 
     func startBreakNow() {
@@ -390,6 +412,9 @@ final class AppModel {
             lastNotifiedBreakPhase = nil
         }
     }
+
+    private static let introDismissedKey = "sitbreak.mac.intro.dismissed"
+    private static let companionSeenKey = "sitbreak.mac.companion.seen"
 
     static func format(_ interval: TimeInterval) -> String {
         let total = max(0, Int(interval.rounded()))

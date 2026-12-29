@@ -39,7 +39,7 @@ The Mac advertises the SitBreak service while the menu bar app is running and Bl
 1. Pair Apple Watch with the iPhone.
 2. Scheme **SitBreakIOS**, destination your iPhone.
 3. Run. Xcode installs SitBreak on the phone and SitBreakWatch on the paired Watch.
-4. On first launch the iPhone asks for Bluetooth, then Motion, then Notifications, and shows whether the Mac is linked. The Watch asks for Motion and Bluetooth the first time that app opens.
+4. On first launch the iPhone says the Mac app locks the screen, this iPhone counts the steps, and the Watch app installs from the iPhone’s Watch app. It then asks for Bluetooth, then Motion, then Notifications, and shows whether the Mac is linked. The Watch asks for Motion and Bluetooth the first time that app opens.
 
 To debug the Watch alone: scheme **SitBreakWatch**, destination the paired Watch or a watchOS simulator.
 
@@ -59,7 +59,7 @@ Start a break from the menu bar, the iPhone, or the Watch. The step count is the
 
 The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Sit Break is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
 
-The Mac menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
+Until an iPhone or Watch has linked, or you choose Got it, the Mac menu says this Mac locks after you sit and that you unlock it by walking with the iPhone or Watch. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
 
 ## Layout
 
