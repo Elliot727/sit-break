@@ -51,7 +51,7 @@ cd SitBreakCore && swift test
 
 ## What the apps do
 
-The Mac counts active sitting. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. Time away from the keyboard does not count as sitting.
+The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero.
 
 Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// Sit-break session phase. Mac overlay and Watch status map to these cases.
 public enum SitBreakPhase: String, Codable, Equatable, Sendable {
-    /// No sit session in progress (launch, after a completed break, or natural idle reset).
+    /// No sit session in progress (launch, or after a completed break).
     case idle
     /// Accumulating active sitting time.
     case sitting

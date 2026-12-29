@@ -74,9 +74,9 @@ public final class SitBreakEngine {
         applyRules(at: now)
     }
 
-    /// The user is still in this sit. `idle` is HID idle and can start a break or reset the
-    /// session, but wall time keeps counting until those rules fire. Reading at the desk
-    /// does not freeze the countdown.
+    /// The user is still in this sit. `idle` is HID idle and can start a break in the
+    /// last few minutes, but wall time keeps counting. Reading at the desk does not
+    /// freeze or wipe the countdown.
     public func notePresent(idle seconds: TimeInterval, at date: Date? = nil) {
         let now = resolved(date)
         isActivelySitting = true
@@ -194,11 +194,6 @@ public final class SitBreakEngine {
         case .idle, .skipped:
             break
         case .sitting, .approachingLock:
-            if currentIdle >= timing.naturalIdleReset {
-                resetNaturally(at: now)
-                return
-            }
-
             if accumulatedActiveSit >= settings.sitDuration + timing.graceCap {
                 startDimRamp(at: now)
                 return
@@ -227,15 +222,6 @@ public final class SitBreakEngine {
         currentIdle = 0
         isActivelySitting = false
         enter(.dimRamp, at: now)
-    }
-
-    private func resetNaturally(at now: Date) {
-        accumulatedActiveSit = 0
-        currentIdle = 0
-        isActivelySitting = false
-        lastOutcome = nil
-        skipHoldStartedAt = nil
-        enter(.idle, at: now)
     }
 
     private func enter(_ phase: SitBreakPhase, at now: Date) {

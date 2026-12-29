@@ -67,17 +67,17 @@ final class SitBreakEngineTests: XCTestCase {
         XCTAssertEqual(engine.phase, .sitting)
     }
 
-    func testNaturalIdleAutoResetDoesNotLock() {
+    func testLongIdleDoesNotResetTheSit() {
         engine.noteActivity(at: clock.now)
         clock.advance(10 * 60)
         engine.tick(now: clock.now)
         XCTAssertEqual(engine.phase, .sitting)
 
         clock.advance(3 * 60 + 1)
-        engine.noteIdle(seconds: 3 * 60 + 1, at: clock.now)
+        engine.notePresent(idle: 3 * 60 + 1, at: clock.now)
 
-        XCTAssertEqual(engine.phase, .idle)
-        XCTAssertEqual(engine.accumulatedActiveSit, 0)
+        XCTAssertEqual(engine.phase, .sitting)
+        XCTAssertEqual(engine.accumulatedActiveSit, 13 * 60 + 1, accuracy: 0.01)
         XCTAssertNil(engine.lastOutcome)
     }
 

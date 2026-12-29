@@ -58,8 +58,6 @@ public struct SitBreakTiming: Equatable, Sendable {
     public var idleTriggerMax: TimeInterval
     /// Extra active-sit time before a lock is forced even if the user never pauses.
     public var graceCap: TimeInterval
-    /// Continuous idle that counts as an already-taken break (auto-reset, no lock).
-    public var naturalIdleReset: TimeInterval
     /// Dim/blur ramp before full lock.
     public var dimRampDuration: TimeInterval
     /// Skip hatch hold duration. The UI must hold this long before calling `skip()`.
@@ -72,7 +70,6 @@ public struct SitBreakTiming: Equatable, Sendable {
         idleTriggerMin: TimeInterval = 5,
         idleTriggerMax: TimeInterval = 10,
         graceCap: TimeInterval = 3 * 60,
-        naturalIdleReset: TimeInterval = 3 * 60,
         dimRampDuration: TimeInterval = 60,
         skipHoldDuration: TimeInterval = 5
     ) {
@@ -80,7 +77,6 @@ public struct SitBreakTiming: Equatable, Sendable {
         self.idleTriggerMin = idleTriggerMin
         self.idleTriggerMax = idleTriggerMax
         self.graceCap = graceCap
-        self.naturalIdleReset = naturalIdleReset
         self.dimRampDuration = dimRampDuration
         self.skipHoldDuration = skipHoldDuration
     }
