@@ -40,6 +40,7 @@ struct MenuBarHeader: View {
     }
 
     private var subtitle: String {
+        if model.isMicrophonePaused { return "Microphone in use" }
         if model.isPaused { return "Paused" }
         switch model.phase {
         case .idle:

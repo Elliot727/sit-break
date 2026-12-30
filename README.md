@@ -51,7 +51,7 @@ cd SitBreakCore && swift test
 
 ## What the apps do
 
-The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero.
+The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. If another app is capturing the microphone when that break is about to start, the countdown holds and the menu says “Microphone in use”. Sit Break checks again every few seconds until the mic is free. Dictation and Siri do not hold it. The check does not record audio and does not ask for microphone permission. The Mac menu and the iPhone settings sheet both include sit length, step target, posture reset, and “Hold if the mic is in use”. Turn that off and a break starts on schedule even while an app has the microphone. When it is on, the phone says “Microphone in use” and keeps that same countdown. Those flags share the existing status byte, so the packet stays 17 bytes. A phone settings change adds one byte to the config write. The Watch still sends the shorter config.
 
 Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
 
@@ -88,7 +88,7 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 
 ## BLE
 
-Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. The phone and Watch write commands. Every packet starts with a kind byte. Multi-byte numbers are little-endian. Status is 17 bytes: phase, flags (paused, posture reset), remaining snapshot, step target, live steps, sit duration, and `startedAt` as unix seconds (`0` means none). Companions tick the countdown from `startedAt` and do not move that anchor.
+Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. The phone and Watch write commands. Every packet starts with a kind byte. Multi-byte numbers are little-endian. Status is 17 bytes: phase, flags (paused, posture reset, microphone in use), remaining snapshot, step target, live steps, sit duration, and `startedAt` as unix seconds (`0` means none). Companions tick the countdown from `startedAt` and do not move that anchor.
 
 | Kind | Byte | Bytes | Who writes it |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ The advert is the service UUID only. A local name plus this 128-bit UUID does no
 - **iOS and Watch:** `NSMotionUsageDescription` (pedometer)
 - **iOS:** `UIBackgroundModes` = `bluetooth-central`. Restore id `sitbreak.ios.central`
 - **Watch:** `WKBackgroundModes` = `physical-therapy`. `WKRunsIndependentlyOfCompanionApp`. The extended runtime session keeps counting for up to an hour with the wrist down. The Watch does not restore Bluetooth state
-- **Mac:** `LSUIElement`. `NSBluetoothPeripheralUsageDescription`. App Sandbox off
+- **Mac:** `LSUIElement`. `NSBluetoothPeripheralUsageDescription`. App Sandbox off. No microphone privacy string. Call detection reads Core Audio process state and does not record
 
 ## License
 

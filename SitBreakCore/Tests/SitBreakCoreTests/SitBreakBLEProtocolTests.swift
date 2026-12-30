@@ -37,6 +37,24 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         XCTAssertEqual(decoded.liveSteps, 40)
     }
 
+    func testMicrophoneFlagStaysInTheStatusPacket() throws {
+        let payload = StatusPayload(
+            phase: .approachingLock,
+            remainingSeconds: 12,
+            paused: true,
+            microphoneInUse: true
+        )
+        let data = SitBreakBLEProtocol.encodeStatus(payload)
+        XCTAssertEqual(data.count, 17)
+        XCTAssertEqual(data[2] & 0x04, 0x04)
+        XCTAssertEqual(data[2] & 0x01, 0x01)
+        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
+        XCTAssertEqual(decoded, payload)
+        XCTAssertEqual(decoded.companionLabel, "Microphone in use 0:12")
+        XCTAssertFalse(decoded.countsDownLocally)
+        XCTAssertEqual(decoded.remaining(at: Date().addingTimeInterval(100)), 12)
+    }
+
     func testStatusLabels() {
         XCTAssertEqual(StatusPayload(phase: .idle).companionLabel, "Idle")
         XCTAssertEqual(StatusPayload(phase: .activeBreak).companionLabel, "On a break")
@@ -101,6 +119,16 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         let decoded = try SitBreakBLEProtocol.decodeConfig(encodedConfig)
         XCTAssertEqual(decoded, config)
         XCTAssertEqual(decoded.command, "CONFIG")
+
+        let full = SitBreakBLEProtocol.ConfigPayload(
+            stepTarget: 150,
+            aptResetEnabled: true,
+            sitDurationMinutes: 45,
+            holdForMicrophone: false
+        )
+        let encodedFull = SitBreakBLEProtocol.encodeConfig(full)
+        XCTAssertEqual(encodedFull.count, 5)
+        XCTAssertEqual(try SitBreakBLEProtocol.decodeConfig(encodedFull), full)
     }
 
     func testRejectsTruncatedPackets() {

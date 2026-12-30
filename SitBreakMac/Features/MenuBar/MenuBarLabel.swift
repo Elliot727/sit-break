@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuBarLabel: View {
     let phase: SitBreakPhase
     let isPaused: Bool
+    var isMicrophonePaused: Bool = false
     let countdown: String
 
     var body: some View {
@@ -15,6 +16,7 @@ struct MenuBarLabel: View {
     }
 
     private var labelText: String {
+        if isMicrophonePaused { return "Microphone in use" }
         if isPaused { return "Paused" }
         switch phase {
         case .dimRamp, .activeBreak:
@@ -25,6 +27,7 @@ struct MenuBarLabel: View {
     }
 
     private var symbolName: String {
+        if isMicrophonePaused { return "mic.fill" }
         if isPaused { return "pause.fill" }
         switch phase {
         case .approachingLock:

@@ -52,11 +52,22 @@ public enum SitBreakBLEProtocol {
         public var command: String
         public var stepTarget: Int
         public var aptResetEnabled: Bool
+        /// Nil in a 4-byte config. The Mac leaves its sit length alone.
+        public var sitDurationMinutes: Int?
+        /// Nil in a 4-byte config. The Mac leaves the microphone hold alone.
+        public var holdForMicrophone: Bool?
 
-        public init(stepTarget: Int, aptResetEnabled: Bool) {
+        public init(
+            stepTarget: Int,
+            aptResetEnabled: Bool,
+            sitDurationMinutes: Int? = nil,
+            holdForMicrophone: Bool? = nil
+        ) {
             self.command = SitBreakBLEProtocol.configCommand
             self.stepTarget = stepTarget
             self.aptResetEnabled = aptResetEnabled
+            self.sitDurationMinutes = sitDurationMinutes
+            self.holdForMicrophone = holdForMicrophone
         }
     }
 
@@ -74,6 +85,11 @@ public enum SitBreakBLEProtocol {
         /// companions ignore this and compute remaining time from the anchor.
         public var remainingSeconds: Int
         public var paused: Bool
+        /// Another app is capturing the microphone, so the break is held.
+        /// Carried in the existing flags byte. The status packet stays 17 bytes.
+        public var microphoneInUse: Bool
+        /// The Mac menu switch. Separate from `microphoneInUse`, which is only the live hold.
+        public var holdForMicrophone: Bool
         public var stepTarget: Int
         public var aptResetEnabled: Bool
         /// Steps the walker has reported. The other companion shows this count.
@@ -87,6 +103,8 @@ public enum SitBreakBLEProtocol {
             state: String,
             remainingSeconds: Int = 0,
             paused: Bool = false,
+            microphoneInUse: Bool = false,
+            holdForMicrophone: Bool = true,
             stepTarget: Int = 150,
             aptResetEnabled: Bool = true,
             liveSteps: Int = 0,
@@ -96,6 +114,8 @@ public enum SitBreakBLEProtocol {
             self.state = state
             self.remainingSeconds = remainingSeconds
             self.paused = paused
+            self.microphoneInUse = microphoneInUse
+            self.holdForMicrophone = holdForMicrophone
             self.stepTarget = stepTarget
             self.aptResetEnabled = aptResetEnabled
             self.liveSteps = liveSteps
@@ -107,6 +127,8 @@ public enum SitBreakBLEProtocol {
             phase: SitBreakPhase,
             remainingSeconds: Int = 0,
             paused: Bool = false,
+            microphoneInUse: Bool = false,
+            holdForMicrophone: Bool = true,
             stepTarget: Int = 150,
             aptResetEnabled: Bool = true,
             liveSteps: Int = 0,
@@ -117,6 +139,8 @@ public enum SitBreakBLEProtocol {
                 state: phase.rawValue,
                 remainingSeconds: remainingSeconds,
                 paused: paused,
+                microphoneInUse: microphoneInUse,
+                holdForMicrophone: holdForMicrophone,
                 stepTarget: stepTarget,
                 aptResetEnabled: aptResetEnabled,
                 liveSteps: liveSteps,
@@ -127,7 +151,7 @@ public enum SitBreakBLEProtocol {
 
         /// True while companions should tick the countdown on their own clock.
         public var countsDownLocally: Bool {
-            guard startedAt != nil, !paused else { return false }
+            guard startedAt != nil, !paused, !microphoneInUse else { return false }
             switch SitBreakPhase(rawValue: state) {
             case .sitting, .approachingLock:
                 return true
@@ -137,7 +161,7 @@ public enum SitBreakBLEProtocol {
         }
 
         public func remaining(at now: Date) -> Int {
-            guard !paused, let startedAt else { return remainingSeconds }
+            guard !paused, !microphoneInUse, let startedAt else { return remainingSeconds }
             let elapsed = now.timeIntervalSince1970 - startedAt
             return max(0, Int((sitDuration - elapsed).rounded()))
         }
@@ -149,6 +173,9 @@ public enum SitBreakBLEProtocol {
 
         public func companionLabel(at now: Date) -> String {
             let seconds = remaining(at: now)
+            if microphoneInUse {
+                return "Microphone in use \(Self.clockString(seconds))"
+            }
             if paused {
                 return "Paused \(Self.clockString(seconds))"
             }
@@ -203,6 +230,8 @@ public enum SitBreakBLEProtocol {
         var flags: UInt8 = 0
         if payload.paused { flags |= 0x01 }
         if payload.aptResetEnabled { flags |= 0x02 }
+        if payload.microphoneInUse { flags |= 0x04 }
+        if payload.holdForMicrophone { flags |= 0x08 }
         let started = Int((payload.startedAt ?? 0).rounded())
         var data = Data(capacity: 17)
         data.append(Kind.status.rawValue)
@@ -225,6 +254,8 @@ public enum SitBreakBLEProtocol {
             phase: phase,
             remainingSeconds: Int(u16(data, 3)),
             paused: flags & 0x01 != 0,
+            microphoneInUse: flags & 0x04 != 0,
+            holdForMicrophone: flags & 0x08 != 0,
             stepTarget: Int(u16(data, 5)),
             aptResetEnabled: flags & 0x02 != 0,
             liveSteps: Int(u16(data, 7)),
@@ -234,19 +265,31 @@ public enum SitBreakBLEProtocol {
     }
 
     public static func encodeConfig(_ payload: ConfigPayload) -> Data {
-        Data([
+        var flags: UInt8 = payload.aptResetEnabled ? 0x01 : 0
+        if payload.holdForMicrophone == true { flags |= 0x02 }
+        var data = Data([
             Kind.config.rawValue,
             UInt8(clamping: payload.stepTarget & 0xFF),
             UInt8(clamping: (payload.stepTarget >> 8) & 0xFF),
-            payload.aptResetEnabled ? 1 : 0,
+            flags,
         ])
+        if let minutes = payload.sitDurationMinutes {
+            data.append(UInt8(clamping: minutes))
+        }
+        return data
     }
 
     public static func decodeConfig(_ data: Data) throws -> ConfigPayload {
-        guard data.count == 4, data[0] == Kind.config.rawValue else { throw CodecError.malformed }
+        guard (data.count == 4 || data.count == 5), data[0] == Kind.config.rawValue else {
+            throw CodecError.malformed
+        }
+        let flags = data[3]
+        let full = data.count == 5
         return ConfigPayload(
             stepTarget: Int(u16(data, 1)),
-            aptResetEnabled: data[3] == 1
+            aptResetEnabled: full ? flags & 0x01 != 0 : flags == 1,
+            sitDurationMinutes: full ? Int(data[4]) : nil,
+            holdForMicrophone: full ? flags & 0x02 != 0 : nil
         )
     }
 
