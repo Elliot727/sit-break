@@ -43,9 +43,10 @@ final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegat
         didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason,
         error: Error?
     ) {
+        let invalidated = ObjectIdentifier(extendedRuntimeSession)
         Task { @MainActor in
             // A late callback from the session we just replaced must not drop the new one.
-            guard self.session === extendedRuntimeSession else { return }
+            guard let session = self.session, ObjectIdentifier(session) == invalidated else { return }
             self.session = nil
         }
     }

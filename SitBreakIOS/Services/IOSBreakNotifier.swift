@@ -16,7 +16,7 @@ final class IOSBreakNotifier: BreakNotifying {
         requestPermission(completion: nil)
     }
 
-    func requestPermission(completion: (@MainActor () -> Void)?) {
+    func requestPermission(completion: (@MainActor @Sendable () -> Void)?) {
         registerCategory()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
             Task { @MainActor in
