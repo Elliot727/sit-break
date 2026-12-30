@@ -7,19 +7,14 @@ extension Color {
     }
 }
 
+/// iPhone colors follow the grayscale mock. Mac and Watch map `SitBreakColor` themselves.
 enum SitBreakStyle {
-    static let canvas = Color(SitBreakColor.canvas)
-    static let ink = Color(SitBreakColor.ink)
-    static let secondaryInk = Color(SitBreakColor.secondary)
+    static let canvas = PhoneColor.canvas
+    static let ink = PhoneColor.ink
+    static let secondaryInk = PhoneColor.secondary
     static let cobalt = Color(SitBreakColor.cobalt)
     static let unlocked = Color(SitBreakColor.unlocked)
-    static let surface = Color.white
-    static let hairline = Color(SitBreakColor.hairline)
-    static let track = Color(SitBreakColor.track)
-}
-
-enum SitBreakFont {
-    static let phoneHero = Font.system(size: SitBreakType.hero, weight: .regular).monospacedDigit()
-    static let ringSteps = Font.system(size: SitBreakType.ring, weight: .medium).monospacedDigit()
-    static let ringTarget = Font.system(size: SitBreakType.title, weight: .regular).monospacedDigit()
+    static let surface = PhoneColor.surface
+    static let hairline = PhoneColor.hairline
+    static let track = PhoneColor.track
 }

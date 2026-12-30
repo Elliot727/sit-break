@@ -39,7 +39,7 @@ The Mac advertises the SitBreak service while the menu bar app is running and Bl
 1. Pair Apple Watch with the iPhone.
 2. Scheme **SitBreakIOS**, destination your iPhone.
 3. Run. Xcode installs SitBreak on the phone and SitBreakWatch on the paired Watch.
-4. On first launch the iPhone says the Mac app locks the screen, this iPhone counts the steps, and the Watch app installs from the iPhone’s Watch app. It then asks for Bluetooth, then Motion, then Notifications, and shows whether the Mac is linked. The Watch asks for Motion and Bluetooth the first time that app opens.
+4. On first launch the iPhone shows the step target, asks how long a focus block is, then asks for Bluetooth, Motion, and Notifications. It does not ask for the microphone. The last step says to open Sit Break on the Mac. After that, sitting is a countdown ring, and Settings is under Start Break. The Watch asks for Motion and Bluetooth the first time that app opens.
 
 To debug the Watch alone: scheme **SitBreakWatch**, destination the paired Watch or a watchOS simulator.
 

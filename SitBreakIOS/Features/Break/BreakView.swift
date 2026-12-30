@@ -5,13 +5,7 @@ struct BreakView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            PhoneHeader(
-                presence: MacPresence(
-                    isConnected: session.isConnected,
-                    connectionLabel: session.connectionLabel
-                )
-            )
+        Group {
             switch session.phase {
             case .idle:
                 EmptyView()
@@ -25,9 +19,8 @@ struct BreakView: View {
                 BreakCompleteView(session: session)
             }
         }
-        .padding(.horizontal, SitBreakSpace.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SitBreakStyle.canvas.ignoresSafeArea())
+        .background(PhoneColor.canvas.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: session.successHapticTick)
