@@ -11,11 +11,11 @@ struct SessionHeader: View {
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(PhoneColor.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(PhoneMetrics.titleScale)
                 .frame(maxWidth: .infinity, alignment: .leading)
             LinkChip(presence: presence)
         }
         .padding(.horizontal, SitBreakSpace.xl)
-        .frame(height: 52)
+        .frame(height: PhoneMetrics.sessionHeaderHeight)
     }
 }

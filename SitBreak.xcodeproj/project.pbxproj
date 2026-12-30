@@ -473,6 +473,11 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak;
 				PRODUCT_NAME = SitBreak;
 				SDKROOT = macosx;
@@ -497,6 +502,11 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak;
 				PRODUCT_NAME = SitBreak;
 				SDKROOT = macosx;
@@ -519,6 +529,11 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios;
 				PRODUCT_NAME = SitBreak;
@@ -545,6 +560,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios;
 				PRODUCT_NAME = SitBreak;
 				SDKROOT = iphoneos;
@@ -570,6 +590,11 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.watchkitapp;
 				PRODUCT_NAME = "SitBreak Watch";
@@ -598,6 +623,11 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.watchkitapp;
 				PRODUCT_NAME = "SitBreak Watch";

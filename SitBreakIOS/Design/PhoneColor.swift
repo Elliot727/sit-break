@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 /// iPhone mock palette. SF via `Font.system`. Mac and Watch keep their own colors.
@@ -34,4 +35,18 @@ enum PhoneMetrics {
     static let chipWidth: CGFloat = 104
     static let chipHeight: CGFloat = 30
     static let outlineWidth: CGFloat = 1.5
+    /// Hit target plus the small gap under the status row.
+    static let sessionHeaderHeight = SitBreakLayout.hit + SitBreakSpace.sm
+    /// iPhone session card. These are not the Mac menu or lock sizes.
+    static let panelMin: CGFloat = 280
+    static let panelMax: CGFloat = 340
+    static let panelShare: CGFloat = 0.4
+    static let titleScale: CGFloat = 0.7
+    static let captionScale: CGFloat = 0.8
+
+    /// A frame side SwiftUI will accept. Zero is valid. Negative and non-finite are not.
+    static func length(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return 0 }
+        return max(0, value)
+    }
 }
