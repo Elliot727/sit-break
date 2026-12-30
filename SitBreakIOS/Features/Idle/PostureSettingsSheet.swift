@@ -3,32 +3,49 @@ import SwiftUI
 
 struct PostureSettingsSheet: View {
     var session: BreakSessionModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SitBreakSpace.lg) {
-            Text("Settings")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(SitBreakStyle.ink)
-            Stepper(value: sitMinutes, in: 15...60, step: 5) {
-                LabeledContent("Sit", value: "\(session.settings.sitDurationMinutes) min")
+        VStack(spacing: 0) {
+            SettingsGrabber()
+            SettingsTitleBar { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SettingsSectionTitle(title: "Timer")
+                    SettingsCard {
+                        SettingsSitLengthRow(minutes: sitMinutes, choices: sitChoices)
+                        SettingsDivider()
+                        SettingsStepTargetRow(
+                            value: session.settings.stepTarget,
+                            onDecrease: { session.setStepTarget(session.settings.stepTarget - 10) },
+                            onIncrease: { session.setStepTarget(session.settings.stepTarget + 10) }
+                        )
+                    }
+                    SettingsSectionTitle(title: "Behavior")
+                    SettingsCard {
+                        SettingsToggleRow(title: "Posture Reset", isOn: posture)
+                        SettingsDivider()
+                        SettingsToggleRow(title: "Hold if mic in use", isOn: microphoneHold)
+                    }
+                    SettingsSectionTitle(title: "Devices")
+                    SettingsCard {
+                        SettingsValueRow(title: "Mac", value: macValue)
+                        SettingsDivider()
+                        SettingsValueRow(title: "Apple Watch", value: "Installed")
+                    }
+                }
+                .padding(.horizontal, SitBreakSpace.xl)
+                .padding(.bottom, SitBreakSpace.xxl)
             }
-            Stepper(value: stepTarget, in: 50...500, step: 10) {
-                LabeledContent("Steps", value: "\(session.settings.stepTarget)")
-            }
-            Toggle("Posture reset", isOn: posture)
-            Toggle("Hold if the mic is in use", isOn: microphoneHold)
-            Spacer(minLength: 0)
         }
-        .font(.body)
-        .foregroundStyle(SitBreakStyle.ink)
-        .tint(SitBreakStyle.cobalt)
-        .padding(.horizontal, SitBreakSpace.xl)
-        .padding(.top, SitBreakSpace.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(SitBreakStyle.surface)
-        .presentationDetents([.height(Self.sheetHeight)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(SitBreakStyle.surface)
+        .font(.system(size: 16))
+        .foregroundStyle(PhoneColor.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(PhoneColor.sheet)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(PhoneMetrics.sheetRadius)
+        .presentationBackground(PhoneColor.sheet)
         .preferredColorScheme(.light)
     }
 
@@ -39,11 +56,14 @@ struct PostureSettingsSheet: View {
         )
     }
 
-    private var stepTarget: Binding<Int> {
-        Binding(
-            get: { session.settings.stepTarget },
-            set: { session.setStepTarget($0) }
-        )
+    private var sitChoices: [Int] {
+        var values = Array(stride(from: 15, through: 60, by: 5))
+        let current = session.settings.sitDurationMinutes
+        if !values.contains(current) {
+            values.append(current)
+            values.sort()
+        }
+        return values
     }
 
     private var posture: Binding<Bool> {
@@ -60,6 +80,13 @@ struct PostureSettingsSheet: View {
         )
     }
 
-    /// Title plus the four controls from the Mac menu. Not a design token.
-    private static let sheetHeight: CGFloat = 320
+    private var macValue: String {
+        switch MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel) {
+        case .online: "Linked"
+        case .searching: "Looking…"
+        case .offline: "Offline"
+        case .bluetoothOff: "Bluetooth off"
+        case .bluetoothDenied: "Blocked"
+        }
+    }
 }

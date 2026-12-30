@@ -5,29 +5,41 @@ struct APTResetView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Text("\(session.aptSecondsRemaining)")
-                .font(SitBreakFont.phoneHero)
-                .foregroundStyle(SitBreakStyle.ink)
-            Text(session.currentCue)
-                .font(.body)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .multilineTextAlignment(.center)
-                .padding(.top, SitBreakSpace.md)
-                .padding(.horizontal, SitBreakSpace.md)
-            Spacer(minLength: 0)
-            Button("Skip") {
-                session.skipPosture()
-            }
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, SitBreakSpace.lg)
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
-            .tint(SitBreakStyle.cobalt)
-            .padding(.bottom, SitBreakSpace.sm)
+        PhoneSessionScreen(
+            title: "Posture reset",
+            presence: presence,
+            progress: progress,
+            value: "\(session.aptSecondsRemaining)",
+            ticker: Double(session.aptSecondsRemaining),
+            caption: "seconds",
+            valueSize: 72,
+            panelTitle: cueTitle,
+            panelSubtitle: cueSubtitle,
+            buttonTitle: "Skip",
+            buttonAction: { session.skipPosture() }
+        ) {
+            EmptyView()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    }
+
+    private var progress: Double {
+        let duration = max(1, session.settings.aptResetDuration)
+        return min(1, Double(session.aptSecondsRemaining) / duration)
+    }
+
+    private var firstCue: Bool {
+        session.cueIndex % session.cues.count == 0
+    }
+
+    private var cueTitle: String {
+        firstCue ? "Stand tall." : "Hip-flexor stretch."
+    }
+
+    private var cueSubtitle: String {
+        firstCue ? "Next: hip-flexor stretch" : "Next: stand tall"
     }
 }

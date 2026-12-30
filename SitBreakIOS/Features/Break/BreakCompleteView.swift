@@ -5,17 +5,24 @@ struct BreakCompleteView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Text("Mac unlocked")
-                .font(.title.weight(.semibold))
-                .foregroundStyle(SitBreakStyle.unlocked)
-            Spacer(minLength: 0)
-            PrimaryBreakButton(title: "Done") {
-                session.finishAndSleep()
-            }
-            .padding(.bottom, SitBreakSpace.sm)
+        PhoneSessionScreen(
+            title: "Done",
+            presence: presence,
+            progress: 1,
+            value: "\(session.steps)",
+            ticker: Double(session.steps),
+            caption: "steps walked",
+            valueSize: 72,
+            panelTitle: "Break complete.",
+            panelSubtitle: "Next break in: \(session.settings.sitDurationMinutes)m",
+            buttonTitle: "Done",
+            buttonAction: { session.finishAndSleep() }
+        ) {
+            EmptyView()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
     }
 }

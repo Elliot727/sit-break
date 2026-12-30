@@ -5,38 +5,36 @@ struct WalkingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            StepRing(
-                progress: session.stepProgress,
-                steps: session.steps,
-                target: session.settings.stepTarget
-            )
-            .padding(.horizontal, SitBreakSpace.xxl)
-            .frame(maxWidth: SitBreakLayout.phoneRing)
-            Text(statusLine)
-                .font(.subheadline)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .multilineTextAlignment(.center)
-                .padding(.top, SitBreakSpace.xl)
-#if targetEnvironment(simulator)
-            Button("Add 10 steps") {
-                session.debugAddSteps()
-            }
-            .font(.caption)
-            .foregroundStyle(SitBreakStyle.secondaryInk)
-            .padding(.top, SitBreakSpace.md)
-#endif
+        PhoneSessionScreen(
+            title: "Walking",
+            presence: presence,
+            progress: session.stepProgress,
+            value: "\(session.steps)",
+            ticker: Double(session.steps),
+            caption: "of \(session.settings.stepTarget) steps",
+            valueSize: 72,
+            panelTitle: "Keep walking",
+            panelSubtitle: panelSubtitle
+        ) {
+            AddStepsButton(session: session)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var statusLine: String {
-        let presence = MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    }
+
+    private var panelSubtitle: String {
+        let remaining = max(0, session.settings.stepTarget - session.steps)
         switch presence {
-        case .bluetoothOff: return "Bluetooth is off. Still counting."
-        case .bluetoothDenied: return "Bluetooth is blocked. Still counting."
-        case .offline: return "Mac disconnected. Still counting."
-        case .online, .searching: return "Walk to unlock"
+        case .online, .searching:
+            return "Steps to go: \(remaining)"
+        case .bluetoothOff:
+            return "Bluetooth is off. Still counting."
+        case .bluetoothDenied:
+            return "Bluetooth is blocked. Still counting."
+        case .offline:
+            return "Mac disconnected. Still counting."
         }
     }
 }

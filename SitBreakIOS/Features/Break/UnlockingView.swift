@@ -5,31 +5,39 @@ struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.md) {
-            if session.needsRetry || !session.isConnected {
-                Text("\(session.steps) steps done")
-                    .font(.title2.weight(.medium).monospacedDigit())
-                    .foregroundStyle(SitBreakStyle.ink)
-                Text("Walk near your Mac")
-                    .font(.subheadline)
-                    .foregroundStyle(SitBreakStyle.secondaryInk)
-                if session.needsRetry {
-                    PrimaryBreakButton(title: "Send Unlock") {
-                        session.retryUnlock()
-                    }
-                    .padding(.top, SitBreakSpace.md)
-                }
-            } else {
-                VStack(spacing: SitBreakSpace.lg) {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(SitBreakStyle.cobalt)
-                    Text("Unlocking Mac")
-                        .font(.subheadline)
-                        .foregroundStyle(SitBreakStyle.secondaryInk)
-                }
+        PhoneSessionScreen(
+            title: "Unlocking",
+            presence: presence,
+            progress: 1,
+            value: "\(session.steps)",
+            ticker: Double(session.steps),
+            caption: "steps walked",
+            valueSize: 72,
+            panelTitle: waiting ? "Walk near your Mac" : "Unlocking Mac",
+            panelSubtitle: waiting ? waitingDetail : "Sending to your Mac",
+            buttonTitle: session.needsRetry ? "Send Unlock" : nil,
+            buttonAction: { session.retryUnlock() }
+        ) {
+            if !waiting {
+                UnlockingSpinner()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    }
+
+    private var waiting: Bool {
+        session.needsRetry || !session.isConnected
+    }
+
+    private var waitingDetail: String {
+        switch presence {
+        case .bluetoothOff: "Bluetooth is off. Still counting."
+        case .bluetoothDenied: "Bluetooth is blocked. Still counting."
+        case .offline: "Mac disconnected. Still counting."
+        case .online, .searching: "The unlock will send when you’re close."
+        }
     }
 }
