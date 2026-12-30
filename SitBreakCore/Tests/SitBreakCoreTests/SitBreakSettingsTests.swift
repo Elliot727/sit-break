@@ -8,6 +8,18 @@ final class SitBreakSettingsTests: XCTestCase {
         XCTAssertEqual(settings.stepTarget, 150)
         XCTAssertTrue(settings.aptResetEnabled)
         XCTAssertEqual(settings.aptResetDuration, 30)
+        XCTAssertTrue(settings.holdForMicrophone)
+    }
+
+    func testOlderSavedSettingsKeepTheMicrophoneHoldOn() throws {
+        let json = """
+        {"sitDuration":900,"stepTarget":80,"aptResetEnabled":false,"aptResetDuration":30}
+        """.data(using: .utf8)!
+        let settings = try JSONDecoder().decode(SitBreakSettings.self, from: json)
+        XCTAssertEqual(settings.sitDuration, 900)
+        XCTAssertEqual(settings.stepTarget, 80)
+        XCTAssertFalse(settings.aptResetEnabled)
+        XCTAssertTrue(settings.holdForMicrophone)
     }
 
     func testInitOmittingAPTStillEnablesReset() {

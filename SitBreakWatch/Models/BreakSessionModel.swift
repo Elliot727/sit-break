@@ -135,7 +135,12 @@ final class BreakSessionModel {
         next.aptResetDuration = 30
         settings = next
         settings.save()
-        ble.sendConfig(stepTarget: settings.stepTarget, aptResetEnabled: enabled)
+        ble.sendConfig(
+            stepTarget: settings.stepTarget,
+            aptResetEnabled: enabled,
+            sitDurationMinutes: nil,
+            holdForMicrophone: nil
+        )
     }
 
     private func syncBLE() {

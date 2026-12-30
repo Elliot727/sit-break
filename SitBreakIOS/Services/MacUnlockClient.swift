@@ -32,8 +32,13 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
 
     private(set) var remoteStepTarget: Int?
     private(set) var remoteAPTResetEnabled: Bool?
+    private(set) var remoteSitDuration: TimeInterval?
+    private(set) var remoteHoldForMicrophone: Bool?
+    private var pendingSitMinutes: Int?
+    private var pendingHoldForMicrophone: Bool?
     private(set) var remoteLiveSteps = 0
     private(set) var remotePhase: SitBreakPhase = .idle
+    private(set) var microphoneInUse = false
     private var pendingConfigSteps: Int?
     private var pendingConfigAPT: Bool?
     enum OutboundCommand {
@@ -138,11 +143,18 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         flushPendingWrites()
     }
 
-    func sendConfig(stepTarget: Int, aptResetEnabled: Bool) {
+    func sendConfig(stepTarget: Int, aptResetEnabled: Bool, sitDurationMinutes: Int?, holdForMicrophone: Bool?) {
         pendingConfigSteps = stepTarget
         pendingConfigAPT = aptResetEnabled
+        pendingSitMinutes = sitDurationMinutes
+        pendingHoldForMicrophone = holdForMicrophone
         pendingConfig = SitBreakBLEProtocol.encodeConfig(
-            .init(stepTarget: stepTarget, aptResetEnabled: aptResetEnabled)
+            .init(
+                stepTarget: stepTarget,
+                aptResetEnabled: aptResetEnabled,
+                sitDurationMinutes: sitDurationMinutes,
+                holdForMicrophone: holdForMicrophone
+            )
         )
         flushPendingWrites()
     }
@@ -415,8 +427,22 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         if pendingConfigAPT == nil, remoteAPTResetEnabled != payload.aptResetEnabled {
             remoteAPTResetEnabled = payload.aptResetEnabled
         }
+        let sitMinutes = Int((payload.sitDuration / 60).rounded())
+        if sitMinutes == pendingSitMinutes {
+            pendingSitMinutes = nil
+        }
+        if pendingSitMinutes == nil {
+            remoteSitDuration = payload.sitDuration
+        }
+        if payload.holdForMicrophone == pendingHoldForMicrophone {
+            pendingHoldForMicrophone = nil
+        }
+        if pendingHoldForMicrophone == nil {
+            remoteHoldForMicrophone = payload.holdForMicrophone
+        }
         remoteLiveSteps = payload.liveSteps
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
+        microphoneInUse = payload.microphoneInUse
         remoteStatus = payload
         let label = payload.companionLabel(at: Date())
         if macStatus != label {
@@ -444,9 +470,14 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         labelGeneration += 1
         labelTask?.cancel()
         labelTask = nil
+        microphoneInUse = false
         macStatus = nil
         remoteStepTarget = nil
         remoteAPTResetEnabled = nil
+        remoteSitDuration = nil
+        remoteHoldForMicrophone = nil
+        pendingSitMinutes = nil
+        pendingHoldForMicrophone = nil
         // A dropped link is not "we already handled this break."
         lastAnnouncedBreakState = nil
     }

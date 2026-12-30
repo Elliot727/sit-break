@@ -8,7 +8,18 @@ import SitBreakCore
 final class AppModel {
     private(set) var phase: SitBreakPhase = .idle
     private(set) var tally: DailyTally = DayCounts()
-    private(set) var isPaused = false
+    /// Menu Pause. A call does not clear this, and ending a call does not resume it.
+    private var manualPaused = false
+    /// True while another app capturing the microphone is holding a break that was about to start.
+    private var microphoneHold = false
+    /// Set when Resume is pressed during a call. Cleared once that capture stops.
+    private var suppressMicrophoneUntilClear = false
+    private var lastMicrophonePoll: Date?
+
+    var isPaused: Bool { manualPaused || microphoneHold }
+
+    /// The countdown is held because the microphone is in use. Manual Pause keeps its own label.
+    var isMicrophonePaused: Bool { microphoneHold && !manualPaused }
     private(set) var dimProgress: Double = 0
     private(set) var skipHoldProgress: Double = 0
     /// Observed countdown. The engine clock itself is not observable, so the menu bar
@@ -27,6 +38,18 @@ final class AppModel {
         didSet {
             settings.save()
             engine.settings = settings
+            if !settings.holdForMicrophone {
+                suppressMicrophoneUntilClear = false
+                if microphoneHold {
+                    microphoneHold = false
+                    lastWall = Date()
+                    resumeWall = Date()
+                    if phase == .sitting || phase == .approachingLock {
+                        engine.noteActivity(at: clock.now)
+                    }
+                }
+                publish()
+            }
         }
     }
 
@@ -37,6 +60,7 @@ final class AppModel {
     private let overlay: any OverlayPresenting
     private let peripheral: any BreakAdvertising
     private let notifier: any BreakNotifying
+    private let microphone: any MicrophoneInputChecking
     private var clockTask: Task<Void, Never>?
     private var lastWall = Date()
     private var resumeWall: Date?
@@ -82,7 +106,8 @@ final class AppModel {
     }
 
     var statusText: String {
-        if isPaused { return "Paused" }
+        if manualPaused { return "Paused" }
+        if microphoneHold { return "Microphone in use" }
         switch phase {
         case .idle: return "Idle"
         case .sitting: return "Sitting"
@@ -99,7 +124,8 @@ final class AppModel {
         idleMonitor: (any IdleMeasuring)? = nil,
         overlay: (any OverlayPresenting)? = nil,
         peripheral: (any BreakAdvertising)? = nil,
-        notifier: (any BreakNotifying)? = nil
+        notifier: (any BreakNotifying)? = nil,
+        microphone: (any MicrophoneInputChecking)? = nil
     ) {
         let loaded = SitBreakSettings.load()
         settings = loaded
@@ -109,6 +135,7 @@ final class AppModel {
         let overlay = overlay ?? OverlayController()
         let peripheral = peripheral ?? BreakPeripheral()
         let notifier = notifier ?? MacBreakNotifier()
+        let microphone = microphone ?? MicrophoneMonitor()
         self.tallyStore = tallyStore
         self.clock = clock
         engine = SitBreakEngine(settings: loaded, clock: clock)
@@ -116,6 +143,7 @@ final class AppModel {
         self.overlay = overlay
         self.peripheral = peripheral
         self.notifier = notifier
+        self.microphone = microphone
         introDismissed = UserDefaults.standard.bool(forKey: Self.introDismissedKey)
         tally = tallyStore.tally()
         overlay.onSkipHoldChanged = { [weak self] holding in
@@ -166,7 +194,9 @@ final class AppModel {
 
     func startBreakNow() {
         guard !isBreakActive else { return }
-        isPaused = false
+        manualPaused = false
+        microphoneHold = false
+        suppressMicrophoneUntilClear = false
         engine.noteActivity(at: clock.now)
         clock.advance(engine.settings.sitDuration + engine.timing.graceCap)
         engine.tick(now: clock.now)
@@ -185,15 +215,20 @@ final class AppModel {
 
     func togglePause() {
         guard !isBreakActive else { return }
-        isPaused.toggle()
-        if !isPaused {
-            // Idle measured by CGEvent includes the paused wall time. Cap it so a
-            // long pause does not immediately count as a natural break.
+        if manualPaused || microphoneHold {
+            manualPaused = false
+            microphoneHold = false
+            // Resume during a call should run. The next capture can hold again.
+            let micInUse = microphone.inputIsRunning()
+            suppressMicrophoneUntilClear = micInUse
+            lastMicrophonePoll = Date()
             lastWall = Date()
             resumeWall = Date()
             if phase == .sitting || phase == .approachingLock {
                 engine.noteActivity(at: clock.now)
             }
+        } else {
+            manualPaused = true
         }
         publish()
     }
@@ -217,12 +252,14 @@ final class AppModel {
         let wall = Date()
         let dt = max(0, wall.timeIntervalSince(lastWall))
         lastWall = wall
-        if !isPaused {
+        if !manualPaused {
+            refreshMicrophoneHold(wall: wall, dt: dt, idle: cappedIdle(at: wall))
+        }
+        // Leave the manual clock where it is while paused. Moving it and ticking
+        // later would add the whole hold, and the engine would lock immediately.
+        if !manualPaused && !microphoneHold {
             clock.advance(dt)
-            var idle = idleMonitor.idleSeconds(now: wall)
-            if let resumeWall {
-                idle = min(idle, wall.timeIntervalSince(resumeWall))
-            }
+            let idle = cappedIdle(at: wall)
             let phaseNow = engine.phase
             let inSession = phaseNow == .sitting || phaseNow == .approachingLock
             let readyForBreak = phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin
@@ -238,6 +275,55 @@ final class AppModel {
         updateSkipHoldProgress()
         recordOutcomeIfNeeded()
         publish()
+    }
+
+    /// HID idle, capped so time spent paused or on a call is not the 5-second lock pause.
+    private func cappedIdle(at wall: Date) -> TimeInterval {
+        var idle = idleMonitor.idleSeconds(now: wall)
+        if let resumeWall {
+            idle = min(idle, wall.timeIntervalSince(resumeWall))
+        }
+        return idle
+    }
+
+    /// A break starts on the 5-second pause in the last few minutes, on the grace lock,
+    /// or on the tick that enters that window already idle.
+    private func breakWouldStart(adding dt: TimeInterval, idle: TimeInterval) -> Bool {
+        let phaseNow = engine.phase
+        guard phaseNow == .sitting || phaseNow == .approachingLock else { return false }
+        if phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin {
+            return true
+        }
+        let next = engine.accumulatedActiveSit + dt
+        if next >= engine.settings.sitDuration + engine.timing.graceCap {
+            return true
+        }
+        let approachingAt = engine.settings.sitDuration - engine.timing.approachingLead
+        return phaseNow == .sitting && next >= approachingAt && idle >= engine.timing.idleTriggerMin
+    }
+
+    /// Check once when a break is about to start, then every few seconds while it is held.
+    private func refreshMicrophoneHold(wall: Date, dt: TimeInterval, idle: TimeInterval) {
+        guard settings.holdForMicrophone else { return }
+        let aboutToStart = breakWouldStart(adding: dt, idle: idle)
+        guard microphoneHold || suppressMicrophoneUntilClear || aboutToStart else { return }
+        if let lastMicrophonePoll, wall.timeIntervalSince(lastMicrophonePoll) < MicrophoneMonitor.pollInterval {
+            return
+        }
+        lastMicrophonePoll = wall
+        let running = microphone.inputIsRunning()
+        if !running {
+            suppressMicrophoneUntilClear = false
+        }
+        let wasHolding = microphoneHold
+        if suppressMicrophoneUntilClear {
+            microphoneHold = false
+        } else if aboutToStart || wasHolding {
+            microphoneHold = running
+        }
+        if wasHolding && !microphoneHold {
+            resumeWall = wall
+        }
     }
 
     private func setSkipHolding(_ holding: Bool) {
@@ -302,6 +388,14 @@ final class AppModel {
         var next = settings
         next.stepTarget = min(500, max(1, payload.stepTarget))
         next.aptResetEnabled = payload.aptResetEnabled
+        if let hold = payload.holdForMicrophone {
+            next.holdForMicrophone = hold
+        }
+        if let minutes = payload.sitDurationMinutes {
+            let clamped = min(60, max(15, minutes))
+            let snapped = Int((Double(clamped) / 5).rounded()) * 5
+            next.sitDurationMinutes = min(60, max(15, snapped))
+        }
         settings = next
         publish()
     }
@@ -370,6 +464,8 @@ final class AppModel {
             phase: phase,
             remainingSeconds: advertisedRemaining,
             paused: isPaused,
+            microphoneInUse: microphoneHold,
+            holdForMicrophone: settings.holdForMicrophone,
             stepTarget: settings.stepTarget,
             aptResetEnabled: settings.aptResetEnabled,
             liveSteps: companionSteps,
@@ -381,9 +477,14 @@ final class AppModel {
     private func refreshMenuBarFields() {
         let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
         countdownText = isBreakActive ? Self.format(0) : Self.format(remaining)
-        if isPaused {
+        if manualPaused {
             menuBarTitle = "Paused"
             menuSymbol = "pause.fill"
+            return
+        }
+        if microphoneHold {
+            menuBarTitle = countdownText
+            menuSymbol = "mic.fill"
             return
         }
         switch phase {

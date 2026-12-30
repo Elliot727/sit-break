@@ -14,6 +14,7 @@ final class BreakSessionModel {
     var aptResetCompleted: Bool = false
     var connectionLabel: String = "Mac idle"
     var macStatus: String?
+    var microphoneInUse = false
     var isConnected = false
     var needsRetry = false
     private(set) var successHapticTick = 0
@@ -112,8 +113,38 @@ final class BreakSessionModel {
         next.aptResetEnabled = enabled
         next.aptResetDuration = 30
         settings = next
+        pushSettings()
+    }
+
+    func setSitMinutes(_ minutes: Int) {
+        var next = settings
+        next.sitDurationMinutes = min(60, max(15, minutes))
+        settings = next
+        pushSettings()
+    }
+
+    func setStepTarget(_ steps: Int) {
+        var next = settings
+        next.stepTarget = min(500, max(50, steps))
+        settings = next
+        pushSettings()
+    }
+
+    func setHoldForMicrophone(_ enabled: Bool) {
+        var next = settings
+        next.holdForMicrophone = enabled
+        settings = next
+        pushSettings()
+    }
+
+    private func pushSettings() {
         settings.save()
-        ble.sendConfig(stepTarget: settings.stepTarget, aptResetEnabled: enabled)
+        ble.sendConfig(
+            stepTarget: settings.stepTarget,
+            aptResetEnabled: settings.aptResetEnabled,
+            sitDurationMinutes: settings.sitDurationMinutes,
+            holdForMicrophone: settings.holdForMicrophone
+        )
     }
 
     func attachCompanion(_ link: any CompanionLinking) {
@@ -256,6 +287,7 @@ final class BreakSessionModel {
     private func syncBLE() {
         connectionLabel = ble.connectionLabel
         macStatus = ble.macStatus
+        microphoneInUse = ble.microphoneInUse
         isConnected = ble.isConnected
         needsRetry = ble.needsRetry
         if let steps = ble.remoteStepTarget, steps != settings.stepTarget {
@@ -263,6 +295,15 @@ final class BreakSessionModel {
         }
         if let apt = ble.remoteAPTResetEnabled, apt != settings.aptResetEnabled {
             settings.aptResetEnabled = apt
+        }
+        if let sit = ble.remoteSitDuration {
+            let minutes = Int((sit / 60).rounded())
+            if minutes != settings.sitDurationMinutes {
+                settings.sitDurationMinutes = minutes
+            }
+        }
+        if let hold = ble.remoteHoldForMicrophone, hold != settings.holdForMicrophone {
+            settings.holdForMicrophone = hold
         }
         if phase == .walking, ble.remoteLiveSteps > steps {
             adoptSteps(ble.remoteLiveSteps)

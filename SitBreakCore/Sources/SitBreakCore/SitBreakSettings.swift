@@ -11,6 +11,8 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
     public var aptResetEnabled: Bool
     /// Duration of the optional APT reset. Default 30 seconds.
     public var aptResetDuration: TimeInterval
+    /// When true, the Mac holds a break that is about to start while another app is capturing the microphone.
+    public var holdForMicrophone: Bool
 
     public static let `default` = SitBreakSettings()
 
@@ -18,12 +20,40 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         sitDuration: TimeInterval = 30 * 60,
         stepTarget: Int = 150,
         aptResetEnabled: Bool = true,
-        aptResetDuration: TimeInterval = 30
+        aptResetDuration: TimeInterval = 30,
+        holdForMicrophone: Bool = true
     ) {
         self.sitDuration = sitDuration
         self.stepTarget = stepTarget
         self.aptResetEnabled = aptResetEnabled
         self.aptResetDuration = aptResetDuration
+        self.holdForMicrophone = holdForMicrophone
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case sitDuration
+        case stepTarget
+        case aptResetEnabled
+        case aptResetDuration
+        case holdForMicrophone
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sitDuration = try container.decode(TimeInterval.self, forKey: .sitDuration)
+        stepTarget = try container.decode(Int.self, forKey: .stepTarget)
+        aptResetEnabled = try container.decode(Bool.self, forKey: .aptResetEnabled)
+        aptResetDuration = try container.decode(TimeInterval.self, forKey: .aptResetDuration)
+        holdForMicrophone = try container.decodeIfPresent(Bool.self, forKey: .holdForMicrophone) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sitDuration, forKey: .sitDuration)
+        try container.encode(stepTarget, forKey: .stepTarget)
+        try container.encode(aptResetEnabled, forKey: .aptResetEnabled)
+        try container.encode(aptResetDuration, forKey: .aptResetDuration)
+        try container.encode(holdForMicrophone, forKey: .holdForMicrophone)
     }
 
     public var sitDurationMinutes: Int {

@@ -64,8 +64,13 @@ public protocol CompanionLinking: AnyObject {
 public protocol MacUnlockTransport: AnyObject {
     var connectionLabel: String { get }
     var macStatus: String? { get }
+    /// True while the Mac is holding a break because another app is capturing the microphone.
+    var microphoneInUse: Bool { get }
     var remoteStepTarget: Int? { get }
     var remoteAPTResetEnabled: Bool? { get }
+    var remoteSitDuration: TimeInterval? { get }
+    /// Nil until a status packet arrives. This is the menu switch, not the live hold.
+    var remoteHoldForMicrophone: Bool? { get }
     var isConnected: Bool { get }
     var didUnlock: Bool { get }
     var needsRetry: Bool { get }
@@ -80,7 +85,7 @@ public protocol MacUnlockTransport: AnyObject {
     func peekStatusWhileOpen()
     func prepareForBreak()
     func sendUnlock(steps: Int, aptResetCompleted: Bool)
-    func sendConfig(stepTarget: Int, aptResetEnabled: Bool)
+    func sendConfig(stepTarget: Int, aptResetEnabled: Bool, sitDurationMinutes: Int?, holdForMicrophone: Bool?)
     func sendStartBreak()
     func sendEndBreak()
     func sendSteps(_ count: Int)

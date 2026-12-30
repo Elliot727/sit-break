@@ -13,6 +13,7 @@ struct MenuBarSettings: View {
                 LabeledContent("Steps", value: "\(model.settings.stepTarget)")
             }
             Toggle("Posture reset", isOn: aptReset)
+            Toggle("Hold if the mic is in use", isOn: microphoneHold)
         }
         .font(.subheadline)
         .foregroundStyle(SitBreakStyle.ink)
@@ -49,6 +50,17 @@ struct MenuBarSettings: View {
                 var next = model.settings
                 next.aptResetEnabled = enabled
                 next.aptResetDuration = 30
+                model.settings = next
+            }
+        )
+    }
+
+    private var microphoneHold: Binding<Bool> {
+        Binding(
+            get: { model.settings.holdForMicrophone },
+            set: { enabled in
+                var next = model.settings
+                next.holdForMicrophone = enabled
                 model.settings = next
             }
         )

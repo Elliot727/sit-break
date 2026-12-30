@@ -29,7 +29,7 @@ struct IdleView: View {
                         .minimumScaleFactor(SitBreakLayout.minScale)
                         .lineLimit(1)
                 }
-                Text("\(session.settings.stepTarget) steps to unlock")
+                Text(session.microphoneInUse ? "Microphone in use" : "\(session.settings.stepTarget) steps to unlock")
                     .font(.title3)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
                 if motion.status == .denied || motion.status == .restricted {
