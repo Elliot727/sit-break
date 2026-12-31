@@ -212,6 +212,7 @@ final class BreakSessionModel {
             refreshLocalSteps()
         }
         tickAPT()
+        refreshLiveActivity()
     }
 
     func retryUnlock() {
@@ -237,7 +238,7 @@ final class BreakSessionModel {
         stepBaseline = 0
         aptDeadline = nil
         sawMacBreak = false
-        refreshLiveActivity()
+        PhoneLiveActivity.sync(.end)
     }
 
     private func showComplete() {
@@ -504,79 +505,24 @@ final class BreakSessionModel {
     }
 
     private func refreshLiveActivity() {
-        PhoneLiveActivity.sync(liveActivityState())
+        PhoneLiveActivity.sync(LiveActivityMapper.command(from: liveActivitySnapshot()))
     }
 
-    private func liveActivityState() -> BreakActivityAttributes.ContentState? {
-        switch phase {
-        case .walking:
-            return BreakActivityAttributes.ContentState(
-                title: "Walking",
-                value: "\(steps)",
-                caption: "of \(settings.stepTarget) steps",
-                progress: stepProgress,
-                symbol: "figure.walk"
-            )
-        case .aptReset:
-            let duration = settings.aptResetDuration
-            let end = aptDeadline ?? Date().addingTimeInterval(duration)
-            let start = end.addingTimeInterval(-duration)
-            let remaining = duration > 0 ? min(1, max(0, end.timeIntervalSinceNow / duration)) : 0
-            return BreakActivityAttributes.ContentState(
-                title: "Posture reset",
-                value: "\(aptSecondsRemaining)",
-                caption: "seconds",
-                progress: remaining,
-                rangeStart: start,
-                rangeEnd: end,
-                countsDown: end > start,
-                symbol: "figure.stand"
-            )
-        case .sending:
-            return BreakActivityAttributes.ContentState(
-                title: "Unlocking",
-                value: "\(steps)",
-                caption: "steps walked",
-                progress: 1,
-                symbol: "lock.open"
-            )
-        case .complete:
-            return BreakActivityAttributes.ContentState(
-                title: "Done",
-                value: "\(steps)",
-                caption: "steps walked",
-                progress: 1,
-                symbol: "checkmark"
-            )
-        case .idle:
-            return idleLiveActivity()
-        }
-    }
-
-    private func idleLiveActivity() -> BreakActivityAttributes.ContentState? {
-        let paused = microphoneInUse || macStatus?.hasPrefix("Paused") == true
-        if let end = ble.breakDueAt, let duration = ble.remoteSitDuration, duration > 0, !paused {
-            let start = end.addingTimeInterval(-duration)
-            let time = end.formatted(date: .omitted, time: .shortened)
-            return BreakActivityAttributes.ContentState(
-                title: "Sitting",
-                value: "",
-                caption: "Break at \(time)",
-                progress: 1,
-                rangeStart: start,
-                rangeEnd: end,
-                countsDown: true,
-                symbol: "timer"
-            )
-        }
-        guard let seconds = PhoneClock.seconds(from: countdownText) else { return nil }
-        let total = max(1, settings.sitDurationMinutes * 60)
-        return BreakActivityAttributes.ContentState(
-            title: microphoneInUse ? "On hold" : "Sitting",
-            value: countdownText,
-            caption: paused ? "Paused" : PhoneClock.breakAt(remaining: seconds),
-            progress: min(1, Double(seconds) / Double(total)),
-            symbol: microphoneInUse ? "mic.fill" : "timer"
+    private func liveActivitySnapshot() -> LiveActivitySnapshot {
+        LiveActivitySnapshot(
+            phase: phase,
+            steps: steps,
+            stepTarget: settings.stepTarget,
+            aptSecondsRemaining: aptSecondsRemaining,
+            aptDuration: settings.aptResetDuration,
+            aptDeadline: aptDeadline,
+            microphoneInUse: microphoneInUse,
+            macStatus: macStatus,
+            breakDueAt: ble.breakDueAt,
+            sitDuration: ble.remoteSitDuration,
+            sitMinutes: settings.sitDurationMinutes,
+            countdownText: countdownText,
+            macLinkKnown: isConnected || macStatus != nil
         )
     }
 }
