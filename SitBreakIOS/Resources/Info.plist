@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Take a Lap uses Bluetooth to send an unlock to your Mac after you finish your walking break.</string>
 	<key>NSMotionUsageDescription</key>

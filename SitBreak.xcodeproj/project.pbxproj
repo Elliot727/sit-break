@@ -8,9 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		E1A000000000000000000081 /* Take a Lap.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E1A000000000000000000012 /* Take a Lap.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E1A000000000000000000093 /* SitBreakLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E1A000000000000000000013 /* SitBreakLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E1A000000000000000000090 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A1 /* SitBreakCore */; };
 		E1A000000000000000000091 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A2 /* SitBreakCore */; };
 		E1A000000000000000000092 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A3 /* SitBreakCore */; };
+		E1A000000000000000000094 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A4 /* SitBreakCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +22,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = E1A000000000000000000042;
 			remoteInfo = SitBreakWatch;
+		};
+		E1A0000000000000000000B3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E1A000000000000000000043;
+			remoteInfo = SitBreakLiveActivity;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,12 +44,24 @@
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E1A000000000000000000083 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E1A000000000000000000093 /* SitBreakLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		E1A000000000000000000010 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1A000000000000000000011 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1A000000000000000000012 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A000000000000000000013 /* SitBreakLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SitBreakLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -49,7 +70,6 @@
 			membershipExceptions = (
 				README.md,
 				Resources/Info.plist,
-				Resources/SitBreakMac.entitlements,
 			);
 			target = E1A000000000000000000040 /* SitBreakMac */;
 		};
@@ -57,7 +77,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Info.plist,
-				Resources/SitBreakIOS.entitlements,
 			);
 			target = E1A000000000000000000041 /* SitBreakIOS */;
 		};
@@ -65,9 +84,15 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Info.plist,
-				Resources/SitBreakWatch.entitlements,
 			);
 			target = E1A000000000000000000042 /* SitBreakWatch */;
+		};
+		E1A000000000000000000033 /* Exceptions for "SitBreakLiveActivity" folder in "SitBreakLiveActivity" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E1A000000000000000000043 /* SitBreakLiveActivity */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -94,6 +119,14 @@
 				E1A000000000000000000032 /* Exceptions for "SitBreakWatch" folder in "SitBreakWatch" target */,
 			);
 			path = SitBreakWatch;
+			sourceTree = "<group>";
+		};
+		E1A000000000000000000023 /* SitBreakLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E1A000000000000000000033 /* Exceptions for "SitBreakLiveActivity" folder in "SitBreakLiveActivity" target */,
+			);
+			path = SitBreakLiveActivity;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -123,6 +156,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E1A000000000000000000063 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E1A000000000000000000094 /* SitBreakCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -132,6 +173,7 @@
 				E1A000000000000000000020 /* SitBreakMac */,
 				E1A000000000000000000021 /* SitBreakIOS */,
 				E1A000000000000000000022 /* SitBreakWatch */,
+				E1A000000000000000000023 /* SitBreakLiveActivity */,
 				E1A000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -142,6 +184,7 @@
 				E1A000000000000000000010 /* Take a Lap.app */,
 				E1A000000000000000000011 /* Take a Lap.app */,
 				E1A000000000000000000012 /* Take a Lap.app */,
+				E1A000000000000000000013 /* SitBreakLiveActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -180,11 +223,13 @@
 				E1A000000000000000000061 /* Frameworks */,
 				E1A000000000000000000071 /* Resources */,
 				E1A000000000000000000080 /* Embed Watch Content */,
+				E1A000000000000000000083 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				E1A0000000000000000000B1 /* PBXTargetDependency */,
+				E1A0000000000000000000B4 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				E1A000000000000000000021 /* SitBreakIOS */,
@@ -220,6 +265,29 @@
 			productReference = E1A000000000000000000012 /* Take a Lap.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E1A000000000000000000043 /* SitBreakLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1A0000000000000000000D4 /* Build configuration list for PBXNativeTarget "SitBreakLiveActivity" */;
+			buildPhases = (
+				E1A000000000000000000053 /* Sources */,
+				E1A000000000000000000063 /* Frameworks */,
+				E1A000000000000000000073 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E1A000000000000000000023 /* SitBreakLiveActivity */,
+			);
+			name = SitBreakLiveActivity;
+			packageProductDependencies = (
+				E1A0000000000000000000A4 /* SitBreakCore */,
+			);
+			productName = SitBreakLiveActivity;
+			productReference = E1A000000000000000000013 /* SitBreakLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -236,6 +304,9 @@
 						ProvisioningStyle = Automatic;
 					};
 					E1A000000000000000000042 = {
+						ProvisioningStyle = Automatic;
+					};
+					E1A000000000000000000043 = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -260,6 +331,7 @@
 				E1A000000000000000000040 /* SitBreakMac */,
 				E1A000000000000000000041 /* SitBreakIOS */,
 				E1A000000000000000000042 /* SitBreakWatch */,
+				E1A000000000000000000043 /* SitBreakLiveActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -280,6 +352,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1A000000000000000000072 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E1A000000000000000000073 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -310,6 +389,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E1A000000000000000000053 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -317,6 +403,11 @@
 			isa = PBXTargetDependency;
 			target = E1A000000000000000000042 /* SitBreakWatch */;
 			targetProxy = E1A0000000000000000000B0 /* PBXContainerItemProxy */;
+		};
+		E1A0000000000000000000B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E1A000000000000000000043 /* SitBreakLiveActivity */;
+			targetProxy = E1A0000000000000000000B3 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -523,6 +614,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts your steps during a break so your Mac can unlock when you have walked enough.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "bluetooth-central";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -553,6 +646,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts your steps during a break so your Mac can unlock when you have walked enough.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "bluetooth-central";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -639,6 +734,50 @@
 			};
 			name = Release;
 		};
+		E1A0000000000000000000C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SitBreakLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.liveactivity;
+				PRODUCT_NAME = SitBreakLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E1A0000000000000000000C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SitBreakLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.liveactivity;
+				PRODUCT_NAME = SitBreakLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -678,6 +817,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		E1A0000000000000000000D4 /* Build configuration list for PBXNativeTarget "SitBreakLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1A0000000000000000000C8 /* Debug */,
+				E1A0000000000000000000C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -699,6 +847,11 @@
 			productName = SitBreakCore;
 		};
 		E1A0000000000000000000A3 /* SitBreakCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E1A0000000000000000000A0 /* XCLocalSwiftPackageReference "SitBreakCore" */;
+			productName = SitBreakCore;
+		};
+		E1A0000000000000000000A4 /* SitBreakCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E1A0000000000000000000A0 /* XCLocalSwiftPackageReference "SitBreakCore" */;
 			productName = SitBreakCore;
