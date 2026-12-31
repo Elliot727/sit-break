@@ -10,43 +10,34 @@ final class AppModel {
     private(set) var tally: DailyTally = DayCounts()
     /// Menu Pause. A call does not clear this, and ending a call does not resume it.
     private var manualPaused = false
-    /// True while another app capturing the microphone is holding a break that was about to start.
-    private var microphoneHold = false
-    /// Set when Resume is pressed during a call. Cleared once that capture stops.
-    private var suppressMicrophoneUntilClear = false
-    private var lastMicrophonePoll: Date?
+    private var sitClock = SitClock()
+    private var skipHold = SkipHold()
+    private var broadcast = CompanionBroadcast()
+    private var menuBar: MenuBarPresentation
 
-    var isPaused: Bool { manualPaused || microphoneHold }
+    var isPaused: Bool { manualPaused || sitClock.microphoneHold }
 
     /// The countdown is held because the microphone is in use. Manual Pause keeps its own label.
-    var isMicrophonePaused: Bool { microphoneHold && !manualPaused }
-    private(set) var skipHoldProgress: Double = 0
+    var isMicrophonePaused: Bool { sitClock.microphoneHold && !manualPaused }
+    var skipHoldProgress: Double { skipHold.progress }
     /// Observed countdown. The engine clock itself is not observable, so the menu bar
     /// only refreshes when this string changes (once a second).
-    private(set) var countdownText: String = "30:00"
-    private(set) var menuBarTitle: String = "30:00"
+    var countdownText: String { menuBar.countdownText }
+    var menuBarTitle: String { menuBar.title }
     /// Set when the Mac cannot advertise. The menu shows this instead of the sit status.
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
     /// True after the centered intro is dismissed. Linking a device does not set this.
     private(set) var introDismissed = false
-    private(set) var menuSymbol: String = "timer"
+    var menuSymbol: String { menuBar.symbol }
     var onInterfaceChange: (() -> Void)?
     var settings: SitBreakSettings {
         didSet {
             settings.save()
             engine.settings = settings
             if !settings.holdForMicrophone {
-                suppressMicrophoneUntilClear = false
-                if microphoneHold {
-                    microphoneHold = false
-                    lastWall = Date()
-                    resumeWall = Date()
-                    if phase == .sitting || phase == .approachingLock {
-                        engine.noteActivity(at: clock.now)
-                    }
-                }
+                sitClock.releaseMicrophoneHold(phase: phase, engine: engine, clock: clock)
                 publish()
             }
         }
@@ -61,19 +52,7 @@ final class AppModel {
     private let notifier: any BreakNotifying
     private let microphone: any MicrophoneInputChecking
     private var clockTask: Task<Void, Never>?
-    private var lastWall = Date()
-    private var resumeWall: Date?
-    private var skipHoldWallStart: Date?
     private var lastHandledOutcome: SitBreakOutcome?
-    private var lastNotifiedBreakPhase: SitBreakPhase?
-    /// Wall-clock start of the current sit, set once. Rewriting it makes companions
-    /// jump the countdown backward.
-    private var advertisedStart: Date?
-    private var advertisedRemaining = 0
-    /// Highest step count reported by a companion during the current break.
-    private var companionSteps = 0
-    private var unlockGate = BreakUnlockGate()
-    private var lastEnginePhase: SitBreakPhase = .idle
     /// Steps shown in the menu while a break is on screen.
     private(set) var reportedSteps = 0
 
@@ -105,15 +84,11 @@ final class AppModel {
     }
 
     var statusText: String {
-        if manualPaused { return "Paused" }
-        if microphoneHold { return "Microphone in use" }
-        switch phase {
-        case .idle: return "Idle"
-        case .sitting: return "Sitting"
-        case .approachingLock: return "Waiting for a pause"
-        case .activeBreak: return "On a break"
-        case .skipped: return "Skipped"
-        }
+        MenuBarPresentation.statusText(
+            phase: phase,
+            manualPaused: manualPaused,
+            microphoneHold: sitClock.microphoneHold
+        )
     }
 
     init(
@@ -127,6 +102,7 @@ final class AppModel {
     ) {
         let loaded = SitBreakSettings.load()
         settings = loaded
+        menuBar = MenuBarPresentation(sitDuration: loaded.sitDuration)
         let tallyStore = tallyStore ?? DailyTallyStore()
         let clock = clock ?? ManualClock(now: Date())
         let idleMonitor = idleMonitor ?? IdleMonitor()
@@ -176,8 +152,6 @@ final class AppModel {
             self?.notePhoneLink(linked)
         }
         notifier.requestPermission()
-        countdownText = Self.format(loaded.sitDuration)
-        menuBarTitle = countdownText
         startClock()
     }
 
@@ -193,8 +167,7 @@ final class AppModel {
     func startBreakNow() {
         guard !isBreakActive else { return }
         manualPaused = false
-        microphoneHold = false
-        suppressMicrophoneUntilClear = false
+        sitClock.clearHoldsForForcedBreak()
         engine.noteActivity(at: clock.now)
         clock.advance(engine.settings.sitDuration + engine.timing.graceCap)
         engine.tick(now: clock.now)
@@ -205,26 +178,15 @@ final class AppModel {
     func endBreakFromCompanion() {}
 
     func noteCompanionSteps(_ count: Int) {
-        let next = min(50_000, max(0, count))
-        guard next > companionSteps else { return }
-        companionSteps = next
+        guard broadcast.adoptCompanionSteps(count) else { return }
         publish()
     }
 
     func togglePause() {
         guard !isBreakActive else { return }
-        if manualPaused || microphoneHold {
+        if manualPaused || sitClock.microphoneHold {
             manualPaused = false
-            microphoneHold = false
-            // Resume during a call should run. The next capture can hold again.
-            let micInUse = microphone.inputIsRunning()
-            suppressMicrophoneUntilClear = micInUse
-            lastMicrophonePoll = Date()
-            lastWall = Date()
-            resumeWall = Date()
-            if phase == .sitting || phase == .approachingLock {
-                engine.noteActivity(at: clock.now)
-            }
+            sitClock.resumeFromPauseOrHold(phase: phase, engine: engine, clock: clock, microphone: microphone)
         } else {
             manualPaused = true
         }
@@ -236,7 +198,7 @@ final class AppModel {
     }
 
     private func startClock() {
-        lastWall = Date()
+        sitClock.markFrameStart()
         clockTask?.cancel()
         clockTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled {
@@ -247,93 +209,27 @@ final class AppModel {
     }
 
     private func tick() {
-        let wall = Date()
-        let dt = max(0, wall.timeIntervalSince(lastWall))
-        lastWall = wall
-        if !manualPaused {
-            refreshMicrophoneHold(wall: wall, dt: dt, idle: cappedIdle(at: wall))
-        }
-        // Leave the manual clock where it is while paused. Moving it and ticking
-        // later would add the whole hold, and the engine would lock immediately.
-        if !manualPaused && !microphoneHold {
-            clock.advance(dt)
-            let idle = cappedIdle(at: wall)
-            let phaseNow = engine.phase
-            let inSession = phaseNow == .sitting || phaseNow == .approachingLock
-            let readyForBreak = phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin
-            if !readyForBreak && (idle < 0.25 || inSession) {
-                // Keep counting through reading and other time without keyboard
-                // input. A few quiet minutes does not wipe the sit.
-                engine.notePresent(idle: idle < 0.25 ? 0 : idle, at: clock.now)
-            } else {
-                engine.noteIdle(seconds: idle, at: clock.now)
-            }
-            engine.tick(now: clock.now)
-        }
+        sitClock.advance(
+            manualPaused: manualPaused,
+            settings: settings,
+            engine: engine,
+            clock: clock,
+            idleMonitor: idleMonitor,
+            microphone: microphone
+        )
         updateSkipHoldProgress()
         recordOutcomeIfNeeded()
         publish()
     }
 
-    /// HID idle, capped so time spent paused or on a call is not the 5-second lock pause.
-    private func cappedIdle(at wall: Date) -> TimeInterval {
-        var idle = idleMonitor.idleSeconds(now: wall)
-        if let resumeWall {
-            idle = min(idle, wall.timeIntervalSince(resumeWall))
-        }
-        return idle
-    }
-
-    /// A break starts on the 5-second pause in the last few minutes, on the grace lock,
-    /// or on the tick that enters that window already idle.
-    private func breakWouldStart(adding dt: TimeInterval, idle: TimeInterval) -> Bool {
-        let phaseNow = engine.phase
-        guard phaseNow == .sitting || phaseNow == .approachingLock else { return false }
-        if phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin {
-            return true
-        }
-        let next = engine.accumulatedActiveSit + dt
-        if next >= engine.settings.sitDuration + engine.timing.graceCap {
-            return true
-        }
-        let approachingAt = engine.settings.sitDuration - engine.timing.approachingLead
-        return phaseNow == .sitting && next >= approachingAt && idle >= engine.timing.idleTriggerMin
-    }
-
-    /// Check once when a break is about to start, then every few seconds while it is held.
-    private func refreshMicrophoneHold(wall: Date, dt: TimeInterval, idle: TimeInterval) {
-        guard settings.holdForMicrophone else { return }
-        let aboutToStart = breakWouldStart(adding: dt, idle: idle)
-        guard microphoneHold || suppressMicrophoneUntilClear || aboutToStart else { return }
-        if let lastMicrophonePoll, wall.timeIntervalSince(lastMicrophonePoll) < MicrophoneMonitor.pollInterval {
-            return
-        }
-        lastMicrophonePoll = wall
-        let running = microphone.inputIsRunning()
-        if !running {
-            suppressMicrophoneUntilClear = false
-        }
-        let wasHolding = microphoneHold
-        if suppressMicrophoneUntilClear {
-            microphoneHold = false
-        } else if aboutToStart || wasHolding {
-            microphoneHold = running
-        }
-        if wasHolding && !microphoneHold {
-            resumeWall = wall
-        }
-    }
-
     private func setSkipHolding(_ holding: Bool) {
         if holding {
-            skipHoldWallStart = Date()
-            engine.beginSkipHold(at: clock.now)
-        } else if skipHoldProgress >= 0.98 {
+            skipHold.begin(engine: engine, at: clock.now)
+        } else if skipHold.progress >= 0.98 {
             completeSkipFromHold()
             return
         } else {
-            engine.cancelSkipHold()
-            skipHoldWallStart = nil
+            skipHold.cancel(engine: engine)
         }
         updateSkipHoldProgress()
         recordOutcomeIfNeeded()
@@ -341,58 +237,33 @@ final class AppModel {
     }
 
     private func completeSkipFromHold() {
-        engine.skip()
-        skipHoldWallStart = nil
-        skipHoldProgress = 0
+        skipHold.complete(engine: engine)
         recordOutcomeIfNeeded()
         publish()
     }
 
     private func updateSkipHoldProgress() {
-        guard let start = skipHoldWallStart else {
-            skipHoldProgress = 0
-            return
-        }
-        let duration = max(0.1, engine.timing.skipHoldDuration)
-        skipHoldProgress = min(1, Date().timeIntervalSince(start) / duration)
-        if skipHoldProgress >= 1 {
+        if skipHold.update(engine: engine) {
             completeSkipFromHold()
         }
     }
 
     @discardableResult
     private func handleUnlock(_ payload: SitBreakBLEProtocol.UnlockPayload) -> Bool {
-        let now = Date()
-        guard unlockGate.accepts(payload, phase: engine.phase, stepTarget: settings.stepTarget, now: now) else {
-            return false
-        }
-        if engine.phase == .activeBreak {
-            // Posture Skip sends aptResetCompleted false and still unlocks. The Mac
-            // skip hold is the only path that records a skip.
-            engine.unlock()
-            unlockGate.noteAccepted(now: now)
+        switch broadcast.handleUnlock(payload, engine: engine, stepTarget: settings.stepTarget) {
+        case .unlocked:
             recordOutcomeIfNeeded()
             publish()
             return true
+        case .acknowledged:
+            return true
+        case .rejected:
+            return false
         }
-        // The other phone or Watch finished the same break. Accept the write so
-        // that device can leave the retry screen. A skip does not open this window.
-        return true
     }
 
     private func handleConfig(_ payload: SitBreakBLEProtocol.ConfigPayload) {
-        guard payload.command == SitBreakBLEProtocol.configCommand else { return }
-        var next = settings
-        next.stepTarget = min(500, max(1, payload.stepTarget))
-        next.aptResetEnabled = payload.aptResetEnabled
-        if let hold = payload.holdForMicrophone {
-            next.holdForMicrophone = hold
-        }
-        if let minutes = payload.sitDurationMinutes {
-            let clamped = min(60, max(15, minutes))
-            let snapped = Int((Double(clamped) / 5).rounded()) * 5
-            next.sitDurationMinutes = min(60, max(15, snapped))
-        }
+        guard let next = broadcast.applying(payload, to: settings) else { return }
         settings = next
         publish()
     }
@@ -413,112 +284,54 @@ final class AppModel {
     }
 
     private func publish() {
-        let previousTitle = menuBarTitle
-        let previousSymbol = menuSymbol
-        let previousCountdown = countdownText
+        let previousTitle = menuBar.title
+        let previousSymbol = menuBar.symbol
+        let previousCountdown = menuBar.countdownText
         let nextPhase = engine.phase
-        if nextPhase == .activeBreak, lastEnginePhase != .activeBreak {
-            unlockGate.enterActiveBreak(now: Date())
-        }
-        lastEnginePhase = nextPhase
+        broadcast.adoptEnginePhase(nextPhase)
         phase = nextPhase
         tally = tallyStore.tally()
-        if phase != .activeBreak {
-            companionSteps = 0
-        }
-        reportedSteps = companionSteps
-        refreshMenuBarFields()
+        broadcast.resetStepsUnlessBreak(phase)
+        reportedSteps = broadcast.companionSteps
+        let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
+        menuBar.refresh(
+            phase: phase,
+            remaining: remaining,
+            isBreakActive: isBreakActive,
+            manualPaused: manualPaused,
+            microphoneHold: sitClock.microphoneHold
+        )
         overlay.sync(
             phase: phase,
-            skipHoldProgress: skipHoldProgress,
+            skipHoldProgress: skipHold.progress,
             settings: settings,
             skipHoldDuration: engine.timing.skipHoldDuration,
-            liveSteps: companionSteps
+            liveSteps: broadcast.companionSteps
         )
-        peripheral.sync(status: statusPayload(at: Date()))
-        notifyWatchIfBreakStarted()
-        if menuBarTitle != previousTitle || menuSymbol != previousSymbol || countdownText != previousCountdown {
-            onInterfaceChange?()
-        }
-    }
-
-    /// While the sit is running and not paused, companions tick from one `startedAt`.
-    /// That anchor is captured once per segment. Pausing or starting the break
-    /// clears it and sends a frozen `remainingSeconds` instead.
-    private func statusPayload(at wall: Date) -> SitBreakBLEProtocol.StatusPayload {
-        let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
-        let counting = !isPaused && (phase == .sitting || phase == .approachingLock)
-        if counting {
-            if advertisedStart == nil {
-                advertisedStart = wall.addingTimeInterval(-engine.accumulatedActiveSit)
-                advertisedRemaining = max(0, Int(remaining.rounded()))
-            }
-        } else {
-            advertisedStart = nil
-            advertisedRemaining = max(0, Int(remaining.rounded()))
-        }
-        return SitBreakBLEProtocol.StatusPayload(
+        peripheral.sync(
+            status: broadcast.statusPayload(
+                at: Date(),
+                phase: phase,
+                remaining: remaining,
+                accumulatedActiveSit: engine.accumulatedActiveSit,
+                isPaused: isPaused,
+                microphoneHold: sitClock.microphoneHold,
+                settings: settings
+            )
+        )
+        broadcast.notifyWatchIfBreakStarted(
             phase: phase,
-            remainingSeconds: advertisedRemaining,
-            paused: isPaused,
-            microphoneInUse: microphoneHold,
-            holdForMicrophone: settings.holdForMicrophone,
             stepTarget: settings.stepTarget,
-            aptResetEnabled: settings.aptResetEnabled,
-            liveSteps: companionSteps,
-            startedAt: advertisedStart?.timeIntervalSince1970,
-            sitDuration: settings.sitDuration,
-            breakID: unlockGate.currentBreakID
+            notifier: notifier
         )
-    }
-
-    private func refreshMenuBarFields() {
-        let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
-        countdownText = isBreakActive ? Self.format(0) : Self.format(remaining)
-        if manualPaused {
-            menuBarTitle = "Paused"
-            menuSymbol = "pause.fill"
-            return
-        }
-        if microphoneHold {
-            menuBarTitle = countdownText
-            menuSymbol = "mic.fill"
-            return
-        }
-        switch phase {
-        case .activeBreak:
-            menuBarTitle = "Break"
-            menuSymbol = "figure.walk"
-        case .approachingLock:
-            menuBarTitle = countdownText
-            menuSymbol = "clock"
-        case .skipped:
-            menuBarTitle = countdownText
-            menuSymbol = "forward.fill"
-        case .idle, .sitting:
-            menuBarTitle = countdownText
-            menuSymbol = "timer"
-        }
-    }
-
-    private func notifyWatchIfBreakStarted() {
-        let isBreak = phase == .activeBreak
-        if isBreak, lastNotifiedBreakPhase != phase {
-            lastNotifiedBreakPhase = phase
-            notifier.notifyBreakStarted(stepTarget: settings.stepTarget, breakID: Int(unlockGate.currentBreakID))
-        }
-        if !isBreak {
-            if lastNotifiedBreakPhase != nil {
-                notifier.clear()
-            }
-            lastNotifiedBreakPhase = nil
+        if menuBar.title != previousTitle || menuBar.symbol != previousSymbol || menuBar.countdownText != previousCountdown {
+            onInterfaceChange?()
         }
     }
 
     private static let introDismissedKey = "sitbreak.mac.intro.dismissed"
 
     static func format(_ interval: TimeInterval) -> String {
-        let total = max(0, Int(interval.rounded()))
-        return String(format: "%d:%02d", total / 60, total % 60)
+        MenuBarPresentation.format(interval)
     }
 }
