@@ -17,7 +17,7 @@ struct MenuBarSettings: View {
         }
         .font(.subheadline)
         .foregroundStyle(SitBreakStyle.ink)
-        .tint(SitBreakStyle.cobalt)
+        .tint(SitBreakStyle.ink)
         .controlSize(.small)
     }
 

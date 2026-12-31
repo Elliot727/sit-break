@@ -22,7 +22,7 @@ struct MenuBarHeader: View {
                 .overlay(alignment: .leading) {
                     GeometryReader { geo in
                         Capsule()
-                            .fill(SitBreakStyle.cobalt)
+                            .fill(SitBreakStyle.ink)
                             .frame(width: max(0, geo.size.width * progress))
                     }
                 }

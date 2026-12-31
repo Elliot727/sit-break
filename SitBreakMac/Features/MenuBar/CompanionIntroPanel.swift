@@ -77,7 +77,7 @@ private struct CompanionIntroView: View {
             .padding(.vertical, SitBreakSpace.md)
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
-            .tint(SitBreakStyle.cobalt)
+            .tint(SitBreakStyle.ink)
             .keyboardShortcut(.defaultAction)
         }
         .padding(SitBreakSpace.xxl)

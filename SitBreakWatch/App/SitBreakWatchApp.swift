@@ -11,8 +11,8 @@ struct SitBreakWatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchRoot(session: bridge.session)
-                .tint(SitBreakStyle.cobalt)
-                .foregroundStyle(SitBreakStyle.ink)
+                .tint(WatchColor.type)
+                .foregroundStyle(WatchColor.type)
                 .containerBackground(SitBreakStyle.canvas, for: .navigation)
         }
     }

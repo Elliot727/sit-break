@@ -11,7 +11,6 @@ enum SitBreakStyle {
     static let canvas = Color(SitBreakColor.canvas)
     static let ink = Color(SitBreakColor.ink)
     static let secondaryInk = Color(SitBreakColor.secondary)
-    static let cobalt = Color(SitBreakColor.cobalt)
     static let unlocked = Color(SitBreakColor.unlocked)
     static let surface = Color.white
     static let hairline = Color(SitBreakColor.hairline)

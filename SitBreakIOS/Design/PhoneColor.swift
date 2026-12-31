@@ -1,7 +1,7 @@
 import SitBreakCore
 import SwiftUI
 
-/// iPhone mock palette. SF via `Font.system`. Mac and Watch keep their own colors.
+/// iPhone mock palette. SF via `Font.system`. The Watch uses the same grays. Mac keeps `SitBreakColor`.
 enum PhoneColor {
     /// #F5F5F5
     static let canvas = Color(red: 245 / 255, green: 245 / 255, blue: 245 / 255)

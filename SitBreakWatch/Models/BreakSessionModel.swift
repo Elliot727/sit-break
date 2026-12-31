@@ -14,6 +14,7 @@ final class BreakSessionModel {
     var connectionLabel: String = "Mac idle"
     var macStatus: String?
     var isConnected = false
+    var microphoneInUse = false
     var needsRetry = false
     private(set) var successHapticTick = 0
     private(set) var todayBreaks = 0
@@ -146,6 +147,7 @@ final class BreakSessionModel {
     private func syncBLE() {
         connectionLabel = ble.connectionLabel
         macStatus = ble.macStatus
+        microphoneInUse = ble.microphoneInUse
         isConnected = ble.isConnected
         needsRetry = ble.needsRetry
         if let steps = ble.remoteStepTarget, steps != settings.stepTarget {
@@ -153,6 +155,12 @@ final class BreakSessionModel {
         }
         if let apt = ble.remoteAPTResetEnabled, apt != settings.aptResetEnabled {
             settings.aptResetEnabled = apt
+        }
+        if let sit = ble.remoteSitDuration {
+            let minutes = Int((sit / 60).rounded())
+            if minutes != settings.sitDurationMinutes {
+                settings.sitDurationMinutes = minutes
+            }
         }
         if phase == .walking, ble.remoteLiveSteps > steps {
             adoptSteps(ble.remoteLiveSteps)
