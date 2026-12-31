@@ -21,7 +21,6 @@ public final class SitBreakEngine {
     private let clock: SitBreakClock
     private var lastTick: Date
     private var isActivelySitting = false
-    private var phaseStartedAt: Date
     private var skipHoldStartedAt: Date?
 
     public init(
@@ -34,18 +33,6 @@ public final class SitBreakEngine {
         self.clock = clock
         let now = clock.now
         self.lastTick = now
-        self.phaseStartedAt = now
-    }
-
-    /// Seconds into the dim ramp, or `nil` if not ramping. Progress is `min(1, elapsed / dimRampDuration)`.
-    public func dimRampElapsed(at now: Date? = nil) -> TimeInterval? {
-        guard phase == .dimRamp else { return nil }
-        return resolved(now).timeIntervalSince(phaseStartedAt)
-    }
-
-    public func dimRampProgress(at now: Date? = nil) -> Double {
-        guard let elapsed = dimRampElapsed(at: now), timing.dimRampDuration > 0 else { return 0 }
-        return min(1, elapsed / timing.dimRampDuration)
     }
 
     /// Active sit time remaining before the pause-aware window opens.
@@ -67,11 +54,11 @@ public final class SitBreakEngine {
 
         switch phase {
         case .idle, .skipped:
-            beginSitting(at: now)
-        case .sitting, .approachingLock, .dimRamp, .activeBreak:
+            beginSitting()
+        case .sitting, .approachingLock, .activeBreak:
             break
         }
-        applyRules(at: now)
+        applyRules()
     }
 
     /// The user is still in this sit. `idle` is HID idle and can start a break in the
@@ -86,11 +73,11 @@ public final class SitBreakEngine {
 
         switch phase {
         case .idle, .skipped:
-            beginSitting(at: now)
-        case .sitting, .approachingLock, .dimRamp, .activeBreak:
+            beginSitting()
+        case .sitting, .approachingLock, .activeBreak:
             break
         }
-        applyRules(at: now)
+        applyRules()
     }
 
     /// Report continuous input idle, e.g. from `CGEventSource.secondsSinceLastEventType`.
@@ -99,20 +86,20 @@ public final class SitBreakEngine {
         isActivelySitting = false
         settle(upTo: now)
         currentIdle = max(0, seconds)
-        applyRules(at: now)
+        applyRules()
     }
 
     public func tick(now date: Date? = nil) {
         let now = resolved(date)
         settle(upTo: now)
-        applyRules(at: now)
+        applyRules()
     }
 
     /// Start the skip hatch. Call `completeSkipHold()` after the UI hold finishes,
     /// or call `skip()` only after a 5-second hold (UI-enforced).
     public func beginSkipHold(at date: Date? = nil) {
         let now = resolved(date)
-        guard phase == .dimRamp || phase == .activeBreak else { return }
+        guard phase == .activeBreak else { return }
         skipHoldStartedAt = now
     }
 
@@ -132,10 +119,10 @@ public final class SitBreakEngine {
 
     /// Skip the current break. The Mac UI must call this only after a 5-second hold.
     public func skip() {
-        guard phase == .dimRamp || phase == .activeBreak else { return }
+        guard phase == .activeBreak else { return }
         lastOutcome = .skip
         skipHoldStartedAt = nil
-        enter(.skipped, at: clock.now)
+        enter(.skipped)
         isActivelySitting = false
         accumulatedActiveSit = 0
         currentIdle = 0
@@ -143,10 +130,10 @@ public final class SitBreakEngine {
 
     /// End the break because a companion cancelled. This is not a skip and not a hit.
     public func dismissBreak() {
-        guard phase == .dimRamp || phase == .activeBreak else { return }
+        guard phase == .activeBreak else { return }
         lastOutcome = nil
         skipHoldStartedAt = nil
-        enter(.idle, at: clock.now)
+        enter(.idle)
         isActivelySitting = false
         accumulatedActiveSit = 0
         currentIdle = 0
@@ -154,10 +141,10 @@ public final class SitBreakEngine {
 
     /// Successful Watch unlock (steps + optional APT). Counts as a hit.
     public func unlock() {
-        guard phase == .dimRamp || phase == .activeBreak else { return }
+        guard phase == .activeBreak else { return }
         lastOutcome = .hit
         skipHoldStartedAt = nil
-        enter(.idle, at: clock.now)
+        enter(.idle)
         isActivelySitting = false
         accumulatedActiveSit = 0
         currentIdle = 0
@@ -167,11 +154,11 @@ public final class SitBreakEngine {
         date ?? clock.now
     }
 
-    private func beginSitting(at now: Date) {
+    private func beginSitting() {
         accumulatedActiveSit = 0
         lastOutcome = nil
         isActivelySitting = true
-        enter(.sitting, at: now)
+        enter(.sitting)
     }
 
     private func settle(upTo now: Date) {
@@ -184,48 +171,43 @@ public final class SitBreakEngine {
             if isActivelySitting {
                 accumulatedActiveSit += dt
             }
-        case .idle, .dimRamp, .activeBreak, .skipped:
+        case .idle, .activeBreak, .skipped:
             break
         }
     }
 
-    private func applyRules(at now: Date) {
+    private func applyRules() {
         switch phase {
         case .idle, .skipped:
             break
         case .sitting, .approachingLock:
             if accumulatedActiveSit >= settings.sitDuration + timing.graceCap {
-                startDimRamp(at: now)
+                startBreak()
                 return
             }
 
             let approachingAt = settings.sitDuration - timing.approachingLead
             if accumulatedActiveSit >= approachingAt {
                 if phase != .approachingLock {
-                    enter(.approachingLock, at: now)
+                    enter(.approachingLock)
                 }
                 if currentIdle >= timing.idleTriggerMin {
-                    startDimRamp(at: now)
+                    startBreak()
                 }
-            }
-        case .dimRamp:
-            if now.timeIntervalSince(phaseStartedAt) >= timing.dimRampDuration {
-                enter(.activeBreak, at: now)
             }
         case .activeBreak:
             break
         }
     }
 
-    private func startDimRamp(at now: Date) {
+    private func startBreak() {
         skipHoldStartedAt = nil
         currentIdle = 0
         isActivelySitting = false
-        enter(.dimRamp, at: now)
+        enter(.activeBreak)
     }
 
-    private func enter(_ phase: SitBreakPhase, at now: Date) {
+    private func enter(_ phase: SitBreakPhase) {
         self.phase = phase
-        phaseStartedAt = now
     }
 }

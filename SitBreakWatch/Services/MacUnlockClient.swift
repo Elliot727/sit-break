@@ -395,8 +395,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         }
         ensureLabelClock()
         let stateValue = payload.state
-        let isBreak = stateValue == SitBreakPhase.dimRamp.rawValue
-            || stateValue == SitBreakPhase.activeBreak.rawValue
+        let isBreak = stateValue == SitBreakPhase.activeBreak.rawValue
         if isBreak, lastAnnouncedBreakState != stateValue {
             lastAnnouncedBreakState = stateValue
             onBreakStarted?(stateValue)

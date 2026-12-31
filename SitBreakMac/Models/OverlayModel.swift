@@ -5,7 +5,6 @@ import SitBreakCore
 @Observable
 @MainActor
 final class OverlayModel {
-    var dimProgress: Double = 0
     var skipHoldProgress: Double = 0
     var settings: SitBreakSettings = .default
     var liveSteps: Int = 0

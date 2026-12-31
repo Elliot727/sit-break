@@ -49,7 +49,7 @@ struct MenuBarHeader: View {
             return "Pause to start"
         case .skipped:
             return "Skipped"
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             if model.settings.aptResetEnabled {
                 let seconds = Int(model.settings.aptResetDuration.rounded())
                 return "Then \(seconds)s posture"

@@ -6,11 +6,9 @@ public enum SitBreakPhase: String, Codable, Equatable, Sendable {
     case idle
     /// Accumulating active sitting time.
     case sitting
-    /// Inside the pause-aware window: wait for 5–10s idle, or force at sitDuration + grace.
+    /// Inside the pause-aware window: wait for a short pause, or force at sitDuration + grace.
     case approachingLock
-    /// 60-second dim/blur ramp before full lock.
-    case dimRamp
-    /// Full lock / active break until Watch unlock or skip.
+    /// Full lock until a companion unlocks or the Mac skip hold finishes.
     case activeBreak
     /// User completed the 5-second skip hatch for this session.
     case skipped

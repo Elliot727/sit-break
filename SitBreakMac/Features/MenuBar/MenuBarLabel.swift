@@ -19,7 +19,7 @@ struct MenuBarLabel: View {
         if isMicrophonePaused { return "Microphone in use" }
         if isPaused { return "Paused" }
         switch phase {
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             return "Break"
         default:
             return countdown
@@ -32,7 +32,7 @@ struct MenuBarLabel: View {
         switch phase {
         case .approachingLock:
             return "clock"
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             return "figure.walk"
         case .skipped:
             return "forward.fill"

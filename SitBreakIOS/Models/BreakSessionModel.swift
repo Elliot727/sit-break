@@ -334,7 +334,7 @@ final class BreakSessionModel {
         // The break status has no due time. Clearing it here drops the scheduled
         // banner before breakStarted can see it, and a second banner is posted.
         switch ble.remotePhase {
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             return
         default:
             performAlert(alertPlan.receiveDue(ble.breakDueAt, stepTarget: settings.stepTarget))
@@ -367,7 +367,7 @@ final class BreakSessionModel {
 
     private func handleMacPhase(_ macPhase: SitBreakPhase) {
         switch macPhase {
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             sawMacBreak = true
         case .skipped:
             guard phase == .walking || phase == .aptReset || phase == .sending else { return }

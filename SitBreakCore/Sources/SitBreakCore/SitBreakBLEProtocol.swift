@@ -182,8 +182,6 @@ public enum SitBreakBLEProtocol {
             switch SitBreakPhase(rawValue: state) {
             case .sitting, .approachingLock:
                 return "Sitting \(Self.clockString(seconds))"
-            case .dimRamp:
-                return "Starting break"
             case .activeBreak:
                 return "On a break"
             case .skipped:
@@ -332,7 +330,6 @@ public enum SitBreakBLEProtocol {
         case .idle: return 0
         case .sitting: return 1
         case .approachingLock: return 2
-        case .dimRamp: return 3
         case .activeBreak: return 4
         case .skipped: return 5
         }
@@ -343,8 +340,8 @@ public enum SitBreakBLEProtocol {
         case 0: return .idle
         case 1: return .sitting
         case 2: return .approachingLock
-        case 3: return .dimRamp
-        case 4: return .activeBreak
+        // 3 was the 60-second dim. An old packet still means a break.
+        case 3, 4: return .activeBreak
         case 5: return .skipped
         default: return nil
         }
