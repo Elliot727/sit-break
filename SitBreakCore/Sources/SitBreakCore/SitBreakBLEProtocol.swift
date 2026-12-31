@@ -34,7 +34,7 @@ public enum SitBreakBLEProtocol {
         public var command: String
         public var steps: Int
         public var aptResetCompleted: Bool
-        /// Mac-issued 16-bit id for the lock this write is finishing. 0 is a legacy packet.
+        /// Mac-issued 16-bit id for the lock this write is finishing. The Mac rejects 0.
         public var breakID: UInt32
 
         public init(
@@ -230,13 +230,13 @@ public enum SitBreakBLEProtocol {
     }
 
     public static func decodeUnlock(_ data: Data) throws -> UnlockPayload {
-        guard data.count == 4 || data.count == 6, data[0] == Kind.unlock.rawValue else {
+        guard data.count == 6, data[0] == Kind.unlock.rawValue else {
             throw CodecError.malformed
         }
         return UnlockPayload(
             steps: Int(u16(data, 1)),
             aptResetCompleted: data[3] == 1,
-            breakID: data.count == 6 ? UInt32(u16(data, 4)) : 0
+            breakID: UInt32(u16(data, 4))
         )
     }
 
@@ -262,7 +262,7 @@ public enum SitBreakBLEProtocol {
     }
 
     public static func decodeStatus(_ data: Data) throws -> StatusPayload {
-        guard data.count == 17 || data.count == 19, data[0] == Kind.status.rawValue else {
+        guard data.count == 19, data[0] == Kind.status.rawValue else {
             throw CodecError.malformed
         }
         let phase = phase(from: data[1]) ?? .idle
@@ -279,7 +279,7 @@ public enum SitBreakBLEProtocol {
             liveSteps: Int(u16(data, 7)),
             startedAt: started == 0 ? nil : TimeInterval(started),
             sitDuration: TimeInterval(u32(data, 9)),
-            breakID: data.count == 19 ? UInt32(u16(data, 17)) : 0
+            breakID: UInt32(u16(data, 17))
         )
     }
 

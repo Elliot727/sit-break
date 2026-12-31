@@ -14,11 +14,8 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         XCTAssertEqual(decoded.breakID, 0x0102)
     }
 
-    func testLegacyUnlockHasNoBreakID() throws {
-        let decoded = try SitBreakBLEProtocol.decodeUnlock(Data([3, 150, 0, 1]))
-        XCTAssertEqual(decoded.steps, 150)
-        XCTAssertTrue(decoded.aptResetCompleted)
-        XCTAssertEqual(decoded.breakID, 0)
+    func testRejectsOldUnlockWithoutBreakID() {
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeUnlock(Data([3, 150, 0, 1])))
     }
 
     func testUnlockWithoutAPT() throws {
@@ -122,12 +119,9 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         XCTAssertEqual(decoded.breakID, 0)
     }
 
-    func testLegacyStatusHasNoBreakID() throws {
-        var data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak, breakID: 7))
-        data = Data(data.prefix(17))
-        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
-        XCTAssertEqual(decoded.state, "activeBreak")
-        XCTAssertEqual(decoded.breakID, 0)
+    func testRejectsOldStatusWithoutBreakID() {
+        let data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak, breakID: 7))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(Data(data.prefix(17))))
     }
 
     func testCommandPacketsAreSmall() throws {
@@ -175,7 +169,9 @@ final class SitBreakBLEProtocolTests: XCTestCase {
 
     func testRejectsTruncatedPackets() {
         XCTAssertThrowsError(try SitBreakBLEProtocol.decodeUnlock(Data([0x53, 0x42])))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeUnlock(Data([3, 1, 0, 0])))
         XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(Data([1])))
+        XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(Data(repeating: 1, count: 17)))
         XCTAssertThrowsError(try SitBreakBLEProtocol.decodeSteps(Data([6, 1])))
         let unlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
         XCTAssertThrowsError(try SitBreakBLEProtocol.decodeStatus(unlock))
