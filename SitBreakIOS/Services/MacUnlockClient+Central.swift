@@ -52,7 +52,7 @@ extension MacUnlockClient: CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         SitBreakMainQueue.assumeIsolated {
-            self.abandonInFlightWrite()
+            self.noteDisconnectedWrite()
             if self.didWriteUnlock {
                 self.unlockCharacteristic = nil
                 self.statusCharacteristic = nil

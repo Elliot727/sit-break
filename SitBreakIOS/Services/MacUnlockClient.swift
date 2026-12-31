@@ -187,7 +187,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         scanTask?.cancel()
         scanTask = nil
         cancelWriteTimeout()
-        writes.abandonInFlight()
+        writes.noteLinkReset()
         stopScan()
         if let peripheral {
             central?.cancelPeripheralConnection(peripheral)
@@ -331,9 +331,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         }
     }
 
-    func abandonInFlightWrite() {
+    func noteDisconnectedWrite() {
         cancelWriteTimeout()
-        writes.abandonInFlight()
+        writes.noteLinkReset()
     }
 
     private func startWriteTimeout() {
@@ -353,9 +353,10 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     func handleWriteTimeout() {
         writeTimeoutTask = nil
         guard writes.isWriting else { return }
+        // Drop the characteristic first so flush cannot start another withResponse
+        // write while cancelPeripheralConnection is still in flight.
+        unlockCharacteristic = nil
         writes.abandonInFlight()
-        // Drop the link so a stale write callback cannot complete a later command.
-        // `didDisconnect` rescans and flushes pending bytes on a new connection.
         if let peripheral {
             central?.cancelPeripheralConnection(peripheral)
         }

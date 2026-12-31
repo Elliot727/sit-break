@@ -3,7 +3,7 @@ import Foundation
 /// One-at-a-time BLE writes with coalesced pending payloads.
 ///
 /// CoreBluetooth `writeValue(..., type: .withResponse)` must not start another write
-/// until the previous callback, a disconnect, or a timeout that drops the link.
+/// until the previous callback, or until a timeout that drops the link has disconnected.
 /// A newer payload of the same command replaces `pending*` while a write is in flight.
 /// Completing that older write must not clear the newer bytes.
 public struct SitBreakBLEWriteQueue: Equatable, Sendable {
@@ -27,6 +27,12 @@ public struct SitBreakBLEWriteQueue: Equatable, Sendable {
     public var inFlight: Command?
     public var inFlightPayload: Data?
     public var startAttempts = 0
+    /// True after a timed-out / dropped write until the GATT link is gone.
+    /// `beginNext` and `finish` stay blocked so a late `didWriteValueFor` cannot
+    /// complete a different command on the same connection.
+    public var needsLinkReset = false
+    private var writeGeneration: UInt = 0
+    private var inFlightGeneration: UInt = 0
 
     public init() {}
 
@@ -38,7 +44,7 @@ public struct SitBreakBLEWriteQueue: Equatable, Sendable {
             || pendingConfig != nil
     }
 
-    public var isWriting: Bool { inFlight != nil }
+    public var isWriting: Bool { inFlight != nil || needsLinkReset }
 
     public mutating func clearAll() {
         pendingUnlock = nil
@@ -47,17 +53,31 @@ public struct SitBreakBLEWriteQueue: Equatable, Sendable {
         pendingSteps = nil
         pendingConfig = nil
         startAttempts = 0
-        abandonInFlight()
+        inFlight = nil
+        inFlightPayload = nil
+        needsLinkReset = false
+        writeGeneration += 1
     }
 
-    /// Drop the in-flight marker only. Pending bytes stay so reconnect can send them.
+    /// Drop the in-flight write and refuse another until `noteLinkReset()`.
+    /// Pending bytes stay so reconnect can send them.
     public mutating func abandonInFlight() {
         inFlight = nil
         inFlightPayload = nil
+        needsLinkReset = true
+        writeGeneration += 1
+    }
+
+    /// The withResponse write is dead (disconnect or teardown). Later commands may start.
+    public mutating func noteLinkReset() {
+        inFlight = nil
+        inFlightPayload = nil
+        needsLinkReset = false
+        writeGeneration += 1
     }
 
     public mutating func beginNext() -> (command: Command, payload: Data)? {
-        guard inFlight == nil else { return nil }
+        guard inFlight == nil, !needsLinkReset else { return nil }
         let next: (Command, Data)
         if let pendingUnlock {
             next = (.unlock, pendingUnlock)
@@ -72,6 +92,8 @@ public struct SitBreakBLEWriteQueue: Equatable, Sendable {
         } else {
             return nil
         }
+        writeGeneration += 1
+        inFlightGeneration = writeGeneration
         inFlight = next.0
         inFlightPayload = next.1
         return (next.0, next.1)
@@ -87,9 +109,12 @@ public struct SitBreakBLEWriteQueue: Equatable, Sendable {
     }
 
     public mutating func finish(failed: Bool) -> Completion {
-        guard let command = inFlight else { return .idle }
+        guard !needsLinkReset, inFlightGeneration == writeGeneration, let command = inFlight else {
+            return .idle
+        }
         let sent = inFlightPayload
-        abandonInFlight()
+        inFlight = nil
+        inFlightPayload = nil
         if failed {
             switch command {
             case .unlock:

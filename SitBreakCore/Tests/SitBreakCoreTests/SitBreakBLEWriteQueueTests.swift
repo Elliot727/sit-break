@@ -48,6 +48,8 @@ final class SitBreakBLEWriteQueueTests: XCTestCase {
         XCTAssertEqual(queue.beginNext()?.command, .steps)
         XCTAssertNil(queue.beginNext())
         queue.abandonInFlight()
+        XCTAssertNil(queue.beginNext())
+        queue.noteLinkReset()
         XCTAssertEqual(queue.beginNext()?.command, .steps)
     }
 
@@ -59,8 +61,11 @@ final class SitBreakBLEWriteQueueTests: XCTestCase {
         queue.pendingConfig = config
         XCTAssertNotNil(queue.beginNext())
         queue.abandonInFlight()
-        XCTAssertFalse(queue.isWriting)
+        XCTAssertTrue(queue.isWriting)
         XCTAssertEqual(queue.pendingConfig, config)
+        XCTAssertNil(queue.beginNext())
+        queue.noteLinkReset()
+        XCTAssertFalse(queue.isWriting)
         XCTAssertEqual(queue.beginNext()?.payload, config)
     }
 
@@ -71,6 +76,29 @@ final class SitBreakBLEWriteQueueTests: XCTestCase {
         queue.abandonInFlight()
         XCTAssertEqual(queue.finish(failed: false), .idle)
         XCTAssertNotNil(queue.pendingUnlock)
+    }
+
+    func testLateFinishCannotCompleteWriteStartedAfterAbandon() {
+        var queue = SitBreakBLEWriteQueue()
+        let first = SitBreakBLEProtocol.encodeConfig(
+            .init(stepTarget: 100, aptResetEnabled: true)
+        )
+        let second = SitBreakBLEProtocol.encodeConfig(
+            .init(stepTarget: 200, aptResetEnabled: false)
+        )
+        queue.pendingConfig = first
+        XCTAssertNotNil(queue.beginNext())
+        queue.abandonInFlight()
+        queue.pendingConfig = second
+        XCTAssertNil(queue.beginNext())
+        queue.inFlight = .config
+        queue.inFlightPayload = second
+        XCTAssertEqual(queue.finish(failed: false), .idle)
+        XCTAssertEqual(queue.pendingConfig, second)
+        queue.noteLinkReset()
+        XCTAssertEqual(queue.beginNext()?.payload, second)
+        XCTAssertEqual(queue.finish(failed: false), .succeeded(.config))
+        XCTAssertNil(queue.pendingConfig)
     }
 
     func testFailedConfigRetriesWithoutClearing() {
