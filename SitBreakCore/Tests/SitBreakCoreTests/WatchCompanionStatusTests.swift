@@ -7,21 +7,32 @@ final class WatchCompanionStatusTests: XCTestCase {
             isSupported: false,
             isPaired: true,
             isInstalled: true,
-            isActivated: true
+            activation: .activated
         )
         XCTAssertEqual(status, .unsupported)
         XCTAssertEqual(status.settingsLabel, "Unavailable")
     }
 
-    func testUnknownUntilSessionActivates() {
+    func testUnknownWhileActivationIsPending() {
         let status = WatchCompanionStatus.resolve(
             isSupported: true,
             isPaired: true,
             isInstalled: true,
-            isActivated: false
+            activation: .pending
         )
         XCTAssertEqual(status, .unknown)
         XCTAssertEqual(status.settingsLabel, "Checking…")
+    }
+
+    func testFailedActivationIsUnavailableNotChecking() {
+        let status = WatchCompanionStatus.resolve(
+            isSupported: true,
+            isPaired: true,
+            isInstalled: true,
+            activation: .failed
+        )
+        XCTAssertEqual(status, .unsupported)
+        XCTAssertEqual(status.settingsLabel, "Unavailable")
     }
 
     func testUnpairedBeforeInstallIsConsulted() {
@@ -29,7 +40,7 @@ final class WatchCompanionStatusTests: XCTestCase {
             isSupported: true,
             isPaired: false,
             isInstalled: true,
-            isActivated: true
+            activation: .activated
         )
         XCTAssertEqual(status, .unpaired)
         XCTAssertEqual(status.settingsLabel, "Not paired")
@@ -40,7 +51,7 @@ final class WatchCompanionStatusTests: XCTestCase {
             isSupported: true,
             isPaired: true,
             isInstalled: false,
-            isActivated: true
+            activation: .activated
         )
         XCTAssertEqual(status, .notInstalled)
         XCTAssertEqual(status.settingsLabel, "Not installed")
@@ -51,7 +62,7 @@ final class WatchCompanionStatusTests: XCTestCase {
             isSupported: true,
             isPaired: true,
             isInstalled: true,
-            isActivated: true
+            activation: .activated
         )
         XCTAssertEqual(status, .installed)
         XCTAssertEqual(status.settingsLabel, "Installed")

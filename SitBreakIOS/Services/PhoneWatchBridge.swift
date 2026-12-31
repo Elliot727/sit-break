@@ -192,7 +192,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         error: Error?
     ) {
         let isReady = activationState == .activated
-        publishWatchState(from: session, isActivated: isReady)
+        publishWatchState(from: session, activation: isReady ? .activated : .failed)
         Task { @MainActor in
             self.ready = isReady
             self.flushQueued()
@@ -203,16 +203,18 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        publishWatchState(from: session, isActivated: session.activationState == .activated)
+        publishWatchState(from: session, activation: Self.activation(from: session.activationState))
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
+        publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
             self.ready = false
         }
     }
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
             self.ready = false
             WCSession.default.activate()
@@ -246,12 +248,20 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         return Date().timeIntervalSince1970 - sentAt <= 20 * 60
     }
 
-    nonisolated private func publishWatchState(from session: WCSession, isActivated: Bool) {
+    nonisolated private static func activation(from state: WCSessionActivationState) -> WatchConnectivityActivation {
+        switch state {
+        case .activated: .activated
+        case .inactive: .pending
+        default: .failed
+        }
+    }
+
+    nonisolated private func publishWatchState(from session: WCSession, activation: WatchConnectivityActivation) {
         let status = WatchCompanionStatus.resolve(
             isSupported: WCSession.isSupported(),
             isPaired: session.isPaired,
             isInstalled: session.isWatchAppInstalled,
-            isActivated: isActivated
+            activation: activation
         )
         Task { @MainActor in
             self.session.watchCompanionStatus = status

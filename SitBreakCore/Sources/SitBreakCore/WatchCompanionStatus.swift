@@ -1,5 +1,14 @@
 import Foundation
 
+/// WatchConnectivity session lifecycle, distinct from pairing and install flags.
+public enum WatchConnectivityActivation: Equatable, Sendable {
+    /// `activate()` is in flight, or the session went inactive while switching watches.
+    case pending
+    case activated
+    /// The activate callback finished with a state other than `.activated`.
+    case failed
+}
+
 /// WatchConnectivity pairing and watch-app install, for iPhone settings.
 public enum WatchCompanionStatus: Equatable, Sendable {
     /// WatchConnectivity has not finished activating.
@@ -29,11 +38,17 @@ public enum WatchCompanionStatus: Equatable, Sendable {
         isSupported: Bool,
         isPaired: Bool,
         isInstalled: Bool,
-        isActivated: Bool
+        activation: WatchConnectivityActivation
     ) -> WatchCompanionStatus {
         guard isSupported else { return .unsupported }
-        guard isActivated else { return .unknown }
-        guard isPaired else { return .unpaired }
-        return isInstalled ? .installed : .notInstalled
+        switch activation {
+        case .pending:
+            return .unknown
+        case .failed:
+            return .unsupported
+        case .activated:
+            guard isPaired else { return .unpaired }
+            return isInstalled ? .installed : .notInstalled
+        }
     }
 }
