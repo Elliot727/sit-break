@@ -56,6 +56,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var pendingSteps: Data?
     private var startAttempts = 0
     private var remoteStatus: SitBreakBLEProtocol.StatusPayload?
+    private var walkUnlock = WalkUnlockIdentity()
     private var labelTask: Task<Void, Never>?
     private var labelGeneration = 0
 
@@ -132,12 +133,13 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         peekOnly = false
         didWriteUnlock = false
         pendingUnlock = nil
+        walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }
 
     func sendUnlock(steps: Int, aptResetCompleted: Bool) {
         pendingUnlock = SitBreakBLEProtocol.encodeUnlock(
-            .unlock(steps: steps, aptResetCompleted: aptResetCompleted)
+            .unlock(steps: steps, aptResetCompleted: aptResetCompleted, breakID: walkUnlock.unlockBreakID)
         )
         peekOnly = false
         flushPendingWrites()
@@ -188,6 +190,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         startAttempts = 0
         peekOnly = false
         keepAliveEnabled = false
+        walkUnlock.detach()
         tearDownRadio()
         clearRemoteStatus()
         state = .idle
@@ -442,6 +445,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         }
         remoteLiveSteps = payload.liveSteps
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
+        walkUnlock.noteStatus(breakID: payload.breakID, phase: remotePhase)
         microphoneInUse = payload.microphoneInUse
         remoteStatus = payload
         let label = payload.companionLabel(at: Date())

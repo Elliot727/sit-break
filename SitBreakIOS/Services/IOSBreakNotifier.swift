@@ -11,6 +11,7 @@ final class IOSBreakNotifier: BreakNotifying {
     static let dueIdentifier = "sitbreak.ios.break-due"
     private static let dueKey = "sitbreak.ios.alertDue"
     private static let stepsKey = "sitbreak.ios.alertSteps"
+    private static let breakIDKey = "sitbreak.ios.alertBreakID"
 
     func requestPermission() {
         requestPermission(completion: nil)
@@ -34,9 +35,10 @@ final class IOSBreakNotifier: BreakNotifying {
         guard due > 0 else { return nil }
         let date = Date(timeIntervalSince1970: due)
         let steps = defaults.integer(forKey: Self.stepsKey)
+        let breakID = defaults.integer(forKey: Self.breakIDKey)
         let until = date.timeIntervalSinceNow
         if until >= 1 {
-            scheduleBreakDue(at: date, stepTarget: steps)
+            scheduleBreakDue(at: date, stepTarget: steps, breakID: breakID)
             return nil
         }
         defaults.removeObject(forKey: Self.dueKey)
@@ -46,32 +48,34 @@ final class IOSBreakNotifier: BreakNotifying {
         return nil
     }
 
-    func scheduleBreakDue(at date: Date?, stepTarget: Int) {
+    func scheduleBreakDue(at date: Date?, stepTarget: Int, breakID: Int) {
         let center = UNUserNotificationCenter.current()
         let defaults = UserDefaults.standard
         guard let date else {
             defaults.removeObject(forKey: Self.dueKey)
+            defaults.removeObject(forKey: Self.breakIDKey)
             center.removePendingNotificationRequests(withIdentifiers: [Self.dueIdentifier])
             return
         }
         defaults.set(date.timeIntervalSince1970, forKey: Self.dueKey)
         defaults.set(stepTarget, forKey: Self.stepsKey)
+        defaults.set(breakID, forKey: Self.breakIDKey)
         let interval = date.timeIntervalSinceNow
         guard interval >= 1 else { return }
         registerCategory()
         let request = UNNotificationRequest(
             identifier: Self.dueIdentifier,
-            content: content(stepTarget: stepTarget),
+            content: content(stepTarget: stepTarget, breakID: breakID),
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         )
         center.add(request)
     }
 
-    func notifyBreakStarted(stepTarget: Int) {
+    func notifyBreakStarted(stepTarget: Int, breakID: Int) {
         registerCategory()
         let request = UNNotificationRequest(
             identifier: Self.requestIdentifier,
-            content: content(stepTarget: stepTarget),
+            content: content(stepTarget: stepTarget, breakID: breakID),
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request)
@@ -84,13 +88,13 @@ final class IOSBreakNotifier: BreakNotifying {
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
-    private func content(stepTarget: Int) -> UNMutableNotificationContent {
+    private func content(stepTarget: Int, breakID: Int) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = "Time to stand"
         content.body = "\(stepTarget) steps to unlock"
         content.sound = .default
         content.categoryIdentifier = Self.categoryIdentifier
-        content.userInfo = ["event": "startBreak", "stepTarget": stepTarget]
+        content.userInfo = ["event": "startBreak", "stepTarget": stepTarget, "breakID": breakID]
         return content
     }
 

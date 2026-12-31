@@ -72,8 +72,8 @@ final class AppModel {
     private var advertisedRemaining = 0
     /// Highest step count reported by a companion during the current break.
     private var companionSteps = 0
-    /// Second device can still get a success after the first unlock.
-    private var unlockAcceptedUntil: Date?
+    private var unlockGate = BreakUnlockGate()
+    private var lastEnginePhase: SitBreakPhase = .idle
     /// Steps shown in the menu while a break is on screen.
     private(set) var reportedSteps = 0
 
@@ -362,23 +362,22 @@ final class AppModel {
 
     @discardableResult
     private func handleUnlock(_ payload: SitBreakBLEProtocol.UnlockPayload) -> Bool {
-        guard payload.command == SitBreakBLEProtocol.unlockCommand else { return false }
-        guard payload.steps >= settings.stepTarget else { return false }
-        if phase == .activeBreak {
+        let now = Date()
+        guard unlockGate.accepts(payload, phase: engine.phase, stepTarget: settings.stepTarget, now: now) else {
+            return false
+        }
+        if engine.phase == .activeBreak {
             // Posture Skip sends aptResetCompleted false and still unlocks. The Mac
             // skip hold is the only path that records a skip.
             engine.unlock()
-            unlockAcceptedUntil = Date().addingTimeInterval(45)
+            unlockGate.noteAccepted(now: now)
             recordOutcomeIfNeeded()
             publish()
             return true
         }
         // The other phone or Watch finished the same break. Accept the write so
         // that device can leave the retry screen. A skip does not open this window.
-        if let unlockAcceptedUntil, Date() < unlockAcceptedUntil {
-            return true
-        }
-        return false
+        return true
     }
 
     private func handleConfig(_ payload: SitBreakBLEProtocol.ConfigPayload) {
@@ -417,7 +416,12 @@ final class AppModel {
         let previousTitle = menuBarTitle
         let previousSymbol = menuSymbol
         let previousCountdown = countdownText
-        phase = engine.phase
+        let nextPhase = engine.phase
+        if nextPhase == .activeBreak, lastEnginePhase != .activeBreak {
+            unlockGate.enterActiveBreak(now: Date())
+        }
+        lastEnginePhase = nextPhase
+        phase = nextPhase
         tally = tallyStore.tally()
         if phase != .activeBreak {
             companionSteps = 0
@@ -463,7 +467,8 @@ final class AppModel {
             aptResetEnabled: settings.aptResetEnabled,
             liveSteps: companionSteps,
             startedAt: advertisedStart?.timeIntervalSince1970,
-            sitDuration: settings.sitDuration
+            sitDuration: settings.sitDuration,
+            breakID: unlockGate.currentBreakID
         )
     }
 
@@ -500,7 +505,7 @@ final class AppModel {
         let isBreak = phase == .activeBreak
         if isBreak, lastNotifiedBreakPhase != phase {
             lastNotifiedBreakPhase = phase
-            notifier.notifyBreakStarted(stepTarget: settings.stepTarget)
+            notifier.notifyBreakStarted(stepTarget: settings.stepTarget, breakID: Int(unlockGate.currentBreakID))
         }
         if !isBreak {
             if lastNotifiedBreakPhase != nil {

@@ -203,14 +203,16 @@ final class BreakSessionModel {
         case .none:
             return
         case .cancelScheduled:
-            notifier.scheduleBreakDue(at: nil, stepTarget: settings.stepTarget)
+            notifier.scheduleBreakDue(at: nil, stepTarget: settings.stepTarget, breakID: 0)
             companion?.pingBreakDue(nil, stepTarget: settings.stepTarget)
         case .schedule(let date, let steps):
-            notifier.scheduleBreakDue(at: date, stepTarget: steps)
+            let breakID = companion?.ensureAlertBreakID() ?? 0
+            notifier.scheduleBreakDue(at: date, stepTarget: steps, breakID: breakID)
             companion?.pingBreakDue(date, stepTarget: steps)
         case .deliverNow(let steps):
-            notifier.scheduleBreakDue(at: nil, stepTarget: steps)
-            notifier.notifyBreakStarted(stepTarget: steps)
+            let breakID = companion?.ensureAlertBreakID() ?? 0
+            notifier.scheduleBreakDue(at: nil, stepTarget: steps, breakID: breakID)
+            notifier.notifyBreakStarted(stepTarget: steps, breakID: breakID)
             companion?.pingBreakDue(Date(), stepTarget: steps)
         }
     }

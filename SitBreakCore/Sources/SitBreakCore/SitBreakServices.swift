@@ -40,10 +40,10 @@ public protocol BreakAdvertising: AnyObject {
 @MainActor
 public protocol BreakNotifying: AnyObject {
     func requestPermission()
-    func notifyBreakStarted(stepTarget: Int)
+    func notifyBreakStarted(stepTarget: Int, breakID: Int)
     /// Arms or clears the alert for the moment the sit countdown hits zero.
     /// `nil` removes a pending alert. Passing a date replaces the pending one.
-    func scheduleBreakDue(at date: Date?, stepTarget: Int)
+    func scheduleBreakDue(at date: Date?, stepTarget: Int, breakID: Int)
     func clear()
 }
 
@@ -56,6 +56,10 @@ public protocol CompanionLinking: AnyObject {
     func pingSteps(_ count: Int)
     /// Tells the other device when the sit countdown hits zero. `nil` means not counting.
     func pingBreakDue(_ date: Date?, stepTarget: Int)
+    /// Token stamped on the local “time to stand” banner.
+    func ensureAlertBreakID() -> Int
+    /// True when tapping that banner should start a walk.
+    func shouldHonorNotification(breakID: Int, delivered: Date, macPhase: SitBreakPhase) -> Bool
 }
 
 /// iPhone / Watch BLE central talking to the Mac SitBreak service.
