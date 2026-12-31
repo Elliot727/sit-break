@@ -31,7 +31,7 @@ struct PostureSettingsSheet: View {
                     SettingsCard {
                         SettingsValueRow(title: "Mac", value: macValue)
                         SettingsDivider()
-                        SettingsValueRow(title: "Apple Watch", value: "Installed")
+                        SettingsValueRow(title: "Apple Watch", value: session.watchCompanionStatus.settingsLabel)
                     }
                 }
                 .padding(.horizontal, SitBreakSpace.xl)

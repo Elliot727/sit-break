@@ -33,7 +33,7 @@ struct OnboardingView: View {
                 step = .handshake
             }
         case .handshake:
-            HandshakeStepView(session: session, minutes: blockMinutes, onFinish: onFinish)
+            HandshakeStepView(session: session, onFinish: onFinish)
         }
     }
 

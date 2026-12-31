@@ -32,7 +32,10 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
 
     func activate() {
         UNUserNotificationCenter.current().delegate = self
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else {
+            session.watchCompanionStatus = .unsupported
+            return
+        }
         let wc = WCSession.default
         wc.delegate = self
         wc.activate()
@@ -189,6 +192,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         error: Error?
     ) {
         let isReady = activationState == .activated
+        publishWatchState(from: session, isActivated: isReady)
         Task { @MainActor in
             self.ready = isReady
             self.flushQueued()
@@ -196,6 +200,10 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
                 self.pushStoredContext()
             }
         }
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        publishWatchState(from: session, isActivated: session.activationState == .activated)
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
@@ -236,5 +244,17 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     private func isFresh(_ sentAt: Double) -> Bool {
         guard sentAt > 0 else { return false }
         return Date().timeIntervalSince1970 - sentAt <= 20 * 60
+    }
+
+    nonisolated private func publishWatchState(from session: WCSession, isActivated: Bool) {
+        let status = WatchCompanionStatus.resolve(
+            isSupported: WCSession.isSupported(),
+            isPaired: session.isPaired,
+            isInstalled: session.isWatchAppInstalled,
+            isActivated: isActivated
+        )
+        Task { @MainActor in
+            self.session.watchCompanionStatus = status
+        }
     }
 }
