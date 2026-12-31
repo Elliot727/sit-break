@@ -17,6 +17,7 @@ final class BreakSessionModel {
     var microphoneInUse = false
     var isConnected = false
     var needsRetry = false
+    var watchCompanionStatus: WatchCompanionStatus = .unknown
     private(set) var successHapticTick = 0
 
     let ble: any MacUnlockTransport

@@ -28,7 +28,10 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
 
     func activate() {
         UNUserNotificationCenter.current().delegate = self
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else {
+            session.watchCompanionStatus = .unsupported
+            return
+        }
         let wc = WCSession.default
         wc.delegate = self
         wc.activate()
@@ -195,6 +198,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         error: Error?
     ) {
         let isReady = activationState == .activated
+        publishWatchState(from: session, activation: isReady ? .activated : .failed)
         Task { @MainActor in
             self.ready = isReady
             self.flushQueued()
@@ -204,13 +208,19 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         }
     }
 
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        publishWatchState(from: session, activation: Self.activation(from: session.activationState))
+    }
+
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
+        publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
             self.ready = false
         }
     }
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
             self.ready = false
             WCSession.default.activate()
@@ -242,5 +252,25 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     private func isFresh(_ sentAt: Double) -> Bool {
         guard sentAt > 0 else { return false }
         return Date().timeIntervalSince1970 - sentAt <= 20 * 60
+    }
+
+    nonisolated private static func activation(from state: WCSessionActivationState) -> WatchConnectivityActivation {
+        switch state {
+        case .activated: .activated
+        case .inactive: .pending
+        default: .failed
+        }
+    }
+
+    nonisolated private func publishWatchState(from session: WCSession, activation: WatchConnectivityActivation) {
+        let status = WatchCompanionStatus.resolve(
+            isSupported: WCSession.isSupported(),
+            isPaired: session.isPaired,
+            isInstalled: session.isWatchAppInstalled,
+            activation: activation
+        )
+        Task { @MainActor in
+            self.session.watchCompanionStatus = status
+        }
     }
 }

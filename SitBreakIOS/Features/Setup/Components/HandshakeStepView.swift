@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HandshakeStepView: View {
     var session: BreakSessionModel
-    var minutes: Int
     var onFinish: () -> Void
 
     var body: some View {
@@ -20,7 +19,6 @@ struct HandshakeStepView: View {
             action: onFinish
         )
         .onAppear {
-            session.setSitMinutes(minutes)
             session.onIdleAppear()
         }
     }

@@ -57,7 +57,7 @@ struct SkipHoldControl: View {
             localProgress = 1
             onHoldCompleted()
         }
-        .accessibilityLabel("Skip, on a call")
+        .accessibilityLabel("Skip")
         .accessibilityHint("Hold for five seconds to skip this break")
     }
 
