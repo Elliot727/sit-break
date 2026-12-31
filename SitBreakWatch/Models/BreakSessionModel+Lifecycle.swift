@@ -1,0 +1,58 @@
+import SitBreakCore
+
+extension BreakSessionModel {
+    func keepRuntimeAlive() {
+        guard phase == .walking || phase == .aptReset || phase == .sending else { return }
+        guard !runtime.isRunning else { return }
+        runtime.onExpired = nil
+        runtime.startFromUserAction()
+    }
+
+    func retryUnlock() {
+        ble.sendUnlock(steps: steps, aptResetCompleted: aptResetCompleted)
+        phase = .sending
+    }
+
+    func finishAndSleep() {
+        stopMotionAndTimers()
+        runtime.invalidate()
+        ble.sleep()
+        phase = .idle
+        steps = 0
+        carriedSteps = 0
+        stepBaseline = 0
+        aptDeadline = nil
+        sawMacBreak = false
+    }
+
+    func abandonWalk() {
+        stopMotionAndTimers()
+        runtime.invalidate()
+        phase = .idle
+        steps = 0
+        carriedSteps = 0
+        stepBaseline = 0
+        aptSecondsRemaining = 0
+        aptDeadline = nil
+        sawMacBreak = false
+        notifier.clear()
+        companion?.pingEndBreak()
+    }
+
+    func stopTimers() {
+        aptTask?.cancel()
+        aptTask = nil
+        cueTask?.cancel()
+        cueTask = nil
+        aptSecondsRemaining = 0
+    }
+
+    func stopMotionAndTimers() {
+        stepTask?.cancel()
+        stepTask = nil
+        stepPoll?.cancel()
+        stepPoll = nil
+        stepCounter.stop()
+        stopTimers()
+    }
+}
