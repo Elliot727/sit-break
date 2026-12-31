@@ -41,20 +41,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     private(set) var microphoneInUse = false
     private var pendingConfigSteps: Int?
     private var pendingConfigAPT: Bool?
-    enum OutboundCommand {
-        case unlock
-        case end
-        case start
-        case steps
-        case config
-    }
-    var inFlight: OutboundCommand?
-    /// Bytes currently being written. A newer step total can replace `pendingSteps` mid-write.
-    var inFlightPayload: Data?
-    var pendingStart: Data?
-    var pendingEnd: Data?
-    var pendingSteps: Data?
-    private var startAttempts = 0
+    var writes = SitBreakBLEWriteQueue()
+    var writeTimeoutTask: Task<Void, Never>?
     private var remoteStatus: SitBreakBLEProtocol.StatusPayload?
     private var labelTask: Task<Void, Never>?
     private var labelGeneration = 0
@@ -98,8 +86,14 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var peripheral: CBPeripheral?
     var unlockCharacteristic: CBCharacteristic?
     var statusCharacteristic: CBCharacteristic?
-    var pendingUnlock: Data?
-    var pendingConfig: Data?
+    var pendingUnlock: Data? {
+        get { writes.pendingUnlock }
+        set { writes.pendingUnlock = newValue }
+    }
+    var pendingConfig: Data? {
+        get { writes.pendingConfig }
+        set { writes.pendingConfig = newValue }
+    }
     var peekOnly = false
     var keepAliveEnabled = false
     var scanTask: Task<Void, Never>?
@@ -160,32 +154,28 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     }
 
     func sendStartBreak() {
-        pendingEnd = nil
-        pendingStart = SitBreakBLEProtocol.encodeStart(.init())
-        startAttempts = 0
+        writes.pendingEnd = nil
+        writes.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        writes.startAttempts = 0
         flushPendingWrites()
     }
 
     func sendEndBreak() {
-        pendingStart = nil
-        pendingSteps = nil
-        pendingEnd = SitBreakBLEProtocol.encodeEnd()
-        startAttempts = 0
+        writes.pendingStart = nil
+        writes.pendingSteps = nil
+        writes.pendingEnd = SitBreakBLEProtocol.encodeEnd()
+        writes.startAttempts = 0
         flushPendingWrites()
     }
 
     func sendSteps(_ count: Int) {
-        pendingSteps = SitBreakBLEProtocol.encodeSteps(count)
+        writes.pendingSteps = SitBreakBLEProtocol.encodeSteps(count)
         flushPendingWrites()
     }
 
     func sleep() {
-        pendingUnlock = nil
-        pendingStart = nil
-        pendingEnd = nil
-        pendingSteps = nil
-        pendingConfig = nil
-        startAttempts = 0
+        writes.clearAll()
+        cancelWriteTimeout()
         peekOnly = false
         keepAliveEnabled = false
         tearDownRadio()
@@ -196,6 +186,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     func tearDownRadio() {
         scanTask?.cancel()
         scanTask = nil
+        cancelWriteTimeout()
+        writes.abandonInFlight()
         stopScan()
         if let peripheral {
             central?.cancelPeripheralConnection(peripheral)
@@ -266,11 +258,22 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
 
     func handleScanTimeout() {
         scanTask = nil
-        if state == .connected || state == .unlocked || state == .connecting {
-            if peekOnly, state == .connected {
-                sleepAfterPeek()
-            }
+        switch SitBreakBLEScanTimeout.decide(
+            isConnected: state == .connected,
+            isUnlocked: state == .unlocked,
+            peekOnly: peekOnly,
+            keepAliveEnabled: keepAliveEnabled
+        ) {
+        case .keepLink:
             return
+        case .sleepAfterPeek:
+            sleepAfterPeek()
+            return
+        case .giveUp:
+            break
+        }
+        if state == .connecting, let peripheral {
+            central?.cancelPeripheralConnection(peripheral)
         }
         stopScan()
         if peekOnly, !keepAliveEnabled {
@@ -280,7 +283,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
         if state != .unlocked {
             state = .outOfRange
         }
-        if keepAliveEnabled {
+        if keepAliveEnabled || writes.hasPending {
             startCentralAndScan(timeout: 30)
         }
     }
@@ -294,106 +297,68 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     }
 
     func flushPendingWrites() {
-        guard inFlight == nil else { return }
+        guard !writes.isWriting else { return }
         guard let peripheral, peripheral.state == .connected, let unlockCharacteristic else {
-            if pendingUnlock != nil || pendingEnd != nil || pendingStart != nil || pendingSteps != nil || pendingConfig != nil {
+            if writes.hasPending {
                 startCentralAndScan(timeout: 20)
             }
             return
         }
-        if let pendingUnlock {
-            beginWrite(pendingUnlock, as: .unlock, peripheral: peripheral, characteristic: unlockCharacteristic)
-            return
-        }
-        if let pendingEnd {
-            beginWrite(pendingEnd, as: .end, peripheral: peripheral, characteristic: unlockCharacteristic)
-            return
-        }
-        if let pendingStart {
-            beginWrite(pendingStart, as: .start, peripheral: peripheral, characteristic: unlockCharacteristic)
-            return
-        }
-        if let pendingSteps {
-            beginWrite(pendingSteps, as: .steps, peripheral: peripheral, characteristic: unlockCharacteristic)
-            return
-        }
-        if let pendingConfig {
-            beginWrite(pendingConfig, as: .config, peripheral: peripheral, characteristic: unlockCharacteristic)
-        }
-    }
-
-    private func beginWrite(
-        _ data: Data,
-        as command: OutboundCommand,
-        peripheral: CBPeripheral,
-        characteristic: CBCharacteristic
-    ) {
-        inFlight = command
-        inFlightPayload = data
-        peripheral.writeValue(data, for: characteristic, type: .withResponse)
+        guard let next = writes.beginNext() else { return }
+        peripheral.writeValue(next.payload, for: unlockCharacteristic, type: .withResponse)
+        startWriteTimeout()
     }
 
     func finishWrite(failed: Bool) {
-        let command = inFlight
-        let sent = inFlightPayload
-        inFlight = nil
-        inFlightPayload = nil
-        if failed {
-            if command == .unlock {
-                state = .writeFailed
-                return
-            }
-            if command == .steps {
-                if pendingSteps == sent {
-                    pendingSteps = nil
-                }
-            } else if command == .start || command == .end {
-                startAttempts += 1
-                if startAttempts >= 3 {
-                    if command == .start { pendingStart = nil }
-                    if command == .end { pendingEnd = nil }
-                    startAttempts = 0
-                }
-            } else {
-                return
-            }
-            flushPendingWrites()
+        cancelWriteTimeout()
+        switch writes.finish(failed: failed) {
+        case .idle:
             return
-        }
-        switch command {
-        case .unlock:
+        case .unlockFailed:
+            state = .writeFailed
+        case .unlockSucceeded:
             didWriteUnlock = true
-            pendingUnlock = nil
             state = .unlocked
             onUnlocked?()
-        case .end:
-            pendingEnd = nil
-            startAttempts = 0
+            flushPendingWrites()
+        case .succeeded:
             if state != .unlocked {
                 state = .connected
             }
-        case .start:
-            pendingStart = nil
-            startAttempts = 0
-            if state != .unlocked {
-                state = .connected
-            }
-        case .steps:
-            if pendingSteps == sent {
-                pendingSteps = nil
-            }
-            if state != .unlocked {
-                state = .connected
-            }
-        case .config:
-            pendingConfig = nil
-            if state != .unlocked {
-                state = .connected
-            }
-        case nil:
-            break
+            flushPendingWrites()
+        case .retry:
+            flushPendingWrites()
         }
-        flushPendingWrites()
+    }
+
+    func abandonInFlightWrite() {
+        cancelWriteTimeout()
+        writes.abandonInFlight()
+    }
+
+    private func startWriteTimeout() {
+        writeTimeoutTask?.cancel()
+        writeTimeoutTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(SitBreakBLEWriteQueue.writeResponseTimeout))
+            guard let self, !Task.isCancelled else { return }
+            self.handleWriteTimeout()
+        }
+    }
+
+    private func cancelWriteTimeout() {
+        writeTimeoutTask?.cancel()
+        writeTimeoutTask = nil
+    }
+
+    func handleWriteTimeout() {
+        writeTimeoutTask = nil
+        guard writes.isWriting else { return }
+        writes.abandonInFlight()
+        // Drop the link so a stale write callback cannot complete a later command.
+        // `didDisconnect` rescans and flushes pending bytes on a new connection.
+        if let peripheral {
+            central?.cancelPeripheralConnection(peripheral)
+        }
     }
 
     func sleepAfterPeek() {
