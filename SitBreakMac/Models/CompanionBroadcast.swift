@@ -2,6 +2,8 @@ import Foundation
 import SitBreakCore
 
 /// Companion BLE status, unlock/config writes, and break-started notify.
+/// Main-actor because it calls `BreakNotifying`.
+@MainActor
 struct CompanionBroadcast {
     /// Wall-clock start of the current sit, set once. Rewriting it makes companions
     /// jump the countdown backward.

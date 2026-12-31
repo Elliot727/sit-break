@@ -2,6 +2,8 @@ import Foundation
 import SitBreakCore
 
 /// Wall time, HID idle, and microphone hold for the Mac sit timer.
+/// Main-actor because it calls `IdleMeasuring` and `MicrophoneInputChecking`.
+@MainActor
 struct SitClock {
     var lastWall = Date()
     var resumeWall: Date?
