@@ -57,7 +57,7 @@ private struct CompanionIntroView: View {
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(SitBreakStyle.ink)
                 .multilineTextAlignment(.center)
-            Text("This Mac locks after you sit. Walk with Sit Break on your iPhone or Apple Watch to unlock.")
+            Text("This Mac locks after you sit. Walk with Take a Lap on your iPhone or Apple Watch to unlock.")
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
