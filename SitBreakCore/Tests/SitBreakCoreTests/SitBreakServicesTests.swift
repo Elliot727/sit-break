@@ -8,9 +8,9 @@ final class SitBreakServicesTests: XCTestCase {
     }
 
     func testStatusPayloadUsesPhaseRawValue() {
-        let payload = SitBreakBLEProtocol.StatusPayload(phase: .dimRamp)
-        XCTAssertEqual(payload.state, SitBreakPhase.dimRamp.rawValue)
-        XCTAssertEqual(payload.state, "dimRamp")
-        XCTAssertEqual(payload.companionLabel, "Starting break")
+        let payload = SitBreakBLEProtocol.StatusPayload(phase: .activeBreak)
+        XCTAssertEqual(payload.state, SitBreakPhase.activeBreak.rawValue)
+        XCTAssertEqual(payload.state, "activeBreak")
+        XCTAssertEqual(payload.companionLabel, "On a break")
     }
 }

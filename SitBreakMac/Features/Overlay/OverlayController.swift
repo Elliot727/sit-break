@@ -43,14 +43,12 @@ final class OverlayController: OverlayPresenting {
 
     func sync(
         phase: SitBreakPhase,
-        dimProgress: Double,
         skipHoldProgress: Double,
         settings: SitBreakSettings,
         skipHoldDuration: TimeInterval,
         liveSteps: Int
     ) {
-        let active = phase == .dimRamp || phase == .activeBreak
-        model.dimProgress = dimProgress
+        let active = phase == .activeBreak
         model.skipHoldProgress = skipHoldProgress
         model.settings = settings
         model.skipHoldDuration = skipHoldDuration

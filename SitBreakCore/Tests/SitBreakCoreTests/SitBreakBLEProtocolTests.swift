@@ -55,6 +55,16 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         XCTAssertEqual(decoded.remaining(at: Date().addingTimeInterval(100)), 12)
     }
 
+    func testLegacyDimByteStillMeansABreak() throws {
+        var data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak))
+        XCTAssertEqual(data.count, 17)
+        XCTAssertEqual(data[1], 4)
+        data[1] = 3
+        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
+        XCTAssertEqual(decoded.state, "activeBreak")
+        XCTAssertEqual(decoded.companionLabel, "On a break")
+    }
+
     func testStatusLabels() {
         XCTAssertEqual(StatusPayload(phase: .idle).companionLabel, "Idle")
         XCTAssertEqual(StatusPayload(phase: .activeBreak).companionLabel, "On a break")

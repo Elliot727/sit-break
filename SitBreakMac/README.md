@@ -1,6 +1,6 @@
 # SitBreakMac
 
-Menu bar extra, dim overlay, idle monitor, and BLE peripheral. Sources live here; the Xcode target is in the **repo-root** `SitBreak.xcodeproj` from SitBreakCore.
+Menu bar extra, lock overlay, idle monitor, and BLE peripheral. Sources live here; the Xcode target is in the **repo-root** `SitBreak.xcodeproj` from SitBreakCore.
 
 ## Run in Xcode
 
