@@ -14,7 +14,7 @@ public struct BreakUnlockGate: Equatable, Sendable {
 
     /// Call once when the Mac enters `activeBreak`. A later break gets a new id.
     public mutating func enterActiveBreak(now: Date = Date()) {
-        currentBreakID = BreakIdentity.next(previous: max(currentBreakID, acceptedBreakID), now: now)
+        currentBreakID = BreakIdentity.nextWire(previous: max(currentBreakID, acceptedBreakID))
     }
 
     public mutating func noteAccepted(now: Date = Date(), window: TimeInterval = 45) {

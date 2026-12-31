@@ -11,9 +11,15 @@ public enum BreakIdentity {
         return max(previous, stamp) + 1
     }
 
-    /// BLE uses 32-bit ids so the extra field stays four bytes.
     public static func next(previous: UInt32, now: Date = Date()) -> UInt32 {
         let next = Self.next(previous: Int(previous), now: now)
         return UInt32(clamping: next)
+    }
+
+    /// Two-byte id for ATT notifies and writes. Default MTU leaves 20 bytes of value.
+    public static func nextWire(previous: UInt32) -> UInt32 {
+        var next = UInt32(UInt16(truncatingIfNeeded: previous) &+ 1)
+        if next == 0 { next = 1 }
+        return next
     }
 }

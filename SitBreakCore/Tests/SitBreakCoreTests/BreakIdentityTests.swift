@@ -7,6 +7,9 @@ final class BreakIdentityTests: XCTestCase {
         XCTAssertEqual(BreakIdentity.next(previous: 0, now: now), 1_700_000_001)
         XCTAssertEqual(BreakIdentity.next(previous: 1_700_000_050, now: now), 1_700_000_051)
         XCTAssertEqual(BreakIdentity.next(previous: UInt32(9), now: now), 1_700_000_001)
+        XCTAssertEqual(BreakIdentity.nextWire(previous: 0), 1)
+        XCTAssertEqual(BreakIdentity.nextWire(previous: 99), 100)
+        XCTAssertEqual(BreakIdentity.nextWire(previous: 65_535), 1)
     }
 
     func testRoutingIgnoresClosedPeerIdsAfterRelaunch() {
@@ -91,7 +94,7 @@ final class BreakIdentityTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         gate.enterActiveBreak(now: now)
         let current = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: gate.currentBreakID)
-        let delayed = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: 1)
+        let delayed = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: 99)
         XCTAssertTrue(gate.accepts(current, phase: .activeBreak, stepTarget: 150, now: now))
         XCTAssertFalse(gate.accepts(delayed, phase: .activeBreak, stepTarget: 150, now: now))
         XCTAssertFalse(

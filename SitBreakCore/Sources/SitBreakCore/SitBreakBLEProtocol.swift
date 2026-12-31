@@ -9,10 +9,11 @@ import Foundation
 /// - Status characteristic (Mac notifies): `A15B1703-5B17-4AE0-9A4E-53495442524B`
 ///
 /// Every packet starts with a kind byte: status 1, start 2, unlock 3, config 4, end 5, steps 6.
-/// Status is 21 bytes (17 plus a little-endian `breakID`). While the sit clock is running it
-/// carries `startedAt` (unix seconds). Companions compute the countdown from that anchor.
+/// Default ATT MTU is 23, minus 3 bytes of opcode and handle, so a value is at most 20 bytes.
+/// Status is 19 bytes (17 plus a little-endian `UInt16 breakID`). While the sit clock is running
+/// it carries `startedAt` (unix seconds). Companions compute the countdown from that anchor.
 /// `liveSteps` is the walking progress the other companion should show.
-/// Unlock is 8 bytes (4 plus `breakID`). A delayed unlock must name the Mac's current break.
+/// Unlock is 6 bytes (4 plus `UInt16 breakID`). A delayed unlock must name the Mac's current break.
 public enum SitBreakBLEProtocol {
     public static let serviceUUIDString = "A15B1701-5B17-4AE0-9A4E-53495442524B"
     public static let unlockCharacteristicUUIDString = "A15B1702-5B17-4AE0-9A4E-53495442524B"
@@ -33,7 +34,7 @@ public enum SitBreakBLEProtocol {
         public var command: String
         public var steps: Int
         public var aptResetCompleted: Bool
-        /// Mac-issued id for the lock this write is finishing. 0 is a legacy packet.
+        /// Mac-issued 16-bit id for the lock this write is finishing. 0 is a legacy packet.
         public var breakID: UInt32
 
         public init(
@@ -224,18 +225,18 @@ public enum SitBreakBLEProtocol {
             UInt8(clamping: (payload.steps >> 8) & 0xFF),
             payload.aptResetCompleted ? 1 : 0,
         ])
-        data.append(contentsOf: le32(Int(payload.breakID)))
+        data.append(contentsOf: le16(Int(payload.breakID)))
         return data
     }
 
     public static func decodeUnlock(_ data: Data) throws -> UnlockPayload {
-        guard data.count == 4 || data.count == 8, data[0] == Kind.unlock.rawValue else {
+        guard data.count == 4 || data.count == 6, data[0] == Kind.unlock.rawValue else {
             throw CodecError.malformed
         }
         return UnlockPayload(
             steps: Int(u16(data, 1)),
             aptResetCompleted: data[3] == 1,
-            breakID: data.count == 8 ? u32(data, 4) : 0
+            breakID: data.count == 6 ? UInt32(u16(data, 4)) : 0
         )
     }
 
@@ -247,7 +248,7 @@ public enum SitBreakBLEProtocol {
         if payload.microphoneInUse { flags |= 0x04 }
         if payload.holdForMicrophone { flags |= 0x08 }
         let started = Int((payload.startedAt ?? 0).rounded())
-        var data = Data(capacity: 21)
+        var data = Data(capacity: 19)
         data.append(Kind.status.rawValue)
         data.append(wire(phase))
         data.append(flags)
@@ -256,12 +257,12 @@ public enum SitBreakBLEProtocol {
         data.append(contentsOf: le16(payload.liveSteps))
         data.append(contentsOf: le32(Int(payload.sitDuration.rounded())))
         data.append(contentsOf: le32(started))
-        data.append(contentsOf: le32(Int(payload.breakID)))
+        data.append(contentsOf: le16(Int(payload.breakID)))
         return data
     }
 
     public static func decodeStatus(_ data: Data) throws -> StatusPayload {
-        guard data.count == 17 || data.count == 21, data[0] == Kind.status.rawValue else {
+        guard data.count == 17 || data.count == 19, data[0] == Kind.status.rawValue else {
             throw CodecError.malformed
         }
         let phase = phase(from: data[1]) ?? .idle
@@ -278,7 +279,7 @@ public enum SitBreakBLEProtocol {
             liveSteps: Int(u16(data, 7)),
             startedAt: started == 0 ? nil : TimeInterval(started),
             sitDuration: TimeInterval(u32(data, 9)),
-            breakID: data.count == 21 ? u32(data, 17) : 0
+            breakID: data.count == 19 ? UInt32(u16(data, 17)) : 0
         )
     }
 
