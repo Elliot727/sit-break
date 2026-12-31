@@ -9,11 +9,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
 
     private var ready = false
     private var queued: [[String: Any]] = []
-    private var nextBreakID = 0
-    /// Break id from the phone that this watch is currently in, if the phone started it.
-    private var openPeerBreakID = 0
-    /// Highest break id from the phone that this watch has already ended.
-    private var closedPeerBreakID = 0
+    private var routing = CompanionBreakRouting.load()
 
     @MainActor
     override init() {
@@ -34,34 +30,46 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
     }
 
     func pingStartBreak() {
-        nextBreakID += 1
-        send(event: "startBreak", breakID: nextBreakID)
+        let id = updateRouting { $0.markStarted() }
+        send(event: "startBreak", breakID: id)
     }
 
     func pingEndBreak() {
-        let id = currentBreakID()
-        if id > closedPeerBreakID {
-            closedPeerBreakID = id
-        }
+        let id = routing.currentBreakID
+        guard id > 0 else { return }
+        updateRouting { $0.markEnded(id: id) }
         send(event: "endBreak", breakID: id)
     }
 
     func pingSteps(_ count: Int) {
-        let id = max(nextBreakID, openPeerBreakID)
+        let id = routing.currentBreakID
         guard id > 0 else { return }
         send(event: "steps", count: count, breakID: id)
     }
 
-    /// Id shared with the phone. A phone-started walk used to send 0, and a later replay looked current.
-    private func currentBreakID() -> Int {
-        let id = max(nextBreakID, openPeerBreakID)
-        if id > 0 { return id }
-        nextBreakID = 1
-        return 1
+    /// The phone owns the due time. Echoing it back would loop the two devices.
+    func pingBreakDue(_ date: Date?, stepTarget: Int) {
+        if date == nil {
+            updateRouting { $0.invalidateAlert() }
+        } else {
+            updateRouting { _ = $0.ensureAlertID() }
+        }
     }
 
-    /// The phone owns the due time. Echoing it back would loop the two devices.
-    func pingBreakDue(_ date: Date?, stepTarget: Int) {}
+    func ensureAlertBreakID() -> Int {
+        updateRouting { $0.ensureAlertID() }
+    }
+
+    func shouldHonorNotification(breakID: Int, delivered: Date, macPhase: SitBreakPhase) -> Bool {
+        routing.shouldHonorNotification(breakID: breakID, delivered: delivered, macPhase: macPhase)
+    }
+
+    @discardableResult
+    private func updateRouting<T>(_ mutate: (inout CompanionBreakRouting) -> T) -> T {
+        let result = mutate(&routing)
+        routing.save()
+        return result
+    }
 
     private func send(event: String, count: Int? = nil, breakID: Int) {
         var payload: [String: Any] = [
@@ -93,29 +101,20 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
         }
     }
 
-    private func handle(event: String?, count: Int, breakID: Int) {
-        guard breakID > 0 else { return }
-        if event == "endBreak" {
-            if breakID <= closedPeerBreakID { return }
-            if openPeerBreakID > 0, breakID < openPeerBreakID { return }
-            closedPeerBreakID = breakID
-            session.cancelBreak(fromRemote: true)
-            return
-        }
-        if breakID <= closedPeerBreakID {
-            return
-        }
-        switch event {
-        case "startBreak":
-            if breakID > openPeerBreakID {
-                openPeerBreakID = breakID
-            }
+    @discardableResult
+    private func handle(event: String?, count: Int, breakID: Int) -> CompanionLinkAction? {
+        let action = updateRouting { $0.receive(event: event, count: count, breakID: breakID) }
+        switch action {
+        case .start:
             session.startBreak(fromRemote: true, relayToMac: true)
-        case "steps":
+        case .end:
+            session.cancelBreak(fromRemote: true)
+        case .steps(let count):
             session.adoptSteps(count)
-        default:
+        case nil:
             break
         }
+        return action
     }
 
     nonisolated func session(
@@ -176,11 +175,11 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
             session.applyRemoteDue(nil, stepTarget: stepTarget)
         case "startBreak":
             guard age <= 20 * 60 else { return }
-            handle(event: "startBreak", count: 0, breakID: breakID)
+            guard handle(event: "startBreak", count: 0, breakID: breakID) == .start else { return }
             session.applyRemoteBreakStarted(stepTarget: stepTarget)
         case "endBreak":
             guard age <= 20 * 60 else { return }
-            handle(event: "endBreak", count: 0, breakID: breakID)
+            guard handle(event: "endBreak", count: 0, breakID: breakID) == .end else { return }
             session.applyRemoteDue(nil, stepTarget: stepTarget)
         default:
             break
@@ -227,8 +226,15 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        let breakID = response.notification.request.content.userInfo["breakID"] as? Int ?? 0
+        let delivered = response.notification.date
         completionHandler()
         Task { @MainActor in
+            guard self.shouldHonorNotification(
+                breakID: breakID,
+                delivered: delivered,
+                macPhase: self.session.ble.remotePhase
+            ) else { return }
             self.session.startBreak()
         }
     }

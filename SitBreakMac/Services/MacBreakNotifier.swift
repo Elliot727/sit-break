@@ -10,9 +10,9 @@ final class MacBreakNotifier: BreakNotifying {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func scheduleBreakDue(at date: Date?, stepTarget: Int) {}
+    func scheduleBreakDue(at date: Date?, stepTarget: Int, breakID: Int) {}
 
-    func notifyBreakStarted(stepTarget: Int) {
+    func notifyBreakStarted(stepTarget: Int, breakID: Int) {
         let content = UNMutableNotificationContent()
         content.title = "Time to stand"
         content.body = "\(stepTarget) steps to unlock"

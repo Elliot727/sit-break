@@ -11,11 +11,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     private var ready = false
     private var queued: [[String: Any]] = []
     private var latestContext: [String: Any]?
-    private var nextBreakID = 0
-    /// Break id from the watch that this phone is currently in, if the watch started it.
-    private var openPeerBreakID = 0
-    /// Highest break id from the watch that this phone has already ended.
-    private var closedPeerBreakID = 0
+    private var routing = CompanionBreakRouting.load()
 
     @MainActor
     override init() {
@@ -39,41 +35,49 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     func pingStartBreak() {
-        nextBreakID += 1
-        send(event: "startBreak", breakID: nextBreakID)
+        let id = updateRouting { $0.markStarted() }
+        send(event: "startBreak", breakID: id)
         // Replaces a due context. The watch treats this as the break starting now.
-        storeContext(event: "startBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: nextBreakID)
+        storeContext(event: "startBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: id)
     }
 
     func pingEndBreak() {
-        let id = currentBreakID()
-        if id > closedPeerBreakID {
-            closedPeerBreakID = id
-        }
+        let id = routing.currentBreakID
+        guard id > 0 else { return }
+        updateRouting { $0.markEnded(id: id) }
         send(event: "endBreak", breakID: id)
         storeContext(event: "endBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: id)
     }
 
     func pingSteps(_ count: Int) {
-        let id = max(nextBreakID, openPeerBreakID)
+        let id = routing.currentBreakID
         guard id > 0 else { return }
         send(event: "steps", count: count, breakID: id)
     }
 
-    /// Id shared with the other device. A phone-started walk used to send 0, and a later replay looked current.
-    private func currentBreakID() -> Int {
-        let id = max(nextBreakID, openPeerBreakID)
-        if id > 0 { return id }
-        nextBreakID = 1
-        return 1
-    }
-
     func pingBreakDue(_ date: Date?, stepTarget: Int) {
         if let date {
-            storeContext(event: "breakDue", dueAt: date.timeIntervalSince1970, stepTarget: stepTarget, breakID: nextBreakID)
+            let id = updateRouting { $0.ensureAlertID() }
+            storeContext(event: "breakDue", dueAt: date.timeIntervalSince1970, stepTarget: stepTarget, breakID: id)
         } else {
-            storeContext(event: "breakDueClear", dueAt: nil, stepTarget: stepTarget, breakID: nextBreakID)
+            updateRouting { $0.invalidateAlert() }
+            storeContext(event: "breakDueClear", dueAt: nil, stepTarget: stepTarget, breakID: routing.currentBreakID)
         }
+    }
+
+    func ensureAlertBreakID() -> Int {
+        updateRouting { $0.ensureAlertID() }
+    }
+
+    func shouldHonorNotification(breakID: Int, delivered: Date, macPhase: SitBreakPhase) -> Bool {
+        routing.shouldHonorNotification(breakID: breakID, delivered: delivered, macPhase: macPhase)
+    }
+
+    @discardableResult
+    private func updateRouting<T>(_ mutate: (inout CompanionBreakRouting) -> T) -> T {
+        let result = mutate(&routing)
+        routing.save()
+        return result
     }
 
     /// Latest sit state for the watch. Application context replaces the queue, so a
@@ -128,31 +132,23 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
     }
 
     private func handle(event: String?, count: Int, breakID: Int) {
-        guard breakID > 0 else { return }
-        if event == "endBreak" {
-            if breakID <= closedPeerBreakID { return }
-            if openPeerBreakID > 0, breakID < openPeerBreakID { return }
-            closedPeerBreakID = breakID
-            session.cancelBreak(fromRemote: true)
-            return
-        }
-        if breakID <= closedPeerBreakID {
-            return
-        }
-        switch event {
-        case "startBreak":
-            if breakID > openPeerBreakID {
-                openPeerBreakID = breakID
-            }
+        let action = updateRouting { $0.receive(event: event, count: count, breakID: breakID) }
+        switch action {
+        case .start:
             session.startBreak(fromRemote: true, relayToMac: true)
-        case "steps":
+        case .end:
+            session.cancelBreak(fromRemote: true)
+        case .steps(let count):
             session.adoptSteps(count)
-        default:
+        case nil:
             break
         }
     }
 
-    func handleNotificationAction(_ identifier: String) {
+    func handleNotificationAction(_ identifier: String, breakID: Int, delivered: Date) {
+        guard shouldHonorNotification(breakID: breakID, delivered: delivered, macPhase: session.ble.remotePhase) else {
+            return
+        }
         switch identifier {
         case IOSBreakNotifier.startBreakAction, UNNotificationDefaultActionIdentifier:
             session.startBreak()
@@ -177,9 +173,11 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let identifier = response.actionIdentifier
+        let breakID = response.notification.request.content.userInfo["breakID"] as? Int ?? 0
+        let delivered = response.notification.date
         completionHandler()
         Task { @MainActor in
-            self.handleNotificationAction(identifier)
+            self.handleNotificationAction(identifier, breakID: breakID, delivered: delivered)
         }
     }
 

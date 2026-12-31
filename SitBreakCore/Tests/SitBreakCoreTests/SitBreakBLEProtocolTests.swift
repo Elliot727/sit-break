@@ -3,14 +3,22 @@ import XCTest
 
 final class SitBreakBLEProtocolTests: XCTestCase {
     func testUnlockCodecRoundTrip() throws {
-        let payload = UnlockPayload.unlock(steps: 150, aptResetCompleted: true)
+        let payload = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: 0x01020304)
         let data = SitBreakBLEProtocol.encodeUnlock(payload)
-        XCTAssertEqual(Array(data), [3, 150, 0, 1])
+        XCTAssertEqual(Array(data), [3, 150, 0, 1, 4, 3, 2, 1])
         let decoded = try SitBreakBLEProtocol.decodeUnlock(data)
         XCTAssertEqual(decoded, payload)
         XCTAssertEqual(decoded.command, "UNLOCK")
         XCTAssertEqual(decoded.steps, 150)
         XCTAssertTrue(decoded.aptResetCompleted)
+        XCTAssertEqual(decoded.breakID, 0x01020304)
+    }
+
+    func testLegacyUnlockHasNoBreakID() throws {
+        let decoded = try SitBreakBLEProtocol.decodeUnlock(Data([3, 150, 0, 1]))
+        XCTAssertEqual(decoded.steps, 150)
+        XCTAssertTrue(decoded.aptResetCompleted)
+        XCTAssertEqual(decoded.breakID, 0)
     }
 
     func testUnlockWithoutAPT() throws {
@@ -30,11 +38,12 @@ final class SitBreakBLEProtocolTests: XCTestCase {
             liveSteps: 40
         )
         let data = SitBreakBLEProtocol.encodeStatus(payload)
-        XCTAssertEqual(data.count, 17)
+        XCTAssertEqual(data.count, 21)
         let decoded = try SitBreakBLEProtocol.decodeStatus(data)
         XCTAssertEqual(decoded, payload)
         XCTAssertEqual(decoded.companionLabel, "Sitting 1:24")
         XCTAssertEqual(decoded.liveSteps, 40)
+        XCTAssertEqual(decoded.breakID, 0)
     }
 
     func testMicrophoneFlagStaysInTheStatusPacket() throws {
@@ -45,7 +54,7 @@ final class SitBreakBLEProtocolTests: XCTestCase {
             microphoneInUse: true
         )
         let data = SitBreakBLEProtocol.encodeStatus(payload)
-        XCTAssertEqual(data.count, 17)
+        XCTAssertEqual(data.count, 21)
         XCTAssertEqual(data[2] & 0x04, 0x04)
         XCTAssertEqual(data[2] & 0x01, 0x01)
         let decoded = try SitBreakBLEProtocol.decodeStatus(data)
@@ -56,9 +65,10 @@ final class SitBreakBLEProtocolTests: XCTestCase {
     }
 
     func testLegacyDimByteStillMeansABreak() throws {
-        var data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak))
-        XCTAssertEqual(data.count, 17)
+        var data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak, breakID: 99))
+        XCTAssertEqual(data.count, 21)
         XCTAssertEqual(data[1], 4)
+        XCTAssertEqual(try SitBreakBLEProtocol.decodeStatus(data).breakID, 99)
         data[1] = 3
         let decoded = try SitBreakBLEProtocol.decodeStatus(data)
         XCTAssertEqual(decoded.state, "activeBreak")
@@ -108,6 +118,15 @@ final class SitBreakBLEProtocolTests: XCTestCase {
         XCTAssertEqual(decoded.liveSteps, 12)
         XCTAssertEqual(decoded.remaining(at: Date()), 84)
         XCTAssertFalse(decoded.countsDownLocally)
+        XCTAssertEqual(decoded.breakID, 0)
+    }
+
+    func testLegacyStatusHasNoBreakID() throws {
+        var data = SitBreakBLEProtocol.encodeStatus(StatusPayload(phase: .activeBreak, breakID: 7))
+        data = Data(data.prefix(17))
+        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
+        XCTAssertEqual(decoded.state, "activeBreak")
+        XCTAssertEqual(decoded.breakID, 0)
     }
 
     func testCommandPacketsAreSmall() throws {

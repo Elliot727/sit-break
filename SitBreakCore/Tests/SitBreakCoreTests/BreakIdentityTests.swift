@@ -1,0 +1,149 @@
+import XCTest
+@testable import SitBreakCore
+
+final class BreakIdentityTests: XCTestCase {
+    func testNextDoesNotRestartAtOne() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertEqual(BreakIdentity.next(previous: 0, now: now), 1_700_000_001)
+        XCTAssertEqual(BreakIdentity.next(previous: 1_700_000_050, now: now), 1_700_000_051)
+        XCTAssertEqual(BreakIdentity.next(previous: UInt32(9), now: now), 1_700_000_001)
+    }
+
+    func testRoutingIgnoresClosedPeerIdsAfterRelaunch() {
+        var routing = CompanionBreakRouting(lastIssuedID: 40, closedPeerID: 40)
+        XCTAssertNil(routing.receive(event: "startBreak", count: 0, breakID: 1))
+        XCTAssertEqual(routing.receive(event: "startBreak", count: 0, breakID: 41), .start)
+        XCTAssertEqual(routing.openPeerID, 41)
+    }
+
+    func testRoutingIssuesUnixBasedIds() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let first = routing.markStarted(now: now)
+        XCTAssertEqual(first, 1_700_000_001)
+        XCTAssertEqual(routing.markStarted(now: now), first)
+        routing.markEnded(id: first)
+        let second = routing.markStarted(now: now)
+        XCTAssertGreaterThan(second, first)
+    }
+
+    func testStaleNotificationDoesNotStartWhileIdle() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = routing.ensureAlertID(now: now)
+        routing.markEnded(id: id)
+        XCTAssertFalse(
+            routing.shouldHonorNotification(
+                breakID: id,
+                delivered: now,
+                macPhase: .sitting,
+                now: now.addingTimeInterval(60)
+            )
+        )
+        XCTAssertTrue(
+            routing.shouldHonorNotification(
+                breakID: id,
+                delivered: now,
+                macPhase: .activeBreak,
+                now: now.addingTimeInterval(60)
+            )
+        )
+    }
+
+    func testCurrentDueNotificationStartsAWalk() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = routing.ensureAlertID(now: now)
+        XCTAssertTrue(
+            routing.shouldHonorNotification(
+                breakID: id,
+                delivered: now,
+                macPhase: .sitting,
+                now: now
+            )
+        )
+        XCTAssertFalse(
+            routing.shouldHonorNotification(
+                breakID: 0,
+                delivered: now,
+                macPhase: .idle,
+                now: now
+            )
+        )
+    }
+
+    func testOldBannerWithoutMatchingIdIsIgnored() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        _ = routing.ensureAlertID(now: now)
+        XCTAssertFalse(
+            routing.shouldHonorNotification(
+                breakID: 12,
+                delivered: now.addingTimeInterval(-20 * 60),
+                macPhase: .idle,
+                now: now
+            )
+        )
+    }
+
+    func testUnlockRequiresMatchingBreakId() {
+        var gate = BreakUnlockGate()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        gate.enterActiveBreak(now: now)
+        let current = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: gate.currentBreakID)
+        let delayed = UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: 1)
+        XCTAssertTrue(gate.accepts(current, phase: .activeBreak, stepTarget: 150, now: now))
+        XCTAssertFalse(gate.accepts(delayed, phase: .activeBreak, stepTarget: 150, now: now))
+        XCTAssertFalse(
+            gate.accepts(
+                UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: 0),
+                phase: .activeBreak,
+                stepTarget: 150,
+                now: now
+            )
+        )
+        gate.noteAccepted(now: now)
+        let later = now.addingTimeInterval(10)
+        XCTAssertTrue(gate.accepts(current, phase: .sitting, stepTarget: 150, now: later))
+        gate.enterActiveBreak(now: later)
+        XCTAssertFalse(gate.accepts(current, phase: .activeBreak, stepTarget: 150, now: later))
+        XCTAssertTrue(
+            gate.accepts(
+                UnlockPayload.unlock(steps: 150, aptResetCompleted: true, breakID: gate.currentBreakID),
+                phase: .activeBreak,
+                stepTarget: 150,
+                now: later
+            )
+        )
+    }
+
+    func testDueClearDuringWalkKeepsTheToken() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = routing.markStarted(now: now)
+        routing.invalidateAlert()
+        XCTAssertEqual(routing.currentAlertID, id)
+        XCTAssertTrue(routing.walkActive)
+        XCTAssertTrue(
+            routing.shouldHonorNotification(
+                breakID: id,
+                delivered: now,
+                macPhase: .sitting,
+                now: now
+            )
+        )
+    }
+
+    func testRoutingPersistenceRoundTrip() throws {
+        let defaults = UserDefaults(suiteName: "sitbreak.tests.routing")!
+        defaults.removePersistentDomain(forName: "sitbreak.tests.routing")
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        routing.markEnded(id: routing.markStarted(now: now))
+        routing.save(to: defaults)
+        let loaded = CompanionBreakRouting.load(from: defaults)
+        XCTAssertEqual(loaded.closedPeerID, routing.closedPeerID)
+        XCTAssertEqual(loaded.lastIssuedID, routing.lastIssuedID)
+        XCTAssertNil(loaded.receive(event: "endBreak", count: 0, breakID: loaded.closedPeerID))
+    }
+}

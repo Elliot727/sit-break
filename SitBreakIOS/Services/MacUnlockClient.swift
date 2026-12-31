@@ -56,6 +56,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var pendingSteps: Data?
     private var startAttempts = 0
     private var remoteStatus: SitBreakBLEProtocol.StatusPayload?
+    /// Last non-zero Mac break id. Kept across a dropped link so unlock still names the walk.
+    private var lastBreakID: UInt32 = 0
     private var labelTask: Task<Void, Never>?
     private var labelGeneration = 0
 
@@ -137,7 +139,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
 
     func sendUnlock(steps: Int, aptResetCompleted: Bool) {
         pendingUnlock = SitBreakBLEProtocol.encodeUnlock(
-            .unlock(steps: steps, aptResetCompleted: aptResetCompleted)
+            .unlock(steps: steps, aptResetCompleted: aptResetCompleted, breakID: lastBreakID)
         )
         peekOnly = false
         flushPendingWrites()
@@ -441,6 +443,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
             remoteHoldForMicrophone = payload.holdForMicrophone
         }
         remoteLiveSteps = payload.liveSteps
+        if payload.breakID != 0 {
+            lastBreakID = payload.breakID
+        }
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
         microphoneInUse = payload.microphoneInUse
         remoteStatus = payload
