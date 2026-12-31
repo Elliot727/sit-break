@@ -59,6 +59,8 @@ Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a
 
 Start a break from the menu bar, the iPhone, or the Watch. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
 
+The iPhone keeps the countdown, the walk, and the posture timer on the Lock Screen and in the Dynamic Island. That Live Activity uses the same light background and dark type as the phone, with a bar instead of the ring. The Mac and the Watch do not show one.
+
 The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Take a Lap is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
 
 The first time the Mac app opens, a rounded paper window in the center of the screen says you need the iPhone app: this Mac locks after you sit, and you unlock it by walking with the iPhone or Watch. The Watch app installs with the iPhone app. Got it closes it. Linking an iPhone or Watch does not. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Take a Lap on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.

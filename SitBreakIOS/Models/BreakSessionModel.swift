@@ -199,6 +199,7 @@ final class BreakSessionModel {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        refreshLiveActivity()
     }
 
     /// Leaves the walk only after the Mac has already ended it. The phone cannot end a break.
@@ -212,11 +213,13 @@ final class BreakSessionModel {
             refreshLocalSteps()
         }
         tickAPT()
+        refreshLiveActivity()
     }
 
     func retryUnlock() {
         ble.sendUnlock(steps: steps, aptResetCompleted: aptResetCompleted)
         phase = .sending
+        refreshLiveActivity()
     }
 
     /// Leaves the posture timer and unlocks. This does not end the break early.
@@ -236,6 +239,7 @@ final class BreakSessionModel {
         stepBaseline = 0
         aptDeadline = nil
         sawMacBreak = false
+        PhoneLiveActivity.sync(.end)
     }
 
     private func showComplete() {
@@ -247,6 +251,7 @@ final class BreakSessionModel {
         guard !already else { return }
         notifier.clear()
         companion?.pingEndBreak()
+        refreshLiveActivity()
     }
 
     private func abandonWalk() {
@@ -261,6 +266,7 @@ final class BreakSessionModel {
         sawMacBreak = false
         notifier.clear()
         companion?.pingEndBreak()
+        refreshLiveActivity()
     }
 
     private func holdBackground() {
@@ -320,6 +326,7 @@ final class BreakSessionModel {
             syncBreakAlert()
             handleMacPhase(ble.remotePhase)
         }
+        refreshLiveActivity()
     }
 
     func applyRemoteDue(_ date: Date?, stepTarget: Int) {
@@ -422,6 +429,7 @@ final class BreakSessionModel {
                 finishResetAndUnlock()
             }
         }
+        refreshLiveActivity()
     }
 
     private func refreshLocalSteps() {
@@ -455,6 +463,7 @@ final class BreakSessionModel {
                 self.cueIndex += 1
             }
         }
+        refreshLiveActivity()
     }
 
     private func tickAPT() {
@@ -472,6 +481,7 @@ final class BreakSessionModel {
         stopTimers()
         phase = .sending
         ble.sendUnlock(steps: max(steps, settings.stepTarget), aptResetCompleted: aptResetCompleted)
+        refreshLiveActivity()
     }
 
     private func playSuccessHapticOnce() {
@@ -495,5 +505,27 @@ final class BreakSessionModel {
         stepPoll = nil
         stepCounter.stop()
         stopTimers()
+    }
+
+    private func refreshLiveActivity() {
+        PhoneLiveActivity.sync(LiveActivityMapper.command(from: liveActivitySnapshot()))
+    }
+
+    private func liveActivitySnapshot() -> LiveActivitySnapshot {
+        LiveActivitySnapshot(
+            phase: phase,
+            steps: steps,
+            stepTarget: settings.stepTarget,
+            aptSecondsRemaining: aptSecondsRemaining,
+            aptDuration: settings.aptResetDuration,
+            aptDeadline: aptDeadline,
+            microphoneInUse: microphoneInUse,
+            macStatus: macStatus,
+            breakDueAt: ble.breakDueAt,
+            sitDuration: ble.remoteSitDuration,
+            sitMinutes: settings.sitDurationMinutes,
+            countdownText: countdownText,
+            macLinkKnown: isConnected || macStatus != nil
+        )
     }
 }
