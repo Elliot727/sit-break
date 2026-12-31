@@ -41,8 +41,11 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults = .standard) -> CompanionBreakRouting {
         guard let data = defaults.data(forKey: defaultsKey),
-              let decoded = try? JSONDecoder().decode(CompanionBreakRouting.self, from: data) else {
+              var decoded = try? JSONDecoder().decode(CompanionBreakRouting.self, from: data) else {
             return CompanionBreakRouting()
+        }
+        if decoded.closeOrphanWalk() {
+            decoded.save(to: defaults)
         }
         return decoded
     }
@@ -54,6 +57,7 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
     }
 
     /// Id for a due banner. Reuses the open sit token so a tap matches the start.
+    /// Leftover walk tokens are closed on `load` and when a tap is reconciled.
     public mutating func ensureAlertID(now: Date = Date()) -> Int {
         if currentAlertID > closedPeerID {
             return currentAlertID
@@ -63,8 +67,9 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
 
     /// Id shared with the other device when this device starts the walk.
     public mutating func markStarted(now: Date = Date()) -> Int {
+        let id = ensureAlertID(now: now)
         walkActive = true
-        return ensureAlertID(now: now)
+        return id
     }
 
     public mutating func markEnded(id: Int) {
@@ -87,6 +92,19 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
         if currentAlertID > 0 {
             markEnded(id: currentAlertID)
         }
+    }
+
+    /// Force-quit mid-walk never called `markEnded`. Close that token so a later sit cannot reuse it.
+    @discardableResult
+    public mutating func closeOrphanWalk() -> Bool {
+        guard walkActive else { return false }
+        let id = currentBreakID
+        if id > 0 {
+            markEnded(id: id)
+        } else {
+            walkActive = false
+        }
+        return true
     }
 
     public var currentBreakID: Int {
@@ -120,14 +138,18 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
         }
     }
 
-    /// Tapping a banner starts a walk only for the current sit or an in-progress Mac lock.
-    public func shouldHonorNotification(
+    /// Tapping a banner starts a walk only for the current due token or an in-progress Mac lock.
+    public mutating func shouldHonorNotification(
         breakID: Int,
         delivered: Date,
         macPhase: SitBreakPhase,
+        companionWalking: Bool = false,
         now: Date = Date(),
         staleLimit: TimeInterval = 15 * 60
     ) -> Bool {
+        if macPhase != .activeBreak, walkActive, !companionWalking {
+            closeOrphanWalk()
+        }
         if macPhase == .activeBreak {
             return true
         }
@@ -140,7 +162,10 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
         if breakID <= closedPeerID {
             return false
         }
-        return breakID == currentAlertID || breakID == openPeerID || breakID == lastIssuedID
+        if walkActive {
+            return false
+        }
+        return breakID == currentAlertID || breakID == openPeerID
     }
 
     private mutating func issueID(now: Date) -> Int {

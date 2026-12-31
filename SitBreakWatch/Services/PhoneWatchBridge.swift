@@ -61,7 +61,15 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
     }
 
     func shouldHonorNotification(breakID: Int, delivered: Date, macPhase: SitBreakPhase) -> Bool {
-        routing.shouldHonorNotification(breakID: breakID, delivered: delivered, macPhase: macPhase)
+        let walking = session.phase == .walking || session.phase == .aptReset || session.phase == .sending
+        return updateRouting {
+            $0.shouldHonorNotification(
+                breakID: breakID,
+                delivered: delivered,
+                macPhase: macPhase,
+                companionWalking: walking
+            )
+        }
     }
 
     @discardableResult

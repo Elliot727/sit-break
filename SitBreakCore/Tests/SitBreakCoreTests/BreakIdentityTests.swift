@@ -117,6 +117,60 @@ final class BreakIdentityTests: XCTestCase {
         )
     }
 
+    func testWalkUnlockKeepsTheAttachedLockId() {
+        var walk = WalkUnlockIdentity()
+        walk.noteStatus(breakID: 11, phase: .sitting)
+        walk.attach(macPhase: .sitting)
+        XCTAssertEqual(walk.unlockBreakID, 0)
+        walk.noteStatus(breakID: 11, phase: .activeBreak)
+        XCTAssertEqual(walk.unlockBreakID, 11)
+        walk.noteStatus(breakID: 12, phase: .activeBreak)
+        XCTAssertEqual(walk.unlockBreakID, 11)
+        walk.attach(macPhase: .activeBreak)
+        XCTAssertEqual(walk.unlockBreakID, 12)
+        walk.noteStatus(breakID: 13, phase: .activeBreak)
+        XCTAssertEqual(walk.unlockBreakID, 12)
+    }
+
+    func testOrphanWalkBannerDoesNotStartWhileMacIsSitting() {
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = routing.markStarted(now: now)
+        XCTAssertFalse(
+            routing.shouldHonorNotification(
+                breakID: id,
+                delivered: now,
+                macPhase: .sitting,
+                companionWalking: false,
+                now: now
+            )
+        )
+        XCTAssertFalse(routing.walkActive)
+        let next = routing.ensureAlertID(now: now)
+        XCTAssertGreaterThan(next, id)
+        XCTAssertTrue(
+            routing.shouldHonorNotification(
+                breakID: next,
+                delivered: now,
+                macPhase: .sitting,
+                companionWalking: false,
+                now: now
+            )
+        )
+    }
+
+    func testLoadClosesOrphanWalk() {
+        let defaults = UserDefaults(suiteName: "sitbreak.tests.orphan")!
+        defaults.removePersistentDomain(forName: "sitbreak.tests.orphan")
+        var routing = CompanionBreakRouting()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        routing.markStarted(now: now)
+        routing.save(to: defaults)
+        let loaded = CompanionBreakRouting.load(from: defaults)
+        XCTAssertFalse(loaded.walkActive)
+        XCTAssertEqual(loaded.closedPeerID, routing.currentBreakID)
+    }
+
     func testDueClearDuringWalkKeepsTheToken() {
         var routing = CompanionBreakRouting()
         let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -124,14 +178,6 @@ final class BreakIdentityTests: XCTestCase {
         routing.invalidateAlert()
         XCTAssertEqual(routing.currentAlertID, id)
         XCTAssertTrue(routing.walkActive)
-        XCTAssertTrue(
-            routing.shouldHonorNotification(
-                breakID: id,
-                delivered: now,
-                macPhase: .sitting,
-                now: now
-            )
-        )
     }
 
     func testRoutingPersistenceRoundTrip() throws {

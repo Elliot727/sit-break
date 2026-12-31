@@ -94,9 +94,9 @@ Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. 
 
 | Kind | Byte | Bytes | Who writes it |
 | --- | --- | --- | --- |
-| status | 1 | 17 | Mac notifies |
+| status | 1 | 21 | Mac notifies |
 | start | 2 | 1 | Phone or Watch |
-| unlock | 3 | 4 | Phone or Watch |
+| unlock | 3 | 8 | Phone or Watch |
 | config | 4 | 4 | Phone or Watch |
 | end | 5 | 1 | Codec only. Companions do not end a break |
 | steps | 6 | 3 | Phone or Watch |
