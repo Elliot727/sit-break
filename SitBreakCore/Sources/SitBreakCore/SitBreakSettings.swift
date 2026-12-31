@@ -82,14 +82,12 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
 public struct SitBreakTiming: Equatable, Sendable {
     /// Lead time before `sitDuration` when the engine waits for a brief idle gap.
     public var approachingLead: TimeInterval
-    /// Minimum input-idle seconds in the approaching window to start the dim ramp.
+    /// Minimum input-idle seconds in the approaching window to start the break.
     public var idleTriggerMin: TimeInterval
     /// Unused. A long quiet stretch no longer ends the sit.
     public var idleTriggerMax: TimeInterval
     /// Extra active-sit time before a lock is forced even if the user never pauses.
     public var graceCap: TimeInterval
-    /// Dim/blur ramp before full lock.
-    public var dimRampDuration: TimeInterval
     /// Skip hatch hold duration. The UI must hold this long before calling `skip()`.
     public var skipHoldDuration: TimeInterval
 
@@ -100,14 +98,12 @@ public struct SitBreakTiming: Equatable, Sendable {
         idleTriggerMin: TimeInterval = 5,
         idleTriggerMax: TimeInterval = 10,
         graceCap: TimeInterval = 3 * 60,
-        dimRampDuration: TimeInterval = 60,
         skipHoldDuration: TimeInterval = 5
     ) {
         self.approachingLead = approachingLead
         self.idleTriggerMin = idleTriggerMin
         self.idleTriggerMax = idleTriggerMax
         self.graceCap = graceCap
-        self.dimRampDuration = dimRampDuration
         self.skipHoldDuration = skipHoldDuration
     }
 }

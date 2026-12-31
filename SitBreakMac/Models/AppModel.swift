@@ -20,7 +20,6 @@ final class AppModel {
 
     /// The countdown is held because the microphone is in use. Manual Pause keeps its own label.
     var isMicrophonePaused: Bool { microphoneHold && !manualPaused }
-    private(set) var dimProgress: Double = 0
     private(set) var skipHoldProgress: Double = 0
     /// Observed countdown. The engine clock itself is not observable, so the menu bar
     /// only refreshes when this string changes (once a second).
@@ -79,7 +78,7 @@ final class AppModel {
     private(set) var reportedSteps = 0
 
     var isBreakActive: Bool {
-        phase == .dimRamp || phase == .activeBreak
+        phase == .activeBreak
     }
 
     var formattedCountdown: String { countdownText }
@@ -112,7 +111,6 @@ final class AppModel {
         case .idle: return "Idle"
         case .sitting: return "Sitting"
         case .approachingLock: return "Waiting for a pause"
-        case .dimRamp: return "Starting break"
         case .activeBreak: return "On a break"
         case .skipped: return "Skipped"
         }
@@ -366,7 +364,7 @@ final class AppModel {
     private func handleUnlock(_ payload: SitBreakBLEProtocol.UnlockPayload) -> Bool {
         guard payload.command == SitBreakBLEProtocol.unlockCommand else { return false }
         guard payload.steps >= settings.stepTarget else { return false }
-        if phase == .dimRamp || phase == .activeBreak {
+        if phase == .activeBreak {
             // Posture Skip sends aptResetCompleted false and still unlocks. The Mac
             // skip hold is the only path that records a skip.
             engine.unlock()
@@ -421,18 +419,13 @@ final class AppModel {
         let previousCountdown = countdownText
         phase = engine.phase
         tally = tallyStore.tally()
-        dimProgress = engine.dimRampProgress(at: clock.now)
-        if phase == .activeBreak {
-            dimProgress = 1
-        }
-        if phase != .dimRamp && phase != .activeBreak {
+        if phase != .activeBreak {
             companionSteps = 0
         }
         reportedSteps = companionSteps
         refreshMenuBarFields()
         overlay.sync(
             phase: phase,
-            dimProgress: dimProgress,
             skipHoldProgress: skipHoldProgress,
             settings: settings,
             skipHoldDuration: engine.timing.skipHoldDuration,
@@ -488,7 +481,7 @@ final class AppModel {
             return
         }
         switch phase {
-        case .dimRamp, .activeBreak:
+        case .activeBreak:
             menuBarTitle = "Break"
             menuSymbol = "figure.walk"
         case .approachingLock:
@@ -504,12 +497,10 @@ final class AppModel {
     }
 
     private func notifyWatchIfBreakStarted() {
-        let isBreak = phase == .dimRamp || phase == .activeBreak
+        let isBreak = phase == .activeBreak
         if isBreak, lastNotifiedBreakPhase != phase {
             lastNotifiedBreakPhase = phase
-            if phase == .dimRamp {
-                notifier.notifyBreakStarted(stepTarget: settings.stepTarget)
-            }
+            notifier.notifyBreakStarted(stepTarget: settings.stepTarget)
         }
         if !isBreak {
             if lastNotifiedBreakPhase != nil {

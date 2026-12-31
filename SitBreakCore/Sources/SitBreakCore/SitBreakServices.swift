@@ -6,14 +6,13 @@ public protocol IdleMeasuring: AnyObject {
     func idleSeconds(now: Date) -> TimeInterval
 }
 
-/// Full-screen dim overlay while a break is active.
+/// Full-screen lock overlay while a break is active.
 @MainActor
 public protocol OverlayPresenting: AnyObject {
     var onSkipHoldChanged: ((Bool) -> Void)? { get set }
     var onSkipHoldCompleted: (() -> Void)? { get set }
     func sync(
         phase: SitBreakPhase,
-        dimProgress: Double,
         skipHoldProgress: Double,
         settings: SitBreakSettings,
         skipHoldDuration: TimeInterval,

@@ -42,10 +42,10 @@ final class SitBreakEngineTests: XCTestCase {
         clock.advance(33 * 60)
         engine.tick(now: clock.now)
 
-        XCTAssertEqual(engine.phase, .dimRamp)
+        XCTAssertEqual(engine.phase, .activeBreak)
     }
 
-    func testPauseAwareIdleStartsDimRamp() {
+    func testPauseAwareIdleStartsBreak() {
         engine.noteActivity(at: clock.now)
         clock.advance(25 * 60)
         engine.tick(now: clock.now)
@@ -54,7 +54,7 @@ final class SitBreakEngineTests: XCTestCase {
         clock.advance(5)
         engine.noteIdle(seconds: 5, at: clock.now)
 
-        XCTAssertEqual(engine.phase, .dimRamp)
+        XCTAssertEqual(engine.phase, .activeBreak)
     }
 
     func testDoesNotTriggerOnShortIdleBeforeApproaching() {
@@ -81,22 +81,15 @@ final class SitBreakEngineTests: XCTestCase {
         XCTAssertNil(engine.lastOutcome)
     }
 
-    func testDimRampBecomesActiveBreakAfter60s() {
-        enterDimRamp()
-        clock.advance(59)
-        engine.tick(now: clock.now)
-        XCTAssertEqual(engine.phase, .dimRamp)
-        XCTAssertEqual(engine.dimRampProgress(at: clock.now), 59.0 / 60.0, accuracy: 0.001)
-
-        clock.advance(1)
+    func testBreakStaysActiveWithoutAWait() {
+        enterBreak()
+        clock.advance(60)
         engine.tick(now: clock.now)
         XCTAssertEqual(engine.phase, .activeBreak)
     }
 
     func testUnlockRecordsHitOutcome() {
-        enterDimRamp()
-        clock.advance(60)
-        engine.tick(now: clock.now)
+        enterBreak()
         engine.unlock()
 
         XCTAssertEqual(engine.phase, .idle)
@@ -104,11 +97,11 @@ final class SitBreakEngineTests: XCTestCase {
     }
 
     func testSkipRequiresHoldWhenUsingCompleteSkipHold() {
-        enterDimRamp()
+        enterBreak()
         engine.beginSkipHold(at: clock.now)
         clock.advance(4)
         XCTAssertFalse(engine.completeSkipHold(at: clock.now))
-        XCTAssertEqual(engine.phase, .dimRamp)
+        XCTAssertEqual(engine.phase, .activeBreak)
 
         clock.advance(1)
         XCTAssertTrue(engine.completeSkipHold(at: clock.now))
@@ -117,14 +110,14 @@ final class SitBreakEngineTests: XCTestCase {
     }
 
     func testSkipDirectCallForUIThatAlreadyHeld() {
-        enterDimRamp()
+        enterBreak()
         engine.skip()
         XCTAssertEqual(engine.phase, .skipped)
         XCTAssertEqual(engine.lastOutcome, .skip)
     }
 
     func testDismissBreakDoesNotRecordSkip() {
-        enterDimRamp()
+        enterBreak()
         engine.dismissBreak()
         XCTAssertEqual(engine.phase, .idle)
         XCTAssertNil(engine.lastOutcome)
@@ -149,12 +142,12 @@ final class SitBreakEngineTests: XCTestCase {
         XCTAssertEqual(engine.accumulatedActiveSit, 10 * 60, accuracy: 0.01)
     }
 
-    private func enterDimRamp() {
+    private func enterBreak() {
         engine.noteActivity(at: clock.now)
         clock.advance(25 * 60)
         engine.tick(now: clock.now)
         clock.advance(5)
         engine.noteIdle(seconds: 5, at: clock.now)
-        XCTAssertEqual(engine.phase, .dimRamp)
+        XCTAssertEqual(engine.phase, .activeBreak)
     }
 }
