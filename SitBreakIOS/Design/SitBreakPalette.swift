@@ -7,7 +7,7 @@ extension Color {
     }
 }
 
-/// iPhone colors follow the grayscale mock. Mac and Watch map `SitBreakColor` themselves.
+/// iPhone colors follow the grayscale mock. The Watch matches these grays. Mac maps `SitBreakColor`.
 enum SitBreakStyle {
     static let canvas = PhoneColor.canvas
     static let ink = PhoneColor.ink

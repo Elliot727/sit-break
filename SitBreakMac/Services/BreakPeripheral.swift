@@ -89,8 +89,10 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     }
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+        // The peripheral manager is created on the main queue, so these requests are already there.
+        nonisolated(unsafe) let writes = requests
         SitBreakMainQueue.assumeIsolated {
-            self.handleWrites(peripheral, requests)
+            self.handleWrites(peripheral, writes)
         }
     }
 

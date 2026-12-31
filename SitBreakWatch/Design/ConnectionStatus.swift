@@ -25,16 +25,6 @@ enum MacPresence: Equatable {
         }
     }
 
-    var title: String {
-        switch self {
-        case .online: "Mac"
-        case .searching: "Searching"
-        case .offline: "Offline"
-        case .bluetoothOff: "BT off"
-        case .bluetoothDenied: "BT blocked"
-        }
-    }
-
     /// A new walk cannot reach the Mac while the radio is off or blocked.
     var blocksNewBreak: Bool {
         switch self {
@@ -50,36 +40,35 @@ struct ConnectionStatus: View {
 
     var body: some View {
         HStack(spacing: SitBreakSpace.xs) {
-            marker
-            Text(presence.title)
-                .font(SitBreakFont.status)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
+            Circle()
+                .fill(presence == .online || presence == .searching ? WatchColor.ink : WatchColor.offline)
+                .frame(width: SitBreakSpace.sm, height: SitBreakSpace.sm)
+                .opacity(presence == .searching && dimmed ? SitBreakLayout.dimmed : 1)
+            Text(chipTitle)
+                .font(.system(size: SitBreakType.caption, weight: .medium))
+                .foregroundStyle(WatchColor.ink)
+                .lineLimit(1)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(presence.title)
+        .padding(.horizontal, SitBreakSpace.sm)
+        .padding(.vertical, SitBreakSpace.xs)
+        .background(WatchColor.surface, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(presence == .online ? "Linked" : chipTitle)
         .onAppear { dimmed = presence == .searching }
         .onChange(of: presence) { _, next in
             dimmed = next == .searching
         }
+        .animation(
+            presence == .searching ? .easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true) : .default,
+            value: dimmed
+        )
     }
 
-    @ViewBuilder
-    private var marker: some View {
+    private var chipTitle: String {
         switch presence {
-        case .online:
-            Circle()
-                .fill(SitBreakStyle.unlocked)
-                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
-        case .searching:
-            Circle()
-                .fill(SitBreakStyle.secondaryInk)
-                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
-                .opacity(dimmed ? SitBreakLayout.dimmed : 1)
-                .animation(.easeInOut(duration: SitBreakLayout.pulse).repeatForever(autoreverses: true), value: dimmed)
-        case .offline, .bluetoothOff, .bluetoothDenied:
-            Circle()
-                .stroke(SitBreakStyle.secondaryInk, lineWidth: SitBreakSpace.hairline)
-                .frame(width: SitBreakSpace.xs, height: SitBreakSpace.xs)
+        case .online: "Linked"
+        case .searching: "Looking"
+        default: "Offline"
         }
     }
 }

@@ -5,31 +5,37 @@ struct WalkingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.xs) {
-            StepRing(
-                progress: session.stepProgress,
-                steps: session.steps,
-                target: session.settings.stepTarget
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let note = walkNote {
-                Text(note)
-                    .font(SitBreakFont.status)
-                    .foregroundStyle(SitBreakStyle.secondaryInk)
-            }
+        WatchSessionScreen(
+            presence: presence,
+            value: "\(session.steps)",
+            ticker: Double(session.steps),
+            caption: "of \(session.settings.stepTarget) steps"
+        ) {
+            VStack(spacing: SitBreakSpace.xs) {
+                if let note = walkNote {
+                    Text(note)
+                        .font(.system(size: SitBreakType.caption, weight: .medium))
+                        .foregroundStyle(WatchColor.secondary)
+                        .multilineTextAlignment(.center)
+                }
 #if targetEnvironment(simulator)
-            Button("Add 10 steps") {
-                session.debugAddSteps()
-            }
-            .font(SitBreakFont.cue)
-            .foregroundStyle(SitBreakStyle.secondaryInk)
+                Button("Add 10 steps") {
+                    session.debugAddSteps()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: SitBreakType.caption))
+                .foregroundStyle(WatchColor.secondary)
 #endif
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
     }
 
     private var walkNote: String? {
-        switch MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel) {
+        switch presence {
         case .offline: "Out of range"
         case .bluetoothOff: "Bluetooth off"
         case .bluetoothDenied: "Bluetooth blocked"

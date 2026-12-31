@@ -6,7 +6,7 @@ struct InkRing<Label: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
+            let side = PhoneMetrics.length(min(geo.size.width, geo.size.height))
             let stroke = side * PhoneMetrics.ringStrokeRatio
             let amount = min(1, max(0, progress))
             ZStack {
@@ -16,7 +16,10 @@ struct InkRing<Label: View>: View {
                 label()
             }
             .frame(width: side, height: side)
-            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            .position(
+                x: PhoneMetrics.length(geo.size.width) / 2,
+                y: PhoneMetrics.length(geo.size.height) / 2
+            )
         }
         .aspectRatio(1, contentMode: .fit)
     }

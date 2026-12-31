@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct PhoneSessionScreen<Extra: View>: View {
@@ -22,17 +23,23 @@ struct PhoneSessionScreen<Extra: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let headerHeight: CGFloat = 52
-            let panelHeight = min(340, max(280, proxy.size.height * 0.4))
+            let width = PhoneMetrics.length(proxy.size.width)
+            let height = PhoneMetrics.length(proxy.size.height)
+            let belowHeader = PhoneMetrics.length(height - PhoneMetrics.sessionHeaderHeight)
+            let preferredPanel = min(
+                PhoneMetrics.panelMax,
+                max(PhoneMetrics.panelMin, height * PhoneMetrics.panelShare)
+            )
+            let panelHeight = min(preferredPanel, belowHeader)
             let ring = min(
                 PhoneMetrics.ring,
-                proxy.size.width - 48,
-                max(120, proxy.size.height - headerHeight - panelHeight)
+                PhoneMetrics.length(width - SitBreakSpace.xl * 2),
+                PhoneMetrics.length(belowHeader - panelHeight)
             )
             VStack(spacing: 0) {
                 SessionHeader(title: title, presence: presence)
                 InkRing(progress: progress) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: SitBreakSpace.sm) {
                         TickerText(text: value, value: ticker ?? 0)
                             .font(.system(size: valueSize, weight: .bold))
                         Text(caption)
@@ -40,9 +47,9 @@ struct PhoneSessionScreen<Extra: View>: View {
                             .foregroundStyle(PhoneColor.secondary)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
-                            .minimumScaleFactor(0.8)
+                            .minimumScaleFactor(PhoneMetrics.captionScale)
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, SitBreakSpace.xl)
                     .accessibilityElement(children: .combine)
                 }
                 .frame(width: ring, height: ring)

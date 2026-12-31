@@ -29,7 +29,7 @@ struct MenuBarView: View {
         .padding(.horizontal, SitBreakSpace.lg)
         .padding(.vertical, SitBreakSpace.lg)
         .frame(width: SitBreakLayout.menuWidth)
-        .tint(SitBreakStyle.cobalt)
+        .tint(SitBreakStyle.ink)
         .preferredColorScheme(.light)
         .background(SitBreakStyle.canvas)
     }

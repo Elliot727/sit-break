@@ -5,23 +5,41 @@ struct UnlockingView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.sm) {
-            if session.needsRetry || !session.isConnected {
-                Text("\(session.steps) steps done · walk near Mac")
-                    .font(SitBreakFont.unlock)
-                    .foregroundStyle(SitBreakStyle.ink)
+        WatchSessionScreen(
+            presence: presence,
+            value: "\(session.steps)",
+            ticker: Double(session.steps),
+            caption: "steps walked",
+            buttonTitle: session.needsRetry ? "Send Unlock" : nil,
+            buttonAction: { session.retryUnlock() }
+        ) {
+            if waiting {
+                Text(waitingDetail)
+                    .font(.system(size: SitBreakType.caption, weight: .medium))
+                    .foregroundStyle(WatchColor.secondary)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(SitBreakLayout.minScale)
-                if session.needsRetry {
-                    PrimaryBreakButton(title: "Unlock") {
-                        session.retryUnlock()
-                    }
-                }
             } else {
                 ProgressView()
-                    .tint(SitBreakStyle.cobalt)
+                    .tint(WatchColor.type)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    }
+
+    private var waiting: Bool {
+        session.needsRetry || !session.isConnected
+    }
+
+    private var waitingDetail: String {
+        switch presence {
+        case .bluetoothOff: "Bluetooth is off"
+        case .bluetoothDenied: "Bluetooth is blocked"
+        case .offline: "Mac disconnected"
+        case .online, .searching: "Walk near your Mac"
+        }
     }
 }

@@ -5,23 +5,37 @@ struct APTResetView: View {
     var session: BreakSessionModel
 
     var body: some View {
-        VStack(spacing: SitBreakSpace.xs) {
-            Text("\(session.aptSecondsRemaining)")
-                .font(SitBreakFont.countdown)
-                .foregroundStyle(SitBreakStyle.ink)
-            Text(session.currentCue)
-                .font(SitBreakFont.cue)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(SitBreakLayout.minScale)
-            Button("Skip") {
-                session.skipPosture()
+        WatchSessionScreen(
+            presence: presence,
+            value: "\(session.aptSecondsRemaining)",
+            ticker: Double(session.aptSecondsRemaining),
+            caption: "seconds",
+            buttonTitle: "Skip",
+            buttonAction: { session.skipPosture() }
+        ) {
+            VStack(spacing: 0) {
+                Text(cueTitle)
+                Text(cueSubtitle)
             }
-            .buttonStyle(.plain)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(SitBreakStyle.cobalt)
+            .font(.system(size: SitBreakType.caption, weight: .medium))
+            .foregroundStyle(WatchColor.secondary)
+            .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var presence: MacPresence {
+        MacPresence(isConnected: session.isConnected, connectionLabel: session.connectionLabel)
+    }
+
+    private var firstCue: Bool {
+        session.cueIndex % session.cues.count == 0
+    }
+
+    private var cueTitle: String {
+        firstCue ? "Stand tall." : "Hip-flexor stretch."
+    }
+
+    private var cueSubtitle: String {
+        firstCue ? "Next: hip-flexor stretch" : "Next: stand tall"
     }
 }

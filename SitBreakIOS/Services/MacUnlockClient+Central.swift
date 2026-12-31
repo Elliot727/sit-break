@@ -10,7 +10,8 @@ extension MacUnlockClient: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        // The central is created on the main queue, so this array is already there.
+        nonisolated(unsafe) let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
         SitBreakMainQueue.assumeIsolated {
             self.keepAliveEnabled = true
             self.central = central
