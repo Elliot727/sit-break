@@ -29,7 +29,7 @@ final class MotionAccess {
     }
 }
 
-/// Asks for alert permission. A scheduled stand alert shows even when Sit Break is closed.
+/// Asks for alert permission. A scheduled stand alert shows even when Take a Lap is closed.
 @MainActor
 @Observable
 final class NotificationAccess {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Warm-paper and cobalt Sit Break app icons (Pillow)."""
+"""Warm-paper and cobalt Take a Lap app icons (Pillow)."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 

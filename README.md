@@ -1,4 +1,6 @@
-# Sit Break
+# Take a Lap
+
+The Mac, iPhone, and Watch apps are named Take a Lap. This repository stays `sit-break`.
 
 Native Swift menu bar app for macOS, with an iPhone app and an Apple Watch companion. You sit, the Mac locks, and you walk to unlock it. No backend and no extra hardware.
 
@@ -38,8 +40,8 @@ The Mac advertises the SitBreak service while the menu bar app is running and Bl
 
 1. Pair Apple Watch with the iPhone.
 2. Scheme **SitBreakIOS**, destination your iPhone.
-3. Run. Xcode installs SitBreak on the phone and SitBreakWatch on the paired Watch.
-4. On first launch the iPhone shows the step target, asks how long a focus block is, then asks for Bluetooth, Motion, and Notifications. It does not ask for the microphone. The last step says to open Sit Break on the Mac. After that, sitting is a countdown ring, and Settings is under Start Break. The Watch asks for Motion and Bluetooth the first time that app opens.
+3. Run. Xcode installs Take a Lap on the phone and on the paired Watch.
+4. On first launch the iPhone shows the step target, asks how long a focus block is, then asks for Bluetooth, Motion, and Notifications. It does not ask for the microphone. The last step says to open Take a Lap on the Mac. After that, sitting is a countdown ring, and Settings is under Start Break. The Watch asks for Motion and Bluetooth the first time that app opens.
 
 To debug the Watch alone: scheme **SitBreakWatch**, destination the paired Watch or a watchOS simulator.
 
@@ -51,15 +53,15 @@ cd SitBreakCore && swift test
 
 ## What the apps do
 
-The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. If another app is capturing the microphone when that break is about to start, the countdown holds and the menu says “Microphone in use”. Sit Break checks again every few seconds until the mic is free. Dictation and Siri do not hold it. The check does not record audio and does not ask for microphone permission. The Mac menu and the iPhone settings sheet both include sit length, step target, posture reset, and “Hold if the mic is in use”. Turn that off and a break starts on schedule even while an app has the microphone. When it is on, the phone says “Microphone in use” and keeps that same countdown. Those flags share the existing status byte, so the packet stays 17 bytes. A phone settings change adds one byte to the config write. The Watch still sends the shorter config.
+The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then dims for 60 seconds and locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. If another app is capturing the microphone when that break is about to start, the countdown holds and the menu says “Microphone in use”. Take a Lap checks again every few seconds until the mic is free. Dictation and Siri do not hold it. The check does not record audio and does not ask for microphone permission. The Mac menu and the iPhone settings sheet both include sit length, step target, posture reset, and “Hold if the mic is in use”. Turn that off and a break starts on schedule even while an app has the microphone. When it is on, the phone says “Microphone in use” and keeps that same countdown. Those flags share the existing status byte, so the packet stays 17 bytes. A phone settings change adds one byte to the config write. The Watch still sends the shorter config.
 
 Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
 
 Start a break from the menu bar, the iPhone, or the Watch. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
 
-The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Sit Break is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
+The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Take a Lap is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
 
-The first time the Mac app opens, a rounded paper window in the center of the screen says you need the iPhone app: this Mac locks after you sit, and you unlock it by walking with the iPhone or Watch. The Watch app installs with the iPhone app. Got it closes it. Linking an iPhone or Watch does not. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Sit Break on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
+The first time the Mac app opens, a rounded paper window in the center of the screen says you need the iPhone app: this Mac locks after you sit, and you unlock it by walking with the iPhone or Watch. The Watch app installs with the iPhone app. Got it closes it. Linking an iPhone or Watch does not. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Take a Lap on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
 
 ## Layout
 

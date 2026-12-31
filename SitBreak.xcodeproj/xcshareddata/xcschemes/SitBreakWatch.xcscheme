@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "E1A000000000000000000042"
-               BuildableName = "SitBreak Watch.app"
+               BuildableName = "Take a Lap.app"
                BlueprintName = "SitBreakWatch"
                ReferencedContainer = "container:SitBreak.xcodeproj">
             </BuildableReference>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "E1A000000000000000000042"
-            BuildableName = "SitBreak Watch.app"
+            BuildableName = "Take a Lap.app"
             ReferencedContainer = "container:SitBreak.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -61,7 +61,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "E1A000000000000000000042"
-            BuildableName = "SitBreak Watch.app"
+            BuildableName = "Take a Lap.app"
             ReferencedContainer = "container:SitBreak.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

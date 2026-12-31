@@ -18,7 +18,7 @@ struct MenuBarView: View {
             Text("\(model.tally.hits) unlocked · \(model.tally.skipped) skipped")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(SitBreakStyle.secondaryInk)
-            Button("Quit Sit Break") {
+            Button("Quit Take a Lap") {
                 model.quit()
             }
             .buttonStyle(.borderless)

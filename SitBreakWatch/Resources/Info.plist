@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sit Break</string>
+	<string>Take a Lap</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,9 +21,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Sit Break uses Bluetooth to unlock the Mac after you hit your step target.</string>
+	<string>Take a Lap uses Bluetooth to unlock the Mac after you hit your step target.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Sit Break counts steps on Apple Watch to verify you stood up and walked.</string>
+	<string>Take a Lap counts steps on Apple Watch to verify you stood up and walked.</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>

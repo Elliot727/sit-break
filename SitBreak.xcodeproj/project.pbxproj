@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		E1A000000000000000000081 /* SitBreak Watch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E1A000000000000000000012 /* SitBreak Watch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E1A000000000000000000081 /* Take a Lap.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E1A000000000000000000012 /* Take a Lap.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E1A000000000000000000090 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A1 /* SitBreakCore */; };
 		E1A000000000000000000091 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A2 /* SitBreakCore */; };
 		E1A000000000000000000092 /* SitBreakCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A0000000000000000000A3 /* SitBreakCore */; };
@@ -30,7 +30,7 @@
 			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
 			dstSubfolderSpec = 16;
 			files = (
-				E1A000000000000000000081 /* SitBreak Watch.app in Embed Watch Content */,
+				E1A000000000000000000081 /* Take a Lap.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -38,9 +38,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		E1A000000000000000000010 /* SitBreak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SitBreak.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1A000000000000000000011 /* SitBreak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SitBreak.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1A000000000000000000012 /* SitBreak Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "SitBreak Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A000000000000000000010 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A000000000000000000011 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A000000000000000000012 /* Take a Lap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Take a Lap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -139,9 +139,9 @@
 		E1A000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				E1A000000000000000000010 /* SitBreak.app */,
-				E1A000000000000000000011 /* SitBreak.app */,
-				E1A000000000000000000012 /* SitBreak Watch.app */,
+				E1A000000000000000000010 /* Take a Lap.app */,
+				E1A000000000000000000011 /* Take a Lap.app */,
+				E1A000000000000000000012 /* Take a Lap.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -169,7 +169,7 @@
 				E1A0000000000000000000A1 /* SitBreakCore */,
 			);
 			productName = SitBreakMac;
-			productReference = E1A000000000000000000010 /* SitBreak.app */;
+			productReference = E1A000000000000000000010 /* Take a Lap.app */;
 			productType = "com.apple.product-type.application";
 		};
 		E1A000000000000000000041 /* SitBreakIOS */ = {
@@ -194,7 +194,7 @@
 				E1A0000000000000000000A2 /* SitBreakCore */,
 			);
 			productName = SitBreakIOS;
-			productReference = E1A000000000000000000011 /* SitBreak.app */;
+			productReference = E1A000000000000000000011 /* Take a Lap.app */;
 			productType = "com.apple.product-type.application";
 		};
 		E1A000000000000000000042 /* SitBreakWatch */ = {
@@ -217,7 +217,7 @@
 				E1A0000000000000000000A3 /* SitBreakCore */,
 			);
 			productName = SitBreakWatch;
-			productReference = E1A000000000000000000012 /* SitBreak Watch.app */;
+			productReference = E1A000000000000000000012 /* Take a Lap.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -464,10 +464,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakMac/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to talk to Apple Watch for step-verified unlocks.";
-				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Sit Break advertises a break session so Apple Watch can unlock the Mac after you walk enough steps.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to talk to Apple Watch for step-verified unlocks.";
+				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Take a Lap advertises a break session so Apple Watch can unlock the Mac after you walk enough steps.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -479,7 +479,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak;
-				PRODUCT_NAME = SitBreak;
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -493,10 +493,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakMac/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to talk to Apple Watch for step-verified unlocks.";
-				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Sit Break advertises a break session so Apple Watch can unlock the Mac after you walk enough steps.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to talk to Apple Watch for step-verified unlocks.";
+				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Take a Lap advertises a break session so Apple Watch can unlock the Mac after you walk enough steps.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -508,7 +508,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak;
-				PRODUCT_NAME = SitBreak;
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -520,9 +520,9 @@
 				CODE_SIGN_ENTITLEMENTS = SitBreakIOS/Resources/SitBreakIOS.entitlements;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakIOS/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Sit Break counts your steps during a break so your Mac can unlock when you have walked enough.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts your steps during a break so your Mac can unlock when you have walked enough.";
 				INFOPLIST_KEY_UIBackgroundModes = "bluetooth-central";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -536,7 +536,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios;
-				PRODUCT_NAME = SitBreak;
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -550,9 +550,9 @@
 				CODE_SIGN_ENTITLEMENTS = SitBreakIOS/Resources/SitBreakIOS.entitlements;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakIOS/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Sit Break counts your steps during a break so your Mac can unlock when you have walked enough.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to send an unlock to your Mac after you finish your walking break.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts your steps during a break so your Mac can unlock when you have walked enough.";
 				INFOPLIST_KEY_UIBackgroundModes = "bluetooth-central";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -566,7 +566,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios;
-				PRODUCT_NAME = SitBreak;
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -580,9 +580,9 @@
 				CODE_SIGN_ENTITLEMENTS = SitBreakWatch/Resources/SitBreakWatch.entitlements;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakWatch/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to unlock the Mac after you hit your step target.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Sit Break counts steps on Apple Watch to verify you stood up and walked.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to unlock the Mac after you hit your step target.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts steps on Apple Watch to verify you stood up and walked.";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKBackgroundModes = "self-care";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.madebyelliot.SitBreak.ios;
@@ -597,7 +597,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.watchkitapp;
-				PRODUCT_NAME = "SitBreak Watch";
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -613,9 +613,9 @@
 				CODE_SIGN_ENTITLEMENTS = SitBreakWatch/Resources/SitBreakWatch.entitlements;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SitBreakWatch/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Sit Break";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Sit Break uses Bluetooth to unlock the Mac after you hit your step target.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Sit Break counts steps on Apple Watch to verify you stood up and walked.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Take a Lap";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Take a Lap uses Bluetooth to unlock the Mac after you hit your step target.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Take a Lap counts steps on Apple Watch to verify you stood up and walked.";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKBackgroundModes = "self-care";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.madebyelliot.SitBreak.ios;
@@ -630,7 +630,7 @@
 					AppIntents,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.madebyelliot.SitBreak.ios.watchkitapp;
-				PRODUCT_NAME = "SitBreak Watch";
+				PRODUCT_NAME = "Take a Lap";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 4;

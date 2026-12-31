@@ -97,7 +97,7 @@ final class AppModel {
     var phoneLinkLine: String {
         if radioNote != nil { return "iPhone not linked" }
         if phoneLinked { return "iPhone linked" }
-        return "Open Sit Break on your iPhone"
+        return "Open Take a Lap on your iPhone"
     }
 
     /// Shown until the button is pressed. A linked iPhone does not close it.
