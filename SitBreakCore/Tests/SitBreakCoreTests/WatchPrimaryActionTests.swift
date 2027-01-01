@@ -1,94 +1,93 @@
-import XCTest
+import Testing
 @testable import SitBreakCore
 
-final class WatchPrimaryActionTests: XCTestCase {
-    func testIdleStartsWalkWhenABreakCanBegin() {
-        XCTAssertEqual(
+@Suite("Watch primary action")
+struct WatchPrimaryActionTests {
+    @Test func idleStartsWalkWhenABreakCanBegin() {
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .idle,
                 canStartBreak: true,
                 microphoneInUse: false,
                 postureAwaitingStart: false
-            ),
-            .startWalk
+            ) == .startWalk
         )
     }
 
-    func testIdleHasNoPrimaryWhenBluetoothBlocksANewBreak() {
-        XCTAssertNil(
+    @Test func idleHasNoPrimaryWhenBluetoothBlocksANewBreak() {
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .idle,
                 canStartBreak: false,
                 microphoneInUse: false,
                 postureAwaitingStart: false
-            )
+            ) == nil
         )
     }
 
-    func testIdleHasNoPrimaryWhileTheMicrophoneHoldIsOn() {
-        XCTAssertNil(
+    @Test func idleHasNoPrimaryWhileTheMicrophoneHoldIsOn() {
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .idle,
                 canStartBreak: true,
                 microphoneInUse: true,
                 postureAwaitingStart: false
-            )
+            ) == nil
         )
     }
 
-    func testWalkingHasNoPrimaryBecauseTheWalkAlreadyStarted() {
-        XCTAssertNil(
+    @Test func walkingHasNoPrimaryBecauseTheWalkAlreadyStarted() {
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .walking,
                 canStartBreak: true,
                 microphoneInUse: false,
                 postureAwaitingStart: false
-            )
+            ) == nil
         )
     }
 
-    func testPostureStartIsPrimaryOnlyWhileTheTimerHasNotStarted() {
-        XCTAssertEqual(
+    @Test func postureStartIsPrimaryOnlyWhileTheTimerHasNotStarted() {
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .aptReset,
                 canStartBreak: true,
                 microphoneInUse: false,
                 postureAwaitingStart: true
-            ),
-            .startPosture
+            ) == .startPosture
         )
-        XCTAssertNil(
+        #expect(
             WatchPrimaryActionPolicy.resolve(
                 phase: .aptReset,
                 canStartBreak: true,
                 microphoneInUse: false,
                 postureAwaitingStart: false
-            )
+            ) == nil
         )
     }
 
-    func testSendingAndCompleteNeverGetAPrimaryAction() {
+    @Test func sendingAndCompleteNeverGetAPrimaryAction() {
         for phase: CompanionBreakPhase in [.sending, .complete] {
-            XCTAssertNil(
+            #expect(
                 WatchPrimaryActionPolicy.resolve(
                     phase: phase,
                     canStartBreak: true,
                     microphoneInUse: false,
                     postureAwaitingStart: false
-                )
+                ) == nil
             )
         }
     }
 
-    func testOnlyStartBreakAndStartPostureArePrimary() {
-        XCTAssertTrue(WatchPrimaryActionPolicy.isPrimary(.startBreak, for: .startWalk))
-        XCTAssertTrue(WatchPrimaryActionPolicy.isPrimary(.startPosture, for: .startPosture))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.startBreak, for: .startPosture))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.startPosture, for: .startWalk))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: .startPosture))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: .startWalk))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.retryUnlock, for: .startWalk))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.done, for: .startWalk))
-        XCTAssertFalse(WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: nil))
+    @Test func onlyStartBreakAndStartPostureArePrimary() {
+        #expect(WatchPrimaryActionPolicy.isPrimary(.startBreak, for: .startWalk))
+        #expect(WatchPrimaryActionPolicy.isPrimary(.startPosture, for: .startPosture))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.startBreak, for: .startPosture))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.startPosture, for: .startWalk))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: .startPosture))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: .startWalk))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.retryUnlock, for: .startWalk))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.done, for: .startWalk))
+        #expect(!WatchPrimaryActionPolicy.isPrimary(.skipPosture, for: nil))
     }
 }
