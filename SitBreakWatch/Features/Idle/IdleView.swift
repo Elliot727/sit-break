@@ -12,7 +12,7 @@ struct IdleView: View {
             caption: caption,
             buttonTitle: "Start Break",
             buttonEnabled: session.canStartBreak && !session.microphoneInUse,
-            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startBreak, for: primaryAction),
+            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startBreak, for: session.watchPrimaryAction),
             buttonAction: { session.startBreak() }
         ) {
             EmptyView()
@@ -20,15 +20,6 @@ struct IdleView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { session.onIdleAppear() }
         .onDisappear { session.onIdleDisappear() }
-    }
-
-    private var primaryAction: WatchPrimaryAction? {
-        WatchPrimaryActionPolicy.resolve(
-            phase: session.phase,
-            canStartBreak: session.canStartBreak,
-            microphoneInUse: session.microphoneInUse,
-            postureAwaitingStart: session.postureAwaitingStart
-        )
     }
 
     private var presence: MacPresence {

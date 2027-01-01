@@ -1,16 +1,12 @@
 import SwiftUI
 
-/// watchOS 11 Double Tap. watchOS 10 is a no-op. At most one control per screen should pass `true`.
+/// watchOS 11 Double Tap. Always attached so a lone Skip / Done / Unlock button is not the implicit target.
 struct WatchHandGesturePrimary: ViewModifier {
     var enabled: Bool
 
     func body(content: Content) -> some View {
-        if enabled {
-            if #available(watchOS 11.0, *) {
-                content.handGestureShortcut(.primaryAction)
-            } else {
-                content
-            }
+        if #available(watchOS 11.0, *) {
+            content.handGestureShortcut(.primaryAction, isEnabled: enabled)
         } else {
             content
         }

@@ -60,6 +60,15 @@ final class BreakSessionModel {
         phase == .aptReset && aptDeadline == nil
     }
 
+    var watchPrimaryAction: WatchPrimaryAction? {
+        WatchPrimaryActionPolicy.resolve(
+            phase: phase,
+            canStartBreak: canStartBreak,
+            microphoneInUse: microphoneInUse,
+            postureAwaitingStart: postureAwaitingStart
+        )
+    }
+
     var stepProgress: Double {
         guard settings.stepTarget > 0 else { return 0 }
         return min(1, Double(steps) / Double(settings.stepTarget))

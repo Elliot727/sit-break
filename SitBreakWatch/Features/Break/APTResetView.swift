@@ -10,15 +10,11 @@ struct APTResetView: View {
             value: "\(session.aptSecondsRemaining)",
             ticker: Double(session.aptSecondsRemaining),
             caption: "seconds",
-            buttonTitle: session.postureAwaitingStart ? "Start" : "Skip",
-            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startPosture, for: primaryAction),
-            buttonAction: {
-                if session.postureAwaitingStart {
-                    session.beginAPT()
-                } else {
-                    session.skipPosture()
-                }
-            }
+            buttonTitle: session.postureAwaitingStart ? "Start" : nil,
+            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startPosture, for: session.watchPrimaryAction),
+            buttonAction: { session.beginAPT() },
+            skipTitle: "Skip",
+            skipAction: { session.skipPosture() }
         ) {
             VStack(spacing: 0) {
                 Text(cueTitle)
@@ -28,15 +24,6 @@ struct APTResetView: View {
             .foregroundStyle(WatchColor.secondary)
             .multilineTextAlignment(.center)
         }
-    }
-
-    private var primaryAction: WatchPrimaryAction? {
-        WatchPrimaryActionPolicy.resolve(
-            phase: session.phase,
-            canStartBreak: session.canStartBreak,
-            microphoneInUse: session.microphoneInUse,
-            postureAwaitingStart: session.postureAwaitingStart
-        )
     }
 
     private var presence: MacPresence {

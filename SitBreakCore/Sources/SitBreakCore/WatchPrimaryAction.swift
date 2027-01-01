@@ -1,5 +1,3 @@
-import Foundation
-
 /// Double-tap primary action on the Watch. Never skip, retry, or dismiss.
 public enum WatchPrimaryAction: Equatable, Sendable {
     /// Idle: start the walk when a break is due or can be started.
