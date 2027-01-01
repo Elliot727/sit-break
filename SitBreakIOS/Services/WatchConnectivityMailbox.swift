@@ -1,61 +1,41 @@
 import Foundation
-@preconcurrency import WatchConnectivity
+import SitBreakCore
 
 /// Outbound WatchConnectivity queue and application-context slot.
 @MainActor
 struct WatchConnectivityMailbox {
     var ready = false
-    private var queued: [[String: Any]] = []
-    private var latestContext: [String: Any]?
+    private var queued: [CompanionWireMessage] = []
+    private var latestContext: CompanionWireMessage?
 
     /// Latest sit state for the watch. Application context replaces the queue, so a
     /// sleeping watch still gets the current due time instead of a delayed user-info transfer.
     mutating func storeContext(event: String, dueAt: TimeInterval?, stepTarget: Int, breakID: Int) {
-        var context: [String: Any] = [
-            "event": event,
-            "breakID": breakID,
-            "stepTarget": stepTarget,
-            "sentAt": Date().timeIntervalSince1970
-        ]
-        if let dueAt {
-            context["dueAt"] = dueAt
-        }
-        latestContext = context
+        latestContext = CompanionWireMessage(
+            event: event,
+            breakID: breakID,
+            dueAt: dueAt,
+            stepTarget: stepTarget
+        )
         pushStoredContext()
     }
 
     func pushStoredContext() {
-        guard ready, WCSession.isSupported(), let latestContext else { return }
-        try? WCSession.default.updateApplicationContext(latestContext)
+        guard ready, let latestContext else { return }
+        WatchConnectivityClient.updateContext(latestContext)
     }
 
     mutating func send(event: String, count: Int? = nil, breakID: Int) {
-        var payload: [String: Any] = [
-            "event": event,
-            "breakID": breakID,
-            "sentAt": Date().timeIntervalSince1970
-        ]
-        if let count {
-            payload["count"] = count
-        }
-        guard WCSession.isSupported() else { return }
-        queued.append(payload)
+        queued.append(CompanionWireMessage(event: event, breakID: breakID, count: count))
         flushQueued()
     }
 
     mutating func flushQueued() {
         guard ready else { return }
-        let wc = WCSession.default
         let batch = queued
         queued.removeAll()
         for payload in batch {
-            if wc.isReachable {
-                wc.sendMessage(payload, replyHandler: nil) { _ in
-                    WCSession.default.transferUserInfo(payload)
-                }
-            } else {
-                wc.transferUserInfo(payload)
-            }
+            WatchConnectivityClient.send(payload)
         }
     }
 

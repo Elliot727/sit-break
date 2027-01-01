@@ -1,26 +1,19 @@
 import Foundation
 import SitBreakCore
-@preconcurrency import WatchConnectivity
+import WatchConnectivity
 
 extension PhoneWatchBridge {
     func send(event: String, count: Int? = nil, breakID: Int) {
-        guard WCSession.isSupported() else { return }
+        guard WatchConnectivityClient.isSupported else { return }
         outbound.enqueue(event: event, count: count, breakID: breakID)
         flushQueued()
     }
 
     func flushQueued() {
         guard outbound.ready else { return }
-        let wc = WCSession.default
         let batch = outbound.dequeueAll()
         for payload in batch {
-            if wc.isReachable {
-                wc.sendMessage(payload, replyHandler: nil) { _ in
-                    WCSession.default.transferUserInfo(payload)
-                }
-            } else {
-                wc.transferUserInfo(payload)
-            }
+            WatchConnectivityClient.send(payload)
         }
     }
 
@@ -91,24 +84,18 @@ extension PhoneWatchBridge {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        let event = message["event"] as? String
-        let count = message["count"] as? Int ?? 0
-        let breakID = message["breakID"] as? Int ?? 0
-        let sentAt = message["sentAt"] as? Double ?? 0
+        let parsed = WatchConnectivityPayload.parsed(message)
         Task { @MainActor in
-            guard WatchBreakContext.isFresh(sentAt) else { return }
-            self.handle(event: event, count: count, breakID: breakID)
+            guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
+            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        let event = userInfo["event"] as? String
-        let count = userInfo["count"] as? Int ?? 0
-        let breakID = userInfo["breakID"] as? Int ?? 0
-        let sentAt = userInfo["sentAt"] as? Double ?? 0
+        let parsed = WatchConnectivityPayload.parsed(userInfo)
         Task { @MainActor in
-            guard WatchBreakContext.isFresh(sentAt) else { return }
-            self.handle(event: event, count: count, breakID: breakID)
+            guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
+            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
         }
     }
 }

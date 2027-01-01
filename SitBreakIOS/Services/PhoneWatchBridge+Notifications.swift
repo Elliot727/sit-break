@@ -1,6 +1,6 @@
 import Foundation
 import SitBreakCore
-@preconcurrency import UserNotifications
+import UserNotifications
 
 extension PhoneWatchBridge {
     func handleNotificationAction(_ identifier: String, breakID: Int, delivered: Date) {

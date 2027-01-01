@@ -1,4 +1,4 @@
-@preconcurrency import CoreMotion
+import CoreMotion
 import Foundation
 import SitBreakCore
 
@@ -14,28 +14,30 @@ final class PedometerStepCounter: StepCounting {
         pedometer.stopUpdates()
         continuation?.finish()
         continuation = nil
-        return AsyncStream { continuation in
-            self.continuation = continuation
-            continuation.onTermination = { [weak self] _ in
-                Task { @MainActor in
-                    guard let self, self.generation == generation else { return }
-                    self.stop()
+        return AsyncStream { [weak self] continuation in
+            Task { @MainActor in
+                guard let self, self.generation == generation else { return }
+                self.continuation = continuation
+                continuation.onTermination = { _ in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.generation == generation else { return }
+                        self.stop()
+                    }
                 }
-            }
-            guard CMPedometer.isStepCountingAvailable() else { return }
-            self.pedometer.startUpdates(from: start) { data, _ in
-                let steps = data?.numberOfSteps.intValue
-                guard let steps else { return }
-                continuation.yield(steps)
+                guard CMPedometer.isStepCountingAvailable() else { return }
+                self.pedometer.startUpdates(from: start) { data, _ in
+                    let steps = data?.numberOfSteps.intValue
+                    guard let steps else { return }
+                    continuation.yield(steps)
+                }
             }
         }
     }
 
     func cumulativeSteps(since start: Date) async -> Int {
         guard CMPedometer.isStepCountingAvailable() else { return 0 }
-        let pedometer = pedometer
         return await withCheckedContinuation { continuation in
-            pedometer.queryPedometerData(from: start, to: Date()) { data, _ in
+            CMPedometer().queryPedometerData(from: start, to: Date()) { data, _ in
                 continuation.resume(returning: data?.numberOfSteps.intValue ?? 0)
             }
         }

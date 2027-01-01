@@ -1,4 +1,4 @@
-@preconcurrency import CoreBluetooth
+import CoreBluetooth
 import Foundation
 import SitBreakCore
 
@@ -118,15 +118,60 @@ extension MacUnlockClient {
         state = .idle
     }
 
-    func applyRestoredPeripherals(_ peripherals: [CBPeripheral]) {
-        guard let first = peripherals.first else { return }
-        peripheral = first
-        first.delegate = self
+    func applyRestoredIdentifiers(_ ids: [UUID]) {
+        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else { return }
+        adopt(first)
+    }
+
+    func handleDiscovered(_ id: UUID) {
+        stopScan()
+        guard let found = central?.retrievePeripherals(withIdentifiers: [id]).first else {
+            if keepAliveEnabled || writes.hasPending {
+                startCentralAndScan(timeout: 10)
+            }
+            return
+        }
+        adopt(found)
+        if found.state != .connected {
+            central?.connect(found, options: nil)
+        }
+    }
+
+    func handleDiscoveredServices() {
+        guard let peripheral, let services = peripheral.services else { return }
+        for service in services where service.uuid == serviceUUID {
+            peripheral.discoverCharacteristics([unlockUUID, statusUUID], for: service)
+        }
+    }
+
+    func handleDiscoveredCharacteristics() {
+        guard let peripheral else { return }
+        let characteristics = peripheral.services?.flatMap { $0.characteristics ?? [] } ?? []
+        for characteristic in characteristics {
+            if characteristic.uuid == unlockUUID {
+                unlockCharacteristic = characteristic
+            } else if characteristic.uuid == statusUUID {
+                statusCharacteristic = characteristic
+                if characteristic.properties.contains(.notify) {
+                    peripheral.setNotifyValue(true, for: characteristic)
+                }
+                if characteristic.properties.contains(.read) {
+                    peripheral.readValue(for: characteristic)
+                }
+            }
+        }
+        if unlockCharacteristic != nil || statusCharacteristic != nil {
+            state = .connected
+            flushPendingWrites()
+        }
+    }
+
+    private func adopt(_ found: CBPeripheral) {
+        peripheral = found
+        found.delegate = self
         state = .connecting
-        if first.state == .connected {
-            first.discoverServices([serviceUUID])
-        } else {
-            central?.connect(first, options: nil)
+        if found.state == .connected {
+            found.discoverServices([serviceUUID])
         }
     }
 }

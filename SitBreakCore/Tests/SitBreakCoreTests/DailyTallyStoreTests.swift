@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SitBreakCore
 
+@MainActor
 @Suite
 struct DailyTallyStoreTests {
     @Test func skipAndHitLoggingArePerCalendarDay() throws {

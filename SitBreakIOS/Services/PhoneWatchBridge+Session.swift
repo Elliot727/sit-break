@@ -1,6 +1,6 @@
 import Foundation
 import SitBreakCore
-@preconcurrency import WatchConnectivity
+import WatchConnectivity
 
 extension PhoneWatchBridge {
     nonisolated func session(
@@ -34,29 +34,23 @@ extension PhoneWatchBridge {
         publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
             self.mailbox.ready = false
-            WCSession.default.activate()
+            WatchConnectivityClient.activate(delegate: self)
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        let event = message["event"] as? String
-        let count = message["count"] as? Int ?? 0
-        let breakID = message["breakID"] as? Int ?? 0
-        let sentAt = message["sentAt"] as? Double ?? 0
+        let parsed = WatchConnectivityPayload.parsed(message)
         Task { @MainActor in
-            guard self.mailbox.isFresh(sentAt) else { return }
-            self.handle(event: event, count: count, breakID: breakID)
+            guard self.mailbox.isFresh(parsed.sentAt) else { return }
+            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        let event = userInfo["event"] as? String
-        let count = userInfo["count"] as? Int ?? 0
-        let breakID = userInfo["breakID"] as? Int ?? 0
-        let sentAt = userInfo["sentAt"] as? Double ?? 0
+        let parsed = WatchConnectivityPayload.parsed(userInfo)
         Task { @MainActor in
-            guard self.mailbox.isFresh(sentAt) else { return }
-            self.handle(event: event, count: count, breakID: breakID)
+            guard self.mailbox.isFresh(parsed.sentAt) else { return }
+            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
         }
     }
 

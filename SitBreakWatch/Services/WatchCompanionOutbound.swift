@@ -1,23 +1,23 @@
 import Foundation
+import SitBreakCore
 
 /// WatchConnectivity payloads waiting until the phone session is reachable.
 struct WatchCompanionOutbound {
     var ready = false
-    private(set) var queued: [[String: Any]] = []
+    private(set) var queued: [CompanionWireMessage] = []
 
     mutating func enqueue(event: String, count: Int? = nil, breakID: Int, now: Date = Date()) {
-        var payload: [String: Any] = [
-            "event": event,
-            "breakID": breakID,
-            "sentAt": now.timeIntervalSince1970
-        ]
-        if let count {
-            payload["count"] = count
-        }
-        queued.append(payload)
+        queued.append(
+            CompanionWireMessage(
+                event: event,
+                breakID: breakID,
+                sentAt: now.timeIntervalSince1970,
+                count: count
+            )
+        )
     }
 
-    mutating func dequeueAll() -> [[String: Any]] {
+    mutating func dequeueAll() -> [CompanionWireMessage] {
         let batch = queued
         queued.removeAll()
         return batch

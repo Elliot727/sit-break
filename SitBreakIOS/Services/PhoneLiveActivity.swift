@@ -44,13 +44,11 @@ enum PhoneLiveActivity {
         }
         let keepID = current?.id
         for activity in live where activity.id != keepID {
-            nonisolated(unsafe) let send = activity
-            await send.end(nil, dismissalPolicy: .immediate)
+            await end(activity)
         }
         let content = ActivityContent(state: state, staleDate: state.countsDown ? state.rangeEnd : nil)
         if let activity = current, activity.activityState == .active || activity.activityState == .stale {
-            nonisolated(unsafe) let send = activity
-            await send.update(content)
+            await update(activity, content: content)
             return
         }
         do {
@@ -70,9 +68,19 @@ enum PhoneLiveActivity {
         let live = liveActivities()
         current = nil
         for activity in live {
-            nonisolated(unsafe) let send = activity
-            await send.end(nil, dismissalPolicy: .immediate)
+            await end(activity)
         }
+    }
+
+    private static func end(_ activity: sending Activity<BreakActivityAttributes>) async {
+        await activity.end(nil, dismissalPolicy: .immediate)
+    }
+
+    private static func update(
+        _ activity: sending Activity<BreakActivityAttributes>,
+        content: ActivityContent<BreakActivityAttributes.ContentState>
+    ) async {
+        await activity.update(content)
     }
 
     private static func liveActivities() -> [Activity<BreakActivityAttributes>] {

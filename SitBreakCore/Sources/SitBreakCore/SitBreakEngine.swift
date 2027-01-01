@@ -9,6 +9,7 @@ import Foundation
 /// 1. Poll `CGEventSource.secondsSinceLastEventType` a few times per second.
 /// 2. If that value is near 0, call `noteActivity(at:)`; otherwise `noteIdle(seconds:at:)`.
 /// 3. Call `tick(now:)` on the same cadence.
+@MainActor
 public final class SitBreakEngine {
     public private(set) var phase: SitBreakPhase = .idle
     public private(set) var lastOutcome: SitBreakOutcome?

@@ -1,11 +1,13 @@
 import Foundation
 
 /// Persistence for `DailyTallyStore`. File, UserDefaults, or in-memory.
+@MainActor
 public protocol SitBreakTallyPersistence: AnyObject {
     func load() throws -> Data?
     func save(_ data: Data) throws
 }
 
+@MainActor
 public final class InMemoryTallyPersistence: SitBreakTallyPersistence {
     public var data: Data?
 
@@ -21,6 +23,7 @@ public final class InMemoryTallyPersistence: SitBreakTallyPersistence {
 }
 
 /// UserDefaults-backed store. Safe to use from the Mac and Watch apps.
+@MainActor
 public final class UserDefaultsTallyPersistence: SitBreakTallyPersistence {
     public let key: String
     private let defaults: UserDefaults
@@ -40,6 +43,7 @@ public final class UserDefaultsTallyPersistence: SitBreakTallyPersistence {
 }
 
 /// File-backed store. Pass a URL in the app sandbox (Application Support).
+@MainActor
 public final class FileTallyPersistence: SitBreakTallyPersistence {
     public let url: URL
 
@@ -80,6 +84,7 @@ public struct DayCounts: Codable, Equatable, Sendable {
 public typealias DailyTally = DayCounts
 
 /// Breaks completed vs skipped, keyed by calendar day.
+@MainActor
 public final class DailyTallyStore {
     public let calendar: Calendar
     private let clock: SitBreakClock

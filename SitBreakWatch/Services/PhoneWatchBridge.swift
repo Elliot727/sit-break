@@ -1,7 +1,7 @@
 import Foundation
 import SitBreakCore
-@preconcurrency import UserNotifications
-@preconcurrency import WatchConnectivity
+import UserNotifications
+import WatchConnectivity
 
 @MainActor
 final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNUserNotificationCenterDelegate {
@@ -22,10 +22,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
     func activate() {
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        guard WCSession.isSupported() else { return }
-        let wc = WCSession.default
-        wc.delegate = self
-        wc.activate()
+        WatchConnectivityClient.activate(delegate: self)
     }
 
     func pingStartBreak() {

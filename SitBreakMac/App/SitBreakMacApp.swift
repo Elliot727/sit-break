@@ -5,27 +5,28 @@ import SwiftUI
 /// MenuBarExtra's label does not redraw on a one-second timer. An NSStatusItem
 /// button title does, so the countdown is applied there on every change.
 @main
+@MainActor
 enum SitBreakMacMain {
-    nonisolated(unsafe) static let delegate = AppDelegate()
-
     static func main() {
+        let delegate = AppDelegate()
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.delegate = delegate
-        app.run()
+        withExtendedLifetime(delegate) {
+            app.run()
+        }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    nonisolated(unsafe) private var menuBar: MenuBarController?
+    private var menuBar: MenuBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        SitBreakMainQueue.assumeIsolated {
-            let menuBar = MenuBarController()
-            self.menuBar = menuBar
-            menuBar.start()
-        }
+        let menuBar = MenuBarController()
+        self.menuBar = menuBar
+        menuBar.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

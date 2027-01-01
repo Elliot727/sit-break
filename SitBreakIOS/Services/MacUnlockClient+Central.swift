@@ -1,22 +1,21 @@
-@preconcurrency import CoreBluetooth
+import CoreBluetooth
 import Foundation
 import SitBreakCore
 
 extension MacUnlockClient: CBCentralManagerDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        SitBreakMainQueue.assumeIsolated {
+        Task { @MainActor in
             self.scanIfPoweredOn()
         }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-        // The central is created on the main queue, so this array is already there.
-        nonisolated(unsafe) let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
-        SitBreakMainQueue.assumeIsolated {
+        let ids = ((dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? [])
+            .map(\.identifier)
+        Task { @MainActor in
             self.keepAliveEnabled = true
-            self.central = central
-            central.delegate = self
-            self.applyRestoredPeripherals(restored)
+            self.central?.delegate = self
+            self.applyRestoredIdentifiers(ids)
         }
     }
 
@@ -26,23 +25,20 @@ extension MacUnlockClient: CBCentralManagerDelegate {
         advertisementData: [String: Any],
         rssi RSSI: NSNumber
     ) {
-        SitBreakMainQueue.assumeIsolated {
-            self.stopScan()
-            self.peripheral = peripheral
-            peripheral.delegate = self
-            self.state = .connecting
-            central.connect(peripheral, options: nil)
+        let id = peripheral.identifier
+        Task { @MainActor in
+            self.handleDiscovered(id)
         }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        SitBreakMainQueue.assumeIsolated {
-            peripheral.discoverServices([self.serviceUUID])
+        Task { @MainActor in
+            self.peripheral?.discoverServices([self.serviceUUID])
         }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        SitBreakMainQueue.assumeIsolated {
+        Task { @MainActor in
             self.state = .outOfRange
             if self.keepAliveEnabled {
                 self.startCentralAndScan(timeout: 15)
@@ -51,7 +47,7 @@ extension MacUnlockClient: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        SitBreakMainQueue.assumeIsolated {
+        Task { @MainActor in
             self.noteDisconnectedWrite()
             if self.didWriteUnlock {
                 self.unlockCharacteristic = nil

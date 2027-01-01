@@ -1,6 +1,7 @@
 import Testing
 @testable import SitBreakCore
 
+@MainActor
 @Suite
 struct SitBreakEngineTests {
     private let clock: ManualClock

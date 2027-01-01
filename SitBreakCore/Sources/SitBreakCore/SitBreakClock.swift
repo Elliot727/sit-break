@@ -1,17 +1,20 @@
 import Foundation
 
 /// Injectable clock so tests can advance time without sleeping.
+@MainActor
 public protocol SitBreakClock: AnyObject {
     var now: Date { get }
 }
 
 /// Wall clock. Use on device; tests should inject `ManualClock`.
-public final class SystemClock: SitBreakClock, Sendable {
+@MainActor
+public final class SystemClock: SitBreakClock {
     public init() {}
     public var now: Date { Date() }
 }
 
 /// Deterministic clock for tests and previews.
+@MainActor
 public final class ManualClock: SitBreakClock {
     public var now: Date
 
