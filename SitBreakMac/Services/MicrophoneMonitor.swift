@@ -113,6 +113,8 @@ final class MicrophoneMonitor: MicrophoneInputChecking {
     private static func processName(_ pid: pid_t) -> String? {
         var bytes = [CChar](repeating: 0, count: 256)
         guard proc_name(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
-        return String(cString: bytes)
+        let utf8 = bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        guard !utf8.isEmpty else { return nil }
+        return String(decoding: utf8, as: UTF8.self)
     }
 }

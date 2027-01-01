@@ -18,8 +18,8 @@ final class PedometerStepCounter: StepCounting {
             Task { @MainActor in
                 guard let self, self.generation == generation else { return }
                 self.continuation = continuation
-                continuation.onTermination = { _ in
-                    Task { @MainActor [weak self] in
+                continuation.onTermination = { [weak self] _ in
+                    Task { @MainActor in
                         guard let self, self.generation == generation else { return }
                         self.stop()
                     }

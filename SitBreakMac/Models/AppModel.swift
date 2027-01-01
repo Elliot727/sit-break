@@ -367,14 +367,18 @@ final class AppModel {
 
     private func observeSitInterruptions() {
         let workspace = NSWorkspace.shared.notificationCenter
-        let stop: (Notification) -> Void = { [weak self] _ in
-            guard let self else { return }
-            self.sitInterrupted = true
-            self.sessionStore.endOpenSession(at: Date())
-            self.sitHeatmap = self.sessionStore.heatmap()
+        let stop: @Sendable (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.sitInterrupted = true
+                self.sessionStore.endOpenSession(at: Date())
+                self.sitHeatmap = self.sessionStore.heatmap()
+            }
         }
-        let resume: (Notification) -> Void = { [weak self] _ in
-            self?.sitInterrupted = false
+        let resume: @Sendable (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor in
+                self?.sitInterrupted = false
+            }
         }
         interruptionObservers = [
             workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: stop),

@@ -2,6 +2,7 @@ import Foundation
 import SitBreakCore
 
 /// Overlay skip-hold progress. Completing this path is the only Mac skip.
+@MainActor
 struct SkipHold {
     var progress: Double = 0
     private var wallStart: Date?
