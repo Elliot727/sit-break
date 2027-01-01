@@ -26,3 +26,11 @@ public final class ManualClock: SitBreakClock {
         now = now.addingTimeInterval(interval)
     }
 }
+
+/// HID idle after pause or microphone hold so that hold time is not the 5-second lock pause.
+public enum SitIdleCap {
+    public static func capped(hidIdle: TimeInterval, resumeWall: Date?, wall: Date) -> TimeInterval {
+        guard let resumeWall else { return hidIdle }
+        return min(hidIdle, wall.timeIntervalSince(resumeWall))
+    }
+}

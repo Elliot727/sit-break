@@ -39,4 +39,24 @@ public struct BreakUnlockGate: Equatable, Sendable {
         }
         return false
     }
+
+    /// Mac peripheral outcome: unlock the live lock, or ack a second device
+    /// finishing the same break inside the accept window.
+    public func result(
+        _ payload: SitBreakBLEProtocol.UnlockPayload,
+        phase: SitBreakPhase,
+        stepTarget: Int,
+        now: Date = Date()
+    ) -> BreakUnlockResult {
+        guard accepts(payload, phase: phase, stepTarget: stepTarget, now: now) else {
+            return .rejected
+        }
+        return phase == .activeBreak ? .unlock : .acknowledge
+    }
+}
+
+public enum BreakUnlockResult: Equatable, Sendable {
+    case rejected
+    case unlock
+    case acknowledge
 }

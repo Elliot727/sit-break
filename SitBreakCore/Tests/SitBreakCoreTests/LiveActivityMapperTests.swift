@@ -133,6 +133,18 @@ struct LiveActivityMapperTests {
         #expect(complete.symbol == "checkmark")
     }
 
+    @Test func walkingWithZeroTargetHasNoProgress() throws {
+        let snapshot = LiveActivitySnapshot(
+            phase: .walking,
+            steps: 10,
+            stepTarget: 0,
+            macLinkKnown: true
+        )
+        let content = try requireShow(snapshot, "expected walking with zero target")
+        #expect(content.progress == 0)
+        #expect(content.caption == "of 0 steps")
+    }
+
     @Test func clockParseRejectsAnEmDash() {
         #expect(LiveActivityMapper.seconds(fromClock: "—") == nil)
         #expect(LiveActivityMapper.seconds(fromClock: "29:37") == 29 * 60 + 37)

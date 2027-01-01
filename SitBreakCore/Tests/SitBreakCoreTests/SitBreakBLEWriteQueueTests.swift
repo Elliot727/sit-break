@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SitBreakCore
 
@@ -157,6 +158,67 @@ struct SitBreakBLEWriteQueueTests {
         _ = queue.finish(failed: false)
         let config = queue.beginNext()
         #expect(config?.command == .config)
+    }
+
+    @Test func clearAllDropsPendingAndInFlight() {
+        var queue = SitBreakBLEWriteQueue()
+        queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
+        queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        #expect(queue.hasPending)
+        let started = queue.beginNext()
+        #expect(started != nil)
+        queue.clearAll()
+        #expect(!queue.hasPending)
+        #expect(!queue.isWriting)
+        let afterClear = queue.beginNext()
+        #expect(afterClear == nil)
+        let idleFinish = queue.finish(failed: false)
+        #expect(idleFinish == .idle)
+    }
+
+    @Test func startRetriesThreeTimesThenDrops() {
+        var queue = SitBreakBLEWriteQueue()
+        queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        let first = queue.beginNext()
+        #expect(first?.command == .start)
+        let firstFail = queue.finish(failed: true)
+        #expect(firstFail == .retry)
+        #expect(queue.pendingStart != nil)
+        let second = queue.beginNext()
+        #expect(second != nil)
+        let secondFail = queue.finish(failed: true)
+        #expect(secondFail == .retry)
+        let third = queue.beginNext()
+        #expect(third != nil)
+        let thirdFail = queue.finish(failed: true)
+        #expect(thirdFail == .retry)
+        #expect(queue.pendingStart == nil)
+        #expect(queue.startAttempts == 0)
+    }
+
+    @Test func failedUnlockDoesNotClearPending() {
+        var queue = SitBreakBLEWriteQueue()
+        let unlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 9, aptResetCompleted: false))
+        queue.pendingUnlock = unlock
+        let write = queue.beginNext()
+        #expect(write != nil)
+        let failed = queue.finish(failed: true)
+        #expect(failed == .unlockFailed)
+        #expect(queue.pendingUnlock == unlock)
+        #expect(SitBreakBLEWriteQueue.writeResponseTimeout == 5)
+    }
+
+    @Test func failedStepsClearsOnlyTheSentPayload() {
+        var queue = SitBreakBLEWriteQueue()
+        let first = SitBreakBLEProtocol.encodeSteps(4)
+        let second = SitBreakBLEProtocol.encodeSteps(9)
+        queue.pendingSteps = first
+        let write = queue.beginNext()
+        #expect(write != nil)
+        queue.pendingSteps = second
+        let failed = queue.finish(failed: true)
+        #expect(failed == .retry)
+        #expect(queue.pendingSteps == second)
     }
 
     @Test(arguments: [

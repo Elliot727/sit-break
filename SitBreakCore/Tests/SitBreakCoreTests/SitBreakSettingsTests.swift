@@ -28,4 +28,58 @@ struct SitBreakSettingsTests {
         let settings = SitBreakSettings(sitDuration: 30 * 60, stepTarget: 150)
         #expect(settings.aptResetEnabled)
     }
+
+    @Test func loadFallsBackWhenJSONIsCorrupt() {
+        let suite = "sitbreak.tests.settings.corrupt"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(Data("not-json".utf8), forKey: "sitbreak.settings.v1")
+        #expect(SitBreakSettings.load(from: defaults) == .default)
+    }
+
+    @Test func loadSaveRoundTrip() {
+        let suite = "sitbreak.tests.settings.roundtrip"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        var settings = SitBreakSettings.default
+        settings.sitDurationMinutes = 45
+        settings.stepTarget = 200
+        settings.holdForMicrophone = false
+        settings.save(to: defaults)
+        let loaded = SitBreakSettings.load(from: defaults)
+        #expect(loaded.sitDurationMinutes == 45)
+        #expect(loaded.stepTarget == 200)
+        #expect(!loaded.holdForMicrophone)
+    }
+
+    @Test func sitDurationMinutesClampsToAtLeastOne() {
+        var settings = SitBreakSettings.default
+        settings.sitDurationMinutes = 0
+        #expect(settings.sitDurationMinutes == 1)
+        #expect(settings.sitDuration == 60)
+    }
+
+    @Test func applyingConfigSnapsSitLengthAndClampsSteps() {
+        let settings = SitBreakSettings.default
+        let next = settings.applying(
+            .init(stepTarget: 9_999, aptResetEnabled: false, sitDurationMinutes: 17, holdForMicrophone: false)
+        )
+        #expect(next?.stepTarget == 500)
+        #expect(next?.aptResetEnabled == false)
+        #expect(next?.sitDurationMinutes == 15)
+        #expect(next?.holdForMicrophone == false)
+        var invalid = SitBreakBLEProtocol.ConfigPayload(stepTarget: 150, aptResetEnabled: true)
+        invalid.command = "NOPE"
+        #expect(settings.applying(invalid) == nil)
+    }
+
+    @Test func applyingFourByteConfigLeavesSitAndHold() {
+        var settings = SitBreakSettings.default
+        settings.sitDurationMinutes = 40
+        settings.holdForMicrophone = false
+        let next = settings.applying(.init(stepTarget: 80, aptResetEnabled: false))
+        #expect(next?.stepTarget == 80)
+        #expect(next?.sitDurationMinutes == 40)
+        #expect(next?.holdForMicrophone == false)
+    }
 }

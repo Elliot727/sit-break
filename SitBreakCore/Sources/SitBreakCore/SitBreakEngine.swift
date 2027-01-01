@@ -51,6 +51,22 @@ public final class SitBreakEngine {
         isActivelySitting && (phase == .sitting || phase == .approachingLock)
     }
 
+    /// True if this tick would enter `activeBreak`: the idle gap in the
+    /// approaching window, grace lock, or sitting that crosses into approaching
+    /// while already idle. Used by the Mac microphone hold.
+    public func wouldStartBreak(adding dt: TimeInterval, idle: TimeInterval) -> Bool {
+        guard phase == .sitting || phase == .approachingLock else { return false }
+        if phase == .approachingLock && idle >= timing.idleTriggerMin {
+            return true
+        }
+        let next = accumulatedActiveSit + dt
+        if next >= settings.sitDuration + timing.graceCap {
+            return true
+        }
+        let approachingAt = settings.sitDuration - timing.approachingLead
+        return phase == .sitting && next >= approachingAt && idle >= timing.idleTriggerMin
+    }
+
     public func noteActivity(at date: Date? = nil) {
         let now = resolved(date)
         settle(upTo: now)

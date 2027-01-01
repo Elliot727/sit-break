@@ -60,9 +60,7 @@ final class BreakSessionModel {
 
     /// `29:37` while the Mac is counting. An em dash when it is not.
     var countdownText: String {
-        guard let macStatus else { return "—" }
-        guard let time = macStatus.split(separator: " ").last, time.contains(":") else { return "—" }
-        return String(time)
+        CompanionMacLink.countdownText(from: macStatus)
     }
 
     var currentCue: String {
