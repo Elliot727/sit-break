@@ -1,6 +1,6 @@
 import Foundation
 import SitBreakCore
-@preconcurrency import UserNotifications
+import UserNotifications
 
 extension PhoneWatchBridge {
     nonisolated func userNotificationCenter(

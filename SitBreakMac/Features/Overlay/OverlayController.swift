@@ -3,26 +3,24 @@ import SitBreakCore
 
 /// One opaque, all-Spaces lock screen per display.
 @MainActor
-final class OverlayController: OverlayPresenting {
+final class OverlayController: NSObject, OverlayPresenting {
     var onSkipHoldChanged: ((Bool) -> Void)?
     var onSkipHoldCompleted: (() -> Void)?
 
     private let model = OverlayModel()
     private var windows: [ObjectIdentifier: OverlayWindow] = [:]
-    nonisolated(unsafe) private var screenObserver: (any NSObjectProtocol)?
     private var breakActive = false
     private var didPresentBreak = false
 
-    init() {
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            SitBreakMainQueue.assumeIsolated {
-                self?.rebuildWindowsIfNeeded()
-            }
-        }
+    @MainActor
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
         model.onSkipHoldChanged = { [weak self] holding in
             Task { @MainActor in
                 self?.onSkipHoldChanged?(holding)
@@ -36,8 +34,12 @@ final class OverlayController: OverlayPresenting {
     }
 
     deinit {
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private nonisolated func screensChanged() {
+        Task { @MainActor in
+            self.rebuildWindowsIfNeeded()
         }
     }
 

@@ -308,6 +308,9 @@ final class AppModel {
             skipHoldDuration: engine.timing.skipHoldDuration,
             liveSteps: broadcast.companionSteps
         )
+        peripheral.noteWritePolicy(
+            MacBLEWritePolicy(gate: broadcast.unlockGate, phase: phase, stepTarget: settings.stepTarget)
+        )
         peripheral.sync(
             status: broadcast.statusPayload(
                 at: Date(),

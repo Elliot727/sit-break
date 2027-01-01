@@ -1,8 +1,8 @@
 import CoreBluetooth
 import Foundation
 import SitBreakCore
-@preconcurrency import UserNotifications
-@preconcurrency import WatchConnectivity
+import UserNotifications
+import WatchConnectivity
 
 @MainActor
 final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCenterDelegate, WCSessionDelegate {
@@ -26,13 +26,11 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
 
     func activate() {
         UNUserNotificationCenter.current().delegate = self
-        guard WCSession.isSupported() else {
+        guard WatchConnectivityClient.isSupported else {
             session.watchCompanionStatus = .unsupported
             return
         }
-        let wc = WCSession.default
-        wc.delegate = self
-        wc.activate()
+        WatchConnectivityClient.activate(delegate: self)
     }
 
     func pingStartBreak() {

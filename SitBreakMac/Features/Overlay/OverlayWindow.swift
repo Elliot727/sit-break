@@ -3,6 +3,7 @@ import SitBreakCore
 import SwiftUI
 
 /// Opaque paper lock screen. A vibrancy blur sits under the type and drops it below WCAG.
+@MainActor
 final class OverlayWindow: NSWindow {
     private let hostingView: NSHostingView<OverlayView>
 

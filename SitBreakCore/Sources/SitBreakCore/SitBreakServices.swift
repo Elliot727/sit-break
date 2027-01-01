@@ -34,6 +34,9 @@ public protocol BreakAdvertising: AnyObject {
     /// True while an iPhone or Watch is subscribed to status.
     var onPhoneLink: ((Bool) -> Void)? { get set }
     func sync(status: SitBreakBLEProtocol.StatusPayload)
+    /// Latest unlock gate for the BLE radio. Used to answer ATT writes on the
+    /// CoreBluetooth queue without sending `CBATTRequest` across isolation.
+    func noteWritePolicy(_ policy: MacBLEWritePolicy)
 }
 
 /// Local break-started alerts (Mac menu bar app or iOS companion).
@@ -111,6 +114,10 @@ public protocol ExtendedRuntimeRunning: AnyObject {
     var isRunning: Bool { get }
     func startFromUserAction()
     func invalidate()
+}
+
+extension BreakAdvertising {
+    public func noteWritePolicy(_ policy: MacBLEWritePolicy) {}
 }
 
 /// Companion walking / APT / unlock flow.

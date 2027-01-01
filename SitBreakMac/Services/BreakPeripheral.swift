@@ -1,6 +1,6 @@
-@preconcurrency import CoreBluetooth
+import CoreBluetooth
 import Foundation
-import os.log
+import os
 import SitBreakCore
 
 /// Advertises the SitBreak GATT service the whole time Bluetooth is on.
@@ -23,6 +23,10 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     private var lastStatus = Data()
     private var statusNeedsPush = false
     private let log = Logger(subsystem: "com.madebyelliot.SitBreak", category: "ble")
+    /// CoreBluetooth write callbacks are `nonisolated`. The ATT response uses this
+    /// snapshot so `CBATTRequest` never leaves the callback.
+    nonisolated private let writePolicy = OSAllocatedUnfairLock(initialState: MacBLEWritePolicy())
+    nonisolated private let statusBytes = OSAllocatedUnfairLock(initialState: Data())
 
     @MainActor
     override init() {
@@ -34,28 +38,26 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         let encoded = SitBreakBLEProtocol.encodeStatus(status)
         if encoded != lastStatus {
             lastStatus = encoded
+            statusBytes.withLock { $0 = encoded }
             pushStatus()
         }
         startAdvertisingIfReady()
     }
 
+    func noteWritePolicy(_ policy: MacBLEWritePolicy) {
+        writePolicy.withLock { $0 = policy }
+    }
+
     nonisolated func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-        SitBreakMainQueue.assumeIsolated {
-            self.handleManagerState(peripheral)
+        Task { @MainActor in
+            self.handleManagerState()
         }
     }
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        SitBreakMainQueue.assumeIsolated {
-            if let error {
-                self.log.error("Add service failed: \(error.localizedDescription, privacy: .public)")
-                self.serviceReady = false
-                return
-            }
-            self.serviceReady = true
-            self.log.info("SitBreak service ready")
-            self.startAdvertisingIfReady()
-            self.pushStatus()
+        let message = error?.localizedDescription
+        Task { @MainActor in
+            self.didAddService(errorMessage: message)
         }
     }
 
@@ -64,8 +66,9 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         central: CBCentral,
         didSubscribeTo characteristic: CBCharacteristic
     ) {
-        SitBreakMainQueue.assumeIsolated {
-            self.notePhoneLink(central.identifier, subscribed: true)
+        let id = central.identifier
+        Task { @MainActor in
+            self.notePhoneLink(id, subscribed: true)
             self.pushStatus()
         }
     }
@@ -75,13 +78,14 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         central: CBCentral,
         didUnsubscribeFrom characteristic: CBCharacteristic
     ) {
-        SitBreakMainQueue.assumeIsolated {
-            self.notePhoneLink(central.identifier, subscribed: false)
+        let id = central.identifier
+        Task { @MainActor in
+            self.notePhoneLink(id, subscribed: false)
         }
     }
 
     nonisolated func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
-        SitBreakMainQueue.assumeIsolated {
+        Task { @MainActor in
             if self.statusNeedsPush {
                 self.pushStatus()
             }
@@ -89,54 +93,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     }
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
-        // The peripheral manager is created on the main queue, so these requests are already there.
-        nonisolated(unsafe) let writes = requests
-        SitBreakMainQueue.assumeIsolated {
-            self.handleWrites(peripheral, writes)
-        }
-    }
-
-    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
-        SitBreakMainQueue.assumeIsolated {
-            self.handleRead(peripheral, request)
-        }
-    }
-
-    private func notePhoneLink(_ central: UUID, subscribed: Bool) {
-        if subscribed {
-            linkedCentrals.insert(central)
-        } else {
-            linkedCentrals.remove(central)
-        }
-        onPhoneLink?(!linkedCentrals.isEmpty)
-    }
-
-    private func handleManagerState(_ peripheral: CBPeripheralManager) {
-        log.info("Bluetooth state \(peripheral.state.rawValue)")
-        if peripheral.state == .poweredOn {
-            onRadioChange?(nil)
-            rebuildService()
-        } else {
-            serviceReady = false
-            linkedCentrals.removeAll()
-            onPhoneLink?(false)
-            if peripheral.isAdvertising {
-                peripheral.stopAdvertising()
-            }
-            switch peripheral.state {
-            case .poweredOff:
-                onRadioChange?("Bluetooth is off")
-            case .unauthorized:
-                onRadioChange?("Bluetooth is blocked")
-            case .unsupported:
-                onRadioChange?("No Bluetooth on this Mac")
-            default:
-                onRadioChange?("Bluetooth is unavailable")
-            }
-        }
-    }
-
-    private func handleWrites(_ peripheral: CBPeripheralManager, _ requests: [CBATTRequest]) {
+        var events: [MacBLEWriteEvent] = []
         for request in requests {
             guard request.characteristic.uuid == CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID) else {
                 peripheral.respond(to: request, withResult: .requestNotSupported)
@@ -149,36 +106,38 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             }
             switch packet {
             case .unlock:
-                if let payload = try? SitBreakBLEProtocol.decodeUnlock(data), onUnlock?(payload) == true {
-                    peripheral.respond(to: request, withResult: .success)
+                if let payload = try? SitBreakBLEProtocol.decodeUnlock(data) {
+                    let accepted = writePolicy.withLock { $0.acceptsUnlock(payload) }
+                    peripheral.respond(to: request, withResult: accepted ? .success : .unlikelyError)
+                    events.append(.unlock(payload))
                 } else {
                     peripheral.respond(to: request, withResult: .unlikelyError)
                 }
             case .config:
                 if let payload = try? SitBreakBLEProtocol.decodeConfig(data) {
-                    onConfig?(payload)
                     peripheral.respond(to: request, withResult: .success)
+                    events.append(.config(payload))
                 } else {
                     peripheral.respond(to: request, withResult: .unlikelyError)
                 }
             case .start:
                 if (try? SitBreakBLEProtocol.decodeStart(data)) != nil {
-                    onStart?()
                     peripheral.respond(to: request, withResult: .success)
+                    events.append(.start)
                 } else {
                     peripheral.respond(to: request, withResult: .unlikelyError)
                 }
             case .end:
                 if (try? SitBreakBLEProtocol.decodeEnd(data)) != nil {
-                    onEnd?()
                     peripheral.respond(to: request, withResult: .success)
+                    events.append(.end)
                 } else {
                     peripheral.respond(to: request, withResult: .unlikelyError)
                 }
             case .steps:
                 if let count = try? SitBreakBLEProtocol.decodeSteps(data) {
-                    onSteps?(count)
                     peripheral.respond(to: request, withResult: .success)
+                    events.append(.steps(count))
                 } else {
                     peripheral.respond(to: request, withResult: .unlikelyError)
                 }
@@ -186,14 +145,80 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
                 peripheral.respond(to: request, withResult: .requestNotSupported)
             }
         }
+        Task { @MainActor in
+            self.dispatch(events)
+        }
     }
 
-    private func handleRead(_ peripheral: CBPeripheralManager, _ request: CBATTRequest) {
+    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
         if request.characteristic.uuid == CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID) {
-            request.value = lastStatus
+            request.value = statusBytes.withLock { $0 }
             peripheral.respond(to: request, withResult: .success)
         } else {
             peripheral.respond(to: request, withResult: .requestNotSupported)
+        }
+    }
+
+    private func dispatch(_ events: [MacBLEWriteEvent]) {
+        for event in events {
+            switch event {
+            case .unlock(let payload):
+                _ = onUnlock?(payload)
+            case .config(let payload):
+                onConfig?(payload)
+            case .start:
+                onStart?()
+            case .end:
+                onEnd?()
+            case .steps(let count):
+                onSteps?(count)
+            }
+        }
+    }
+
+    private func didAddService(errorMessage: String?) {
+        if let errorMessage {
+            log.error("Add service failed: \(errorMessage, privacy: .public)")
+            serviceReady = false
+            return
+        }
+        serviceReady = true
+        log.info("SitBreak service ready")
+        startAdvertisingIfReady()
+        pushStatus()
+    }
+
+    private func notePhoneLink(_ central: UUID, subscribed: Bool) {
+        if subscribed {
+            linkedCentrals.insert(central)
+        } else {
+            linkedCentrals.remove(central)
+        }
+        onPhoneLink?(!linkedCentrals.isEmpty)
+    }
+
+    private func handleManagerState() {
+        log.info("Bluetooth state \(self.manager.state.rawValue)")
+        if manager.state == .poweredOn {
+            onRadioChange?(nil)
+            rebuildService()
+        } else {
+            serviceReady = false
+            linkedCentrals.removeAll()
+            onPhoneLink?(false)
+            if manager.isAdvertising {
+                manager.stopAdvertising()
+            }
+            switch manager.state {
+            case .poweredOff:
+                onRadioChange?("Bluetooth is off")
+            case .unauthorized:
+                onRadioChange?("Bluetooth is blocked")
+            case .unsupported:
+                onRadioChange?("No Bluetooth on this Mac")
+            default:
+                onRadioChange?("Bluetooth is unavailable")
+            }
         }
     }
 
@@ -240,4 +265,12 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         let sent = manager.updateValue(lastStatus, for: statusCharacteristic, onSubscribedCentrals: nil)
         statusNeedsPush = !sent
     }
+}
+
+private enum MacBLEWriteEvent: Sendable {
+    case unlock(SitBreakBLEProtocol.UnlockPayload)
+    case config(SitBreakBLEProtocol.ConfigPayload)
+    case start
+    case end
+    case steps(Int)
 }
