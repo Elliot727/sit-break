@@ -8,8 +8,12 @@ import SitBreakCore
 final class AppModel {
     private(set) var phase: SitBreakPhase = .idle
     private(set) var tally: DailyTally = DayCounts()
+    /// 7×24 average sitting minutes for the retained window. Bind a view to this later.
+    private(set) var sitHeatmap: SitHeatmapGrid = .empty
     /// Menu Pause. A call does not clear this, and ending a call does not resume it.
     private var manualPaused = false
+    /// Sleep, display sleep, or screen lock. Counting resumes after wake/unlock.
+    private var sitInterrupted = false
     private var sitClock = SitClock()
     private var skipHold = SkipHold()
     private var broadcast = CompanionBroadcast()
@@ -44,6 +48,7 @@ final class AppModel {
     }
 
     let tallyStore: DailyTallyStore
+    let sessionStore: SitSessionStore
     private let engine: SitBreakEngine
     private let clock: ManualClock
     private let idleMonitor: any IdleMeasuring
@@ -53,6 +58,7 @@ final class AppModel {
     private let microphone: any MicrophoneInputChecking
     private var clockTask: Task<Void, Never>?
     private var lastHandledOutcome: SitBreakOutcome?
+    private var interruptionObservers: [NSObjectProtocol] = []
     /// Steps shown in the menu while a break is on screen.
     private(set) var reportedSteps = 0
 
@@ -93,6 +99,7 @@ final class AppModel {
 
     init(
         tallyStore: DailyTallyStore? = nil,
+        sessionStore: SitSessionStore? = nil,
         clock: ManualClock? = nil,
         idleMonitor: (any IdleMeasuring)? = nil,
         overlay: (any OverlayPresenting)? = nil,
@@ -104,6 +111,7 @@ final class AppModel {
         settings = loaded
         menuBar = MenuBarPresentation(sitDuration: loaded.sitDuration)
         let tallyStore = tallyStore ?? DailyTallyStore()
+        let sessionStore = sessionStore ?? SitSessionStore()
         let clock = clock ?? ManualClock(now: Date())
         let idleMonitor = idleMonitor ?? IdleMonitor()
         let overlay = overlay ?? OverlayController()
@@ -111,6 +119,7 @@ final class AppModel {
         let notifier = notifier ?? MacBreakNotifier()
         let microphone = microphone ?? MicrophoneMonitor()
         self.tallyStore = tallyStore
+        self.sessionStore = sessionStore
         self.clock = clock
         engine = SitBreakEngine(settings: loaded, clock: clock)
         self.idleMonitor = idleMonitor
@@ -120,6 +129,7 @@ final class AppModel {
         self.microphone = microphone
         introDismissed = UserDefaults.standard.bool(forKey: Self.introDismissedKey)
         tally = tallyStore.tally()
+        sitHeatmap = sessionStore.heatmap()
         overlay.onSkipHoldChanged = { [weak self] holding in
             Task { @MainActor in
                 self?.setSkipHolding(holding)
@@ -152,6 +162,7 @@ final class AppModel {
             self?.notePhoneLink(linked)
         }
         notifier.requestPermission()
+        observeSitInterruptions()
         startClock()
     }
 
@@ -168,6 +179,7 @@ final class AppModel {
         guard !isBreakActive else { return }
         manualPaused = false
         sitClock.clearHoldsForForcedBreak()
+        sessionStore.endOpenSession(at: clock.now)
         engine.noteActivity(at: clock.now)
         clock.advance(engine.settings.sitDuration + engine.timing.graceCap)
         engine.tick(now: clock.now)
@@ -189,12 +201,23 @@ final class AppModel {
             sitClock.resumeFromPauseOrHold(phase: phase, engine: engine, clock: clock, microphone: microphone)
         } else {
             manualPaused = true
+            sessionStore.endOpenSession(at: clock.now)
         }
         publish()
     }
 
     func quit() {
+        prepareForTermination()
         NSApp.terminate(nil)
+    }
+
+    func prepareForTermination() {
+        sessionStore.endOpenSession(at: clock.now)
+        sitHeatmap = sessionStore.heatmap()
+    }
+
+    func worstSitHours(limit: Int = 5) -> [SitHourSlot] {
+        SitHeatmap.worstSlots(in: sitHeatmap, limit: limit)
     }
 
     private func startClock() {
@@ -290,7 +313,9 @@ final class AppModel {
         let nextPhase = engine.phase
         broadcast.adoptEnginePhase(nextPhase)
         phase = nextPhase
+        syncSitSession()
         tally = tallyStore.tally()
+        sitHeatmap = sessionStore.heatmap()
         broadcast.resetStepsUnlessBreak(phase)
         reportedSteps = broadcast.companionSteps
         let remaining = max(0, settings.sitDuration - engine.accumulatedActiveSit)
@@ -327,6 +352,50 @@ final class AppModel {
         if menuBar.title != previousTitle || menuBar.symbol != previousSymbol || menuBar.countdownText != previousCountdown {
             onInterfaceChange?()
         }
+    }
+
+    private var isRecordingSit: Bool {
+        !isPaused && !sitInterrupted && engine.isCountingSit
+    }
+
+    private func syncSitSession() {
+        sessionStore.note(counting: isRecordingSit, at: clock.now)
+    }
+
+    private func observeSitInterruptions() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let stop: (Notification) -> Void = { [weak self] _ in
+            guard let self else { return }
+            self.sitInterrupted = true
+            self.sessionStore.endOpenSession(at: self.clock.now)
+            self.sitHeatmap = self.sessionStore.heatmap()
+        }
+        let resume: (Notification) -> Void = { [weak self] _ in
+            self?.sitInterrupted = false
+        }
+        interruptionObservers = [
+            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: stop),
+            workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: stop),
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: resume),
+            workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: resume),
+        ]
+        let distributed = DistributedNotificationCenter.default()
+        interruptionObservers.append(
+            contentsOf: [
+                distributed.addObserver(
+                    forName: NSNotification.Name("com.apple.screenIsLocked"),
+                    object: nil,
+                    queue: .main,
+                    using: stop
+                ),
+                distributed.addObserver(
+                    forName: NSNotification.Name("com.apple.screenIsUnlocked"),
+                    object: nil,
+                    queue: .main,
+                    using: resume
+                ),
+            ]
+        )
     }
 
     private static let introDismissedKey = "sitbreak.mac.intro.dismissed"

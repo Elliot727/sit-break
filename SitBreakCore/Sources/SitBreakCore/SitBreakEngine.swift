@@ -45,6 +45,11 @@ public final class SitBreakEngine {
         max(0, settings.sitDuration + timing.graceCap - accumulatedActiveSit)
     }
 
+    /// True while the engine is adding wall time to `accumulatedActiveSit`.
+    public var isCountingSit: Bool {
+        isActivelySitting && (phase == .sitting || phase == .approachingLock)
+    }
+
     public func noteActivity(at date: Date? = nil) {
         let now = resolved(date)
         settle(upTo: now)
