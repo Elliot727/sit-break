@@ -4,6 +4,7 @@ import SwiftUI
 struct PrimaryBreakButton: View {
     var title: String
     var enabled = true
+    var isPrimaryAction = false
     var action: () -> Void
 
     var body: some View {
@@ -18,5 +19,6 @@ struct PrimaryBreakButton: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : WatchMetrics.disabledOpacity)
+        .watchHandGesturePrimary(isPrimaryAction && enabled)
     }
 }

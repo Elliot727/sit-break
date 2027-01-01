@@ -8,6 +8,7 @@ struct WatchSessionScreen<Extra: View>: View {
     var caption: String
     var buttonTitle: String? = nil
     var buttonEnabled = true
+    var isPrimaryAction = false
     var buttonAction: () -> Void = {}
     @ViewBuilder var extra: () -> Extra
 
@@ -32,6 +33,7 @@ struct WatchSessionScreen<Extra: View>: View {
                 PrimaryBreakButton(
                     title: buttonTitle,
                     enabled: buttonEnabled,
+                    isPrimaryAction: isPrimaryAction,
                     action: buttonAction
                 )
             }
