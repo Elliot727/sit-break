@@ -34,9 +34,10 @@ public final class SitSessionStore {
         closed = snapshot.sessions
         openStart = snapshot.openStart
         lastCountedAt = snapshot.lastCountedAt
+        let loaded = Snapshot(sessions: closed, openStart: openStart, lastCountedAt: lastCountedAt)
         resolveAbandonedOpenSession()
         prune(at: clock.now)
-        persist(now: clock.now, force: true)
+        persistIfChanged(from: loaded, now: clock.now, throttleHeartbeat: false)
     }
 
     public func sessions() -> [SitSession] {
@@ -55,8 +56,8 @@ public final class SitSessionStore {
     /// Drive from the Mac tick. `counting` is true only while sit time is accumulating.
     public func note(counting: Bool, at date: Date? = nil) {
         let now = date ?? clock.now
+        let before = snapshot
         splitIfInterrupted(at: now)
-        let began = counting && openStart == nil
         if counting {
             if openStart == nil {
                 openStart = now
@@ -66,15 +67,16 @@ public final class SitSessionStore {
             closeOpenSession(ending: now)
         }
         prune(at: now)
-        persist(now: now, force: began || !counting)
+        persistIfChanged(from: before, now: now, throttleHeartbeat: true)
     }
 
     /// Quit, sleep, lock, pause, or call hold: close at `date` (or last counted tick).
     public func endOpenSession(at date: Date? = nil) {
         let now = date ?? clock.now
+        let before = snapshot
         closeOpenSession(ending: now)
         prune(at: now)
-        persist(now: now, force: true)
+        persistIfChanged(from: before, now: now, throttleHeartbeat: false)
     }
 
     public func heatmap(in range: Range<Date>) -> SitHeatmapGrid {
@@ -131,13 +133,22 @@ public final class SitSessionStore {
         closed.removeAll { $0.end <= cutoff }
     }
 
-    private func persist(now: Date, force: Bool) {
-        if !force, let lastPersistAt, now.timeIntervalSince(lastPersistAt) < 1 {
+    private var snapshot: Snapshot {
+        Snapshot(sessions: closed, openStart: openStart, lastCountedAt: lastCountedAt)
+    }
+
+    private func persistIfChanged(from before: Snapshot, now: Date, throttleHeartbeat: Bool) {
+        let after = snapshot
+        guard before != after else { return }
+        let onlyHeartbeat =
+            before.sessions == after.sessions
+            && before.openStart == after.openStart
+            && before.lastCountedAt != after.lastCountedAt
+        if throttleHeartbeat, onlyHeartbeat, let lastPersistAt, now.timeIntervalSince(lastPersistAt) < 1 {
             return
         }
         lastPersistAt = now
-        let snapshot = Snapshot(sessions: closed, openStart: openStart, lastCountedAt: lastCountedAt)
-        if let data = try? JSONEncoder().encode(snapshot) {
+        if let data = try? JSONEncoder().encode(after) {
             try? persistence.save(data)
         }
     }

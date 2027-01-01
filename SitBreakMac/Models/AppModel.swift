@@ -179,7 +179,7 @@ final class AppModel {
         guard !isBreakActive else { return }
         manualPaused = false
         sitClock.clearHoldsForForcedBreak()
-        sessionStore.endOpenSession(at: clock.now)
+        sessionStore.endOpenSession(at: Date())
         engine.noteActivity(at: clock.now)
         clock.advance(engine.settings.sitDuration + engine.timing.graceCap)
         engine.tick(now: clock.now)
@@ -201,7 +201,7 @@ final class AppModel {
             sitClock.resumeFromPauseOrHold(phase: phase, engine: engine, clock: clock, microphone: microphone)
         } else {
             manualPaused = true
-            sessionStore.endOpenSession(at: clock.now)
+            sessionStore.endOpenSession(at: Date())
         }
         publish()
     }
@@ -212,7 +212,7 @@ final class AppModel {
     }
 
     func prepareForTermination() {
-        sessionStore.endOpenSession(at: clock.now)
+        sessionStore.endOpenSession(at: Date())
         sitHeatmap = sessionStore.heatmap()
     }
 
@@ -359,7 +359,7 @@ final class AppModel {
     }
 
     private func syncSitSession() {
-        sessionStore.note(counting: isRecordingSit, at: clock.now)
+        sessionStore.note(counting: isRecordingSit, at: Date())
     }
 
     private func observeSitInterruptions() {
@@ -367,7 +367,7 @@ final class AppModel {
         let stop: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             self.sitInterrupted = true
-            self.sessionStore.endOpenSession(at: self.clock.now)
+            self.sessionStore.endOpenSession(at: Date())
             self.sitHeatmap = self.sessionStore.heatmap()
         }
         let resume: (Notification) -> Void = { [weak self] _ in
