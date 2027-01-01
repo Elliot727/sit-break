@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SitBreakCore
 
+@MainActor
 @Suite("Sit session store")
 struct SitSessionStoreTests {
     @Test func recordsClosedActiveSit() throws {
@@ -220,6 +221,7 @@ struct SitSessionStoreTests {
 }
 
 /// Heartbeat at 1s so a sitting stretch is not treated as sleep (`interruptionGap` is 2s).
+@MainActor
 private func countSit(
     _ store: SitSessionStore,
     clock: ManualClock,

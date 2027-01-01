@@ -4,6 +4,7 @@ import Foundation
 ///
 /// Follows `DailyTallyStore`: injectable clock and `SitBreakTallyPersistence`.
 /// Local only. Sessions older than eight weeks are dropped.
+@MainActor
 public final class SitSessionStore {
     public static let persistenceKey = "sitbreak.sessions.v1"
     public static let retentionWeeks = 8

@@ -144,6 +144,7 @@ struct SitBreakEngineTests {
 }
 
 /// Per-test fixtures. Classes stay on this isolation; they are not stored on the suite.
+@MainActor
 private struct EngineHarness {
     let clock: ManualClock
     let engine: SitBreakEngine

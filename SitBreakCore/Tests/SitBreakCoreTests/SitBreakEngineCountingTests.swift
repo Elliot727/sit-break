@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SitBreakCore
 
+@MainActor
 @Suite("Sit engine counting")
 struct SitBreakEngineCountingTests {
     @Test func idleStopsCountingSit() {
