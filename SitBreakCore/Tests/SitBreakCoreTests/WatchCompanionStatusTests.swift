@@ -1,70 +1,75 @@
-import XCTest
+import Testing
 @testable import SitBreakCore
 
-final class WatchCompanionStatusTests: XCTestCase {
-    func testUnsupportedWinsEvenIfOtherFlagsAreTrue() {
-        let status = WatchCompanionStatus.resolve(
+@Suite
+struct WatchCompanionStatusTests {
+    @Test(arguments: [
+        WatchStatusCase(
             isSupported: false,
             isPaired: true,
             isInstalled: true,
-            activation: .activated
-        )
-        XCTAssertEqual(status, .unsupported)
-        XCTAssertEqual(status.settingsLabel, "Unavailable")
-    }
-
-    func testUnknownWhileActivationIsPending() {
-        let status = WatchCompanionStatus.resolve(
+            activation: .activated,
+            expected: .unsupported,
+            label: "Unavailable"
+        ),
+        WatchStatusCase(
             isSupported: true,
             isPaired: true,
             isInstalled: true,
-            activation: .pending
-        )
-        XCTAssertEqual(status, .unknown)
-        XCTAssertEqual(status.settingsLabel, "Checking…")
-    }
-
-    func testFailedActivationIsUnavailableNotChecking() {
-        let status = WatchCompanionStatus.resolve(
+            activation: .pending,
+            expected: .unknown,
+            label: "Checking…"
+        ),
+        WatchStatusCase(
             isSupported: true,
             isPaired: true,
             isInstalled: true,
-            activation: .failed
-        )
-        XCTAssertEqual(status, .unsupported)
-        XCTAssertEqual(status.settingsLabel, "Unavailable")
-    }
-
-    func testUnpairedBeforeInstallIsConsulted() {
-        let status = WatchCompanionStatus.resolve(
+            activation: .failed,
+            expected: .unsupported,
+            label: "Unavailable"
+        ),
+        WatchStatusCase(
             isSupported: true,
             isPaired: false,
             isInstalled: true,
-            activation: .activated
-        )
-        XCTAssertEqual(status, .unpaired)
-        XCTAssertEqual(status.settingsLabel, "Not paired")
-    }
-
-    func testPairedWithoutWatchApp() {
-        let status = WatchCompanionStatus.resolve(
+            activation: .activated,
+            expected: .unpaired,
+            label: "Not paired"
+        ),
+        WatchStatusCase(
             isSupported: true,
             isPaired: true,
             isInstalled: false,
-            activation: .activated
-        )
-        XCTAssertEqual(status, .notInstalled)
-        XCTAssertEqual(status.settingsLabel, "Not installed")
-    }
-
-    func testInstalledOnPairedWatch() {
-        let status = WatchCompanionStatus.resolve(
+            activation: .activated,
+            expected: .notInstalled,
+            label: "Not installed"
+        ),
+        WatchStatusCase(
             isSupported: true,
             isPaired: true,
             isInstalled: true,
-            activation: .activated
+            activation: .activated,
+            expected: .installed,
+            label: "Installed"
+        ),
+    ])
+    func resolve(_ sample: WatchStatusCase) {
+        let status = WatchCompanionStatus.resolve(
+            isSupported: sample.isSupported,
+            isPaired: sample.isPaired,
+            isInstalled: sample.isInstalled,
+            activation: sample.activation
         )
-        XCTAssertEqual(status, .installed)
-        XCTAssertEqual(status.settingsLabel, "Installed")
+        #expect(status == sample.expected)
+        #expect(status.settingsLabel == sample.label)
     }
+}
+
+struct WatchStatusCase: Sendable {
+    var isSupported: Bool
+    var isPaired: Bool
+    var isInstalled: Bool
+    var activation: WatchConnectivityActivation
+    var expected: WatchCompanionStatus
+    var label: String
 }

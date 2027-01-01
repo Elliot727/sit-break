@@ -1,14 +1,15 @@
-import XCTest
+import Testing
 @testable import SitBreakCore
 
-final class SitBreakEngineTests: XCTestCase {
-    private var clock: ManualClock!
-    private var engine: SitBreakEngine!
+@Suite
+struct SitBreakEngineTests {
+    private let clock: ManualClock
+    private let engine: SitBreakEngine
 
-    override func setUp() {
-        super.setUp()
-        clock = ManualClock()
-        engine = SitBreakEngine(
+    init() {
+        let clock = ManualClock()
+        self.clock = clock
+        self.engine = SitBreakEngine(
             settings: SitBreakSettings(
                 sitDuration: 30 * 60,
                 stepTarget: 150,
@@ -19,127 +20,127 @@ final class SitBreakEngineTests: XCTestCase {
         )
     }
 
-    func testStartsIdle() {
-        XCTAssertEqual(engine.phase, .idle)
+    @Test func startsIdle() {
+        #expect(engine.phase == .idle)
     }
 
-    func testActivityBeginsSitting() {
+    @Test func activityBeginsSitting() {
         engine.noteActivity(at: clock.now)
-        XCTAssertEqual(engine.phase, .sitting)
+        #expect(engine.phase == .sitting)
     }
 
-    func testTimerProgressionIntoApproachingWindow() {
+    @Test func timerProgressionIntoApproachingWindow() {
         engine.noteActivity(at: clock.now)
         clock.advance(25 * 60)
         engine.tick(now: clock.now)
 
-        XCTAssertEqual(engine.phase, .approachingLock)
-        XCTAssertEqual(engine.accumulatedActiveSit, 25 * 60, accuracy: 0.01)
+        #expect(engine.phase == .approachingLock)
+        #expect(abs(engine.accumulatedActiveSit - 25 * 60) < 0.01)
     }
 
-    func testForceTriggerAtSitDurationPlusGrace() {
+    @Test func forceTriggerAtSitDurationPlusGrace() {
         engine.noteActivity(at: clock.now)
         clock.advance(33 * 60)
         engine.tick(now: clock.now)
 
-        XCTAssertEqual(engine.phase, .activeBreak)
+        #expect(engine.phase == .activeBreak)
     }
 
-    func testPauseAwareIdleStartsBreak() {
+    @Test func pauseAwareIdleStartsBreak() {
         engine.noteActivity(at: clock.now)
         clock.advance(25 * 60)
         engine.tick(now: clock.now)
-        XCTAssertEqual(engine.phase, .approachingLock)
+        #expect(engine.phase == .approachingLock)
 
         clock.advance(5)
         engine.noteIdle(seconds: 5, at: clock.now)
 
-        XCTAssertEqual(engine.phase, .activeBreak)
+        #expect(engine.phase == .activeBreak)
     }
 
-    func testDoesNotTriggerOnShortIdleBeforeApproaching() {
+    @Test func doesNotTriggerOnShortIdleBeforeApproaching() {
         engine.noteActivity(at: clock.now)
         clock.advance(10 * 60)
         engine.tick(now: clock.now)
         clock.advance(8)
         engine.noteIdle(seconds: 8, at: clock.now)
 
-        XCTAssertEqual(engine.phase, .sitting)
+        #expect(engine.phase == .sitting)
     }
 
-    func testLongIdleDoesNotResetTheSit() {
+    @Test func longIdleDoesNotResetTheSit() {
         engine.noteActivity(at: clock.now)
         clock.advance(10 * 60)
         engine.tick(now: clock.now)
-        XCTAssertEqual(engine.phase, .sitting)
+        #expect(engine.phase == .sitting)
 
         clock.advance(3 * 60 + 1)
         engine.notePresent(idle: 3 * 60 + 1, at: clock.now)
 
-        XCTAssertEqual(engine.phase, .sitting)
-        XCTAssertEqual(engine.accumulatedActiveSit, 13 * 60 + 1, accuracy: 0.01)
-        XCTAssertNil(engine.lastOutcome)
+        #expect(engine.phase == .sitting)
+        #expect(abs(engine.accumulatedActiveSit - (13 * 60 + 1)) < 0.01)
+        #expect(engine.lastOutcome == nil)
     }
 
-    func testBreakStaysActiveWithoutAWait() {
+    @Test func breakStaysActiveWithoutAWait() {
         enterBreak()
         clock.advance(60)
         engine.tick(now: clock.now)
-        XCTAssertEqual(engine.phase, .activeBreak)
+        #expect(engine.phase == .activeBreak)
     }
 
-    func testUnlockRecordsHitOutcome() {
+    @Test func unlockRecordsHitOutcome() {
         enterBreak()
         engine.unlock()
 
-        XCTAssertEqual(engine.phase, .idle)
-        XCTAssertEqual(engine.lastOutcome, .hit)
+        #expect(engine.phase == .idle)
+        #expect(engine.lastOutcome == .hit)
     }
 
-    func testSkipRequiresHoldWhenUsingCompleteSkipHold() {
+    @Test func skipRequiresHoldWhenUsingCompleteSkipHold() {
         enterBreak()
         engine.beginSkipHold(at: clock.now)
         clock.advance(4)
-        XCTAssertFalse(engine.completeSkipHold(at: clock.now))
-        XCTAssertEqual(engine.phase, .activeBreak)
+        #expect(!engine.completeSkipHold(at: clock.now))
+        #expect(engine.phase == .activeBreak)
 
         clock.advance(1)
-        XCTAssertTrue(engine.completeSkipHold(at: clock.now))
-        XCTAssertEqual(engine.phase, .skipped)
-        XCTAssertEqual(engine.lastOutcome, .skip)
+        #expect(engine.completeSkipHold(at: clock.now))
+        #expect(engine.phase == .skipped)
+        #expect(engine.lastOutcome == .skip)
     }
 
-    func testSkipDirectCallForUIThatAlreadyHeld() {
+    @Test func skipDirectCallForUIThatAlreadyHeld() {
         enterBreak()
         engine.skip()
-        XCTAssertEqual(engine.phase, .skipped)
-        XCTAssertEqual(engine.lastOutcome, .skip)
+        #expect(engine.phase == .skipped)
+        #expect(engine.lastOutcome == .skip)
     }
 
-    func testDismissBreakDoesNotRecordSkip() {
+    @Test func dismissBreakDoesNotRecordSkip() {
         enterBreak()
         engine.dismissBreak()
-        XCTAssertEqual(engine.phase, .idle)
-        XCTAssertNil(engine.lastOutcome)
+        #expect(engine.phase == .idle)
+        #expect(engine.lastOutcome == nil)
     }
 
-    func testIdleTimeDoesNotCountAsActiveSit() {
+    @Test func idleTimeDoesNotCountAsActiveSit() {
         engine.noteActivity(at: clock.now)
         clock.advance(10 * 60)
         engine.tick(now: clock.now)
 
         clock.advance(60)
         engine.noteIdle(seconds: 60, at: clock.now)
-        XCTAssertEqual(engine.accumulatedActiveSit, 10 * 60, accuracy: 0.01)
-        XCTAssertEqual(engine.phase, .sitting)
+        #expect(abs(engine.accumulatedActiveSit - 10 * 60) < 0.01)
+        #expect(engine.phase == .sitting)
     }
 
-    func testPresenceKeepsCountingThroughReadingPauses() {
+    @Test func presenceKeepsCountingThroughReadingPauses() {
         engine.notePresent(idle: 0, at: clock.now)
         clock.advance(10 * 60)
         engine.notePresent(idle: 45, at: clock.now)
-        XCTAssertEqual(engine.phase, .sitting)
-        XCTAssertEqual(engine.accumulatedActiveSit, 10 * 60, accuracy: 0.01)
+        #expect(engine.phase == .sitting)
+        #expect(abs(engine.accumulatedActiveSit - 10 * 60) < 0.01)
     }
 
     private func enterBreak() {
@@ -148,6 +149,6 @@ final class SitBreakEngineTests: XCTestCase {
         engine.tick(now: clock.now)
         clock.advance(5)
         engine.noteIdle(seconds: 5, at: clock.now)
-        XCTAssertEqual(engine.phase, .activeBreak)
+        #expect(engine.phase == .activeBreak)
     }
 }

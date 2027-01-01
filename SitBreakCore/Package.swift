@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
@@ -15,6 +15,9 @@ let package = Package(
         .target(
             name: "SitBreakCore",
             swiftSettings: [
+                // swift-tools-version 6.0 defaults to Swift 6 language mode.
+                // Keep the library on Swift 5 so this PR does not refactor production concurrency.
+                .swiftLanguageMode(.v5),
                 .enableExperimentalFeature("StrictConcurrency"),
             ]
         ),
