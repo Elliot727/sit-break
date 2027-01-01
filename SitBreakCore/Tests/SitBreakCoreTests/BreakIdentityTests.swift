@@ -25,8 +25,10 @@ struct BreakIdentityTests {
 
     @Test func routingIgnoresClosedPeerIdsAfterRelaunch() {
         var routing = CompanionBreakRouting(lastIssuedID: 40, closedPeerID: 40)
-        #expect(routing.receive(event: "startBreak", count: 0, breakID: 1) == nil)
-        #expect(routing.receive(event: "startBreak", count: 0, breakID: 41) == .start)
+        let ignored = routing.receive(event: "startBreak", count: 0, breakID: 1)
+        #expect(ignored == nil)
+        let started = routing.receive(event: "startBreak", count: 0, breakID: 41)
+        #expect(started == .start)
         #expect(routing.openPeerID == 41)
     }
 
@@ -35,7 +37,8 @@ struct BreakIdentityTests {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let first = routing.markStarted(now: now)
         #expect(first == 1_700_000_001)
-        #expect(routing.markStarted(now: now) == first)
+        let again = routing.markStarted(now: now)
+        #expect(again == first)
         routing.markEnded(id: first)
         let second = routing.markStarted(now: now)
         #expect(second > first)
@@ -46,58 +49,53 @@ struct BreakIdentityTests {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let id = routing.ensureAlertID(now: now)
         routing.markEnded(id: id)
-        #expect(
-            !routing.shouldHonorNotification(
-                breakID: id,
-                delivered: now,
-                macPhase: .sitting,
-                now: now.addingTimeInterval(60)
-            )
+        let sitting = routing.shouldHonorNotification(
+            breakID: id,
+            delivered: now,
+            macPhase: .sitting,
+            now: now.addingTimeInterval(60)
         )
-        #expect(
-            routing.shouldHonorNotification(
-                breakID: id,
-                delivered: now,
-                macPhase: .activeBreak,
-                now: now.addingTimeInterval(60)
-            )
+        #expect(!sitting)
+        let walking = routing.shouldHonorNotification(
+            breakID: id,
+            delivered: now,
+            macPhase: .activeBreak,
+            now: now.addingTimeInterval(60)
         )
+        #expect(walking)
     }
 
     @Test func currentDueNotificationStartsAWalk() {
         var routing = CompanionBreakRouting()
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let id = routing.ensureAlertID(now: now)
-        #expect(
-            routing.shouldHonorNotification(
-                breakID: id,
-                delivered: now,
-                macPhase: .sitting,
-                now: now
-            )
+        let currentDue = routing.shouldHonorNotification(
+            breakID: id,
+            delivered: now,
+            macPhase: .sitting,
+            now: now
         )
-        #expect(
-            !routing.shouldHonorNotification(
-                breakID: 0,
-                delivered: now,
-                macPhase: .idle,
-                now: now
-            )
+        #expect(currentDue)
+        let zeroId = routing.shouldHonorNotification(
+            breakID: 0,
+            delivered: now,
+            macPhase: .idle,
+            now: now
         )
+        #expect(!zeroId)
     }
 
     @Test func oldBannerWithoutMatchingIdIsIgnored() {
         var routing = CompanionBreakRouting()
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         _ = routing.ensureAlertID(now: now)
-        #expect(
-            !routing.shouldHonorNotification(
-                breakID: 12,
-                delivered: now.addingTimeInterval(-20 * 60),
-                macPhase: .idle,
-                now: now
-            )
+        let oldBanner = routing.shouldHonorNotification(
+            breakID: 12,
+            delivered: now.addingTimeInterval(-20 * 60),
+            macPhase: .idle,
+            now: now
         )
+        #expect(!oldBanner)
     }
 
     @Test func unlockRequiresMatchingBreakId() {
@@ -150,27 +148,25 @@ struct BreakIdentityTests {
         var routing = CompanionBreakRouting()
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let id = routing.markStarted(now: now)
-        #expect(
-            !routing.shouldHonorNotification(
-                breakID: id,
-                delivered: now,
-                macPhase: .sitting,
-                companionWalking: false,
-                now: now
-            )
+        let orphan = routing.shouldHonorNotification(
+            breakID: id,
+            delivered: now,
+            macPhase: .sitting,
+            companionWalking: false,
+            now: now
         )
+        #expect(!orphan)
         #expect(!routing.walkActive)
         let next = routing.ensureAlertID(now: now)
         #expect(next > id)
-        #expect(
-            routing.shouldHonorNotification(
-                breakID: next,
-                delivered: now,
-                macPhase: .sitting,
-                companionWalking: false,
-                now: now
-            )
+        let nextDue = routing.shouldHonorNotification(
+            breakID: next,
+            delivered: now,
+            macPhase: .sitting,
+            companionWalking: false,
+            now: now
         )
+        #expect(nextDue)
     }
 
     @Test func loadClosesOrphanWalk() {
@@ -204,6 +200,7 @@ struct BreakIdentityTests {
         var loaded = CompanionBreakRouting.load(from: defaults)
         #expect(loaded.closedPeerID == routing.closedPeerID)
         #expect(loaded.lastIssuedID == routing.lastIssuedID)
-        #expect(loaded.receive(event: "endBreak", count: 0, breakID: loaded.closedPeerID) == nil)
+        let endAction = loaded.receive(event: "endBreak", count: 0, breakID: loaded.closedPeerID)
+        #expect(endAction == nil)
     }
 }
