@@ -12,20 +12,25 @@ struct SitBreakBLEWriteQueueTests {
             .init(stepTarget: 200, aptResetEnabled: false, sitDurationMinutes: 45, holdForMicrophone: false)
         )
         queue.pendingConfig = first
-        #expect(queue.beginNext()?.payload == first)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite?.payload == first)
         queue.pendingConfig = second
-        #expect(queue.finish(failed: false) == .succeeded(.config))
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .succeeded(.config))
         #expect(queue.pendingConfig == second)
         #expect(!queue.isWriting)
-        #expect(queue.beginNext()?.payload == second)
+        let secondWrite = queue.beginNext()
+        #expect(secondWrite?.payload == second)
     }
 
     @Test func newerStepsSurviveOlderWriteSuccess() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(10)
-        #expect(queue.beginNext() != nil)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(40)
-        #expect(queue.finish(failed: false) == .succeeded(.steps))
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .succeeded(.steps))
         #expect(queue.pendingSteps == SitBreakBLEProtocol.encodeSteps(40))
     }
 
@@ -34,9 +39,11 @@ struct SitBreakBLEWriteQueueTests {
         let first = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 10, aptResetCompleted: false))
         let second = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 80, aptResetCompleted: true))
         queue.pendingUnlock = first
-        #expect(queue.beginNext() != nil)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.pendingUnlock = second
-        #expect(queue.finish(failed: false) == .unlockSucceeded)
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .unlockSucceeded)
         #expect(queue.pendingUnlock == second)
     }
 
@@ -46,12 +53,16 @@ struct SitBreakBLEWriteQueueTests {
             .init(stepTarget: 150, aptResetEnabled: true)
         )
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(1)
-        #expect(queue.beginNext()?.command == .steps)
-        #expect(queue.beginNext() == nil)
+        let first = queue.beginNext()
+        #expect(first?.command == .steps)
+        let whileInFlight = queue.beginNext()
+        #expect(whileInFlight == nil)
         queue.abandonInFlight()
-        #expect(queue.beginNext() == nil)
+        let afterAbandon = queue.beginNext()
+        #expect(afterAbandon == nil)
         queue.noteLinkReset()
-        #expect(queue.beginNext()?.command == .steps)
+        let afterReset = queue.beginNext()
+        #expect(afterReset?.command == .steps)
     }
 
     @Test func abandonInFlightKeepsPendingForRetry() {
@@ -60,22 +71,27 @@ struct SitBreakBLEWriteQueueTests {
             .init(stepTarget: 150, aptResetEnabled: true, sitDurationMinutes: 30, holdForMicrophone: true)
         )
         queue.pendingConfig = config
-        #expect(queue.beginNext() != nil)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
         #expect(queue.isWriting)
         #expect(queue.pendingConfig == config)
-        #expect(queue.beginNext() == nil)
+        let whileAbandoned = queue.beginNext()
+        #expect(whileAbandoned == nil)
         queue.noteLinkReset()
         #expect(!queue.isWriting)
-        #expect(queue.beginNext()?.payload == config)
+        let retry = queue.beginNext()
+        #expect(retry?.payload == config)
     }
 
     @Test func lateFinishAfterAbandonIsIdle() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
-        #expect(queue.beginNext() != nil)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
-        #expect(queue.finish(failed: false) == .idle)
+        let lateFinish = queue.finish(failed: false)
+        #expect(lateFinish == .idle)
         #expect(queue.pendingUnlock != nil)
     }
 
@@ -88,17 +104,22 @@ struct SitBreakBLEWriteQueueTests {
             .init(stepTarget: 200, aptResetEnabled: false)
         )
         queue.pendingConfig = first
-        #expect(queue.beginNext() != nil)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
         queue.pendingConfig = second
-        #expect(queue.beginNext() == nil)
+        let blocked = queue.beginNext()
+        #expect(blocked == nil)
         queue.inFlight = .config
         queue.inFlightPayload = second
-        #expect(queue.finish(failed: false) == .idle)
+        let lateFinish = queue.finish(failed: false)
+        #expect(lateFinish == .idle)
         #expect(queue.pendingConfig == second)
         queue.noteLinkReset()
-        #expect(queue.beginNext()?.payload == second)
-        #expect(queue.finish(failed: false) == .succeeded(.config))
+        let retry = queue.beginNext()
+        #expect(retry?.payload == second)
+        let retryFinish = queue.finish(failed: false)
+        #expect(retryFinish == .succeeded(.config))
         #expect(queue.pendingConfig == nil)
     }
 
@@ -108,8 +129,10 @@ struct SitBreakBLEWriteQueueTests {
             .init(stepTarget: 120, aptResetEnabled: false)
         )
         queue.pendingConfig = config
-        #expect(queue.beginNext() != nil)
-        #expect(queue.finish(failed: true) == .retry)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
+        let failed = queue.finish(failed: true)
+        #expect(failed == .retry)
         #expect(queue.pendingConfig == config)
     }
 
@@ -120,15 +143,20 @@ struct SitBreakBLEWriteQueueTests {
         queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
         queue.pendingEnd = SitBreakBLEProtocol.encodeEnd()
         queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 3, aptResetCompleted: false))
-        #expect(queue.beginNext()?.command == .unlock)
+        let unlock = queue.beginNext()
+        #expect(unlock?.command == .unlock)
         _ = queue.finish(failed: false)
-        #expect(queue.beginNext()?.command == .end)
+        let end = queue.beginNext()
+        #expect(end?.command == .end)
         _ = queue.finish(failed: false)
-        #expect(queue.beginNext()?.command == .start)
+        let start = queue.beginNext()
+        #expect(start?.command == .start)
         _ = queue.finish(failed: false)
-        #expect(queue.beginNext()?.command == .steps)
+        let steps = queue.beginNext()
+        #expect(steps?.command == .steps)
         _ = queue.finish(failed: false)
-        #expect(queue.beginNext()?.command == .config)
+        let config = queue.beginNext()
+        #expect(config?.command == .config)
     }
 
     @Test(arguments: [
