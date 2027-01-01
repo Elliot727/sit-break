@@ -1,8 +1,9 @@
-import XCTest
+import Testing
 @testable import SitBreakCore
 
-final class SitBreakBLEWriteQueueTests: XCTestCase {
-    func testNewerConfigSurvivesOlderWriteSuccess() {
+@Suite
+struct SitBreakBLEWriteQueueTests {
+    @Test func newerConfigSurvivesOlderWriteSuccess() {
         var queue = SitBreakBLEWriteQueue()
         let first = SitBreakBLEProtocol.encodeConfig(
             .init(stepTarget: 100, aptResetEnabled: true, sitDurationMinutes: 30, holdForMicrophone: true)
@@ -11,74 +12,90 @@ final class SitBreakBLEWriteQueueTests: XCTestCase {
             .init(stepTarget: 200, aptResetEnabled: false, sitDurationMinutes: 45, holdForMicrophone: false)
         )
         queue.pendingConfig = first
-        XCTAssertEqual(queue.beginNext()?.payload, first)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite?.payload == first)
         queue.pendingConfig = second
-        XCTAssertEqual(queue.finish(failed: false), .succeeded(.config))
-        XCTAssertEqual(queue.pendingConfig, second)
-        XCTAssertFalse(queue.isWriting)
-        XCTAssertEqual(queue.beginNext()?.payload, second)
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .succeeded(.config))
+        #expect(queue.pendingConfig == second)
+        #expect(!queue.isWriting)
+        let secondWrite = queue.beginNext()
+        #expect(secondWrite?.payload == second)
     }
 
-    func testNewerStepsSurviveOlderWriteSuccess() {
+    @Test func newerStepsSurviveOlderWriteSuccess() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(10)
-        XCTAssertNotNil(queue.beginNext())
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(40)
-        XCTAssertEqual(queue.finish(failed: false), .succeeded(.steps))
-        XCTAssertEqual(queue.pendingSteps, SitBreakBLEProtocol.encodeSteps(40))
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .succeeded(.steps))
+        #expect(queue.pendingSteps == SitBreakBLEProtocol.encodeSteps(40))
     }
 
-    func testNewerUnlockSurvivesOlderWriteSuccess() {
+    @Test func newerUnlockSurvivesOlderWriteSuccess() {
         var queue = SitBreakBLEWriteQueue()
         let first = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 10, aptResetCompleted: false))
         let second = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 80, aptResetCompleted: true))
         queue.pendingUnlock = first
-        XCTAssertNotNil(queue.beginNext())
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.pendingUnlock = second
-        XCTAssertEqual(queue.finish(failed: false), .unlockSucceeded)
-        XCTAssertEqual(queue.pendingUnlock, second)
+        let firstFinish = queue.finish(failed: false)
+        #expect(firstFinish == .unlockSucceeded)
+        #expect(queue.pendingUnlock == second)
     }
 
-    func testSecondWriteWaitsUntilInFlightClears() {
+    @Test func secondWriteWaitsUntilInFlightClears() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingConfig = SitBreakBLEProtocol.encodeConfig(
             .init(stepTarget: 150, aptResetEnabled: true)
         )
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(1)
-        XCTAssertEqual(queue.beginNext()?.command, .steps)
-        XCTAssertNil(queue.beginNext())
+        let first = queue.beginNext()
+        #expect(first?.command == .steps)
+        let whileInFlight = queue.beginNext()
+        #expect(whileInFlight == nil)
         queue.abandonInFlight()
-        XCTAssertNil(queue.beginNext())
+        let afterAbandon = queue.beginNext()
+        #expect(afterAbandon == nil)
         queue.noteLinkReset()
-        XCTAssertEqual(queue.beginNext()?.command, .steps)
+        let afterReset = queue.beginNext()
+        #expect(afterReset?.command == .steps)
     }
 
-    func testAbandonInFlightKeepsPendingForRetry() {
+    @Test func abandonInFlightKeepsPendingForRetry() {
         var queue = SitBreakBLEWriteQueue()
         let config = SitBreakBLEProtocol.encodeConfig(
             .init(stepTarget: 150, aptResetEnabled: true, sitDurationMinutes: 30, holdForMicrophone: true)
         )
         queue.pendingConfig = config
-        XCTAssertNotNil(queue.beginNext())
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
-        XCTAssertTrue(queue.isWriting)
-        XCTAssertEqual(queue.pendingConfig, config)
-        XCTAssertNil(queue.beginNext())
+        #expect(queue.isWriting)
+        #expect(queue.pendingConfig == config)
+        let whileAbandoned = queue.beginNext()
+        #expect(whileAbandoned == nil)
         queue.noteLinkReset()
-        XCTAssertFalse(queue.isWriting)
-        XCTAssertEqual(queue.beginNext()?.payload, config)
+        #expect(!queue.isWriting)
+        let retry = queue.beginNext()
+        #expect(retry?.payload == config)
     }
 
-    func testLateFinishAfterAbandonIsIdle() {
+    @Test func lateFinishAfterAbandonIsIdle() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
-        XCTAssertNotNil(queue.beginNext())
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
-        XCTAssertEqual(queue.finish(failed: false), .idle)
-        XCTAssertNotNil(queue.pendingUnlock)
+        let lateFinish = queue.finish(failed: false)
+        #expect(lateFinish == .idle)
+        #expect(queue.pendingUnlock != nil)
     }
 
-    func testLateFinishCannotCompleteWriteStartedAfterAbandon() {
+    @Test func lateFinishCannotCompleteWriteStartedAfterAbandon() {
         var queue = SitBreakBLEWriteQueue()
         let first = SitBreakBLEProtocol.encodeConfig(
             .init(stepTarget: 100, aptResetEnabled: true)
@@ -87,94 +104,83 @@ final class SitBreakBLEWriteQueueTests: XCTestCase {
             .init(stepTarget: 200, aptResetEnabled: false)
         )
         queue.pendingConfig = first
-        XCTAssertNotNil(queue.beginNext())
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
         queue.abandonInFlight()
         queue.pendingConfig = second
-        XCTAssertNil(queue.beginNext())
+        let blocked = queue.beginNext()
+        #expect(blocked == nil)
         queue.inFlight = .config
         queue.inFlightPayload = second
-        XCTAssertEqual(queue.finish(failed: false), .idle)
-        XCTAssertEqual(queue.pendingConfig, second)
+        let lateFinish = queue.finish(failed: false)
+        #expect(lateFinish == .idle)
+        #expect(queue.pendingConfig == second)
         queue.noteLinkReset()
-        XCTAssertEqual(queue.beginNext()?.payload, second)
-        XCTAssertEqual(queue.finish(failed: false), .succeeded(.config))
-        XCTAssertNil(queue.pendingConfig)
+        let retry = queue.beginNext()
+        #expect(retry?.payload == second)
+        let retryFinish = queue.finish(failed: false)
+        #expect(retryFinish == .succeeded(.config))
+        #expect(queue.pendingConfig == nil)
     }
 
-    func testFailedConfigRetriesWithoutClearing() {
+    @Test func failedConfigRetriesWithoutClearing() {
         var queue = SitBreakBLEWriteQueue()
         let config = SitBreakBLEProtocol.encodeConfig(
             .init(stepTarget: 120, aptResetEnabled: false)
         )
         queue.pendingConfig = config
-        XCTAssertNotNil(queue.beginNext())
-        XCTAssertEqual(queue.finish(failed: true), .retry)
-        XCTAssertEqual(queue.pendingConfig, config)
+        let firstWrite = queue.beginNext()
+        #expect(firstWrite != nil)
+        let failed = queue.finish(failed: true)
+        #expect(failed == .retry)
+        #expect(queue.pendingConfig == config)
     }
 
-    func testPriorityIsUnlockThenEndThenStartThenStepsThenConfig() {
+    @Test func priorityIsUnlockThenEndThenStartThenStepsThenConfig() {
         var queue = SitBreakBLEWriteQueue()
         queue.pendingConfig = SitBreakBLEProtocol.encodeConfig(.init(stepTarget: 1, aptResetEnabled: true))
         queue.pendingSteps = SitBreakBLEProtocol.encodeSteps(2)
         queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
         queue.pendingEnd = SitBreakBLEProtocol.encodeEnd()
         queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 3, aptResetCompleted: false))
-        XCTAssertEqual(queue.beginNext()?.command, .unlock)
+        let unlock = queue.beginNext()
+        #expect(unlock?.command == .unlock)
         _ = queue.finish(failed: false)
-        XCTAssertEqual(queue.beginNext()?.command, .end)
+        let end = queue.beginNext()
+        #expect(end?.command == .end)
         _ = queue.finish(failed: false)
-        XCTAssertEqual(queue.beginNext()?.command, .start)
+        let start = queue.beginNext()
+        #expect(start?.command == .start)
         _ = queue.finish(failed: false)
-        XCTAssertEqual(queue.beginNext()?.command, .steps)
+        let steps = queue.beginNext()
+        #expect(steps?.command == .steps)
         _ = queue.finish(failed: false)
-        XCTAssertEqual(queue.beginNext()?.command, .config)
+        let config = queue.beginNext()
+        #expect(config?.command == .config)
     }
 
-    func testConnectingScanTimeoutGivesUp() {
-        XCTAssertEqual(
+    @Test(arguments: [
+        ScanTimeoutCase(isConnected: false, isUnlocked: false, peekOnly: false, keepAliveEnabled: true, expected: .giveUp),
+        ScanTimeoutCase(isConnected: true, isUnlocked: false, peekOnly: false, keepAliveEnabled: true, expected: .keepLink),
+        ScanTimeoutCase(isConnected: true, isUnlocked: false, peekOnly: true, keepAliveEnabled: false, expected: .sleepAfterPeek),
+        ScanTimeoutCase(isConnected: false, isUnlocked: true, peekOnly: false, keepAliveEnabled: false, expected: .keepLink),
+    ])
+    func scanTimeout(_ sample: ScanTimeoutCase) {
+        #expect(
             SitBreakBLEScanTimeout.decide(
-                isConnected: false,
-                isUnlocked: false,
-                peekOnly: false,
-                keepAliveEnabled: true
-            ),
-            .giveUp
+                isConnected: sample.isConnected,
+                isUnlocked: sample.isUnlocked,
+                peekOnly: sample.peekOnly,
+                keepAliveEnabled: sample.keepAliveEnabled
+            ) == sample.expected
         )
     }
+}
 
-    func testConnectedScanTimeoutKeepsLink() {
-        XCTAssertEqual(
-            SitBreakBLEScanTimeout.decide(
-                isConnected: true,
-                isUnlocked: false,
-                peekOnly: false,
-                keepAliveEnabled: true
-            ),
-            .keepLink
-        )
-    }
-
-    func testPeekConnectedScanTimeoutSleeps() {
-        XCTAssertEqual(
-            SitBreakBLEScanTimeout.decide(
-                isConnected: true,
-                isUnlocked: false,
-                peekOnly: true,
-                keepAliveEnabled: false
-            ),
-            .sleepAfterPeek
-        )
-    }
-
-    func testUnlockedScanTimeoutKeepsLink() {
-        XCTAssertEqual(
-            SitBreakBLEScanTimeout.decide(
-                isConnected: false,
-                isUnlocked: true,
-                peekOnly: false,
-                keepAliveEnabled: false
-            ),
-            .keepLink
-        )
-    }
+struct ScanTimeoutCase: Sendable {
+    var isConnected: Bool
+    var isUnlocked: Bool
+    var peekOnly: Bool
+    var keepAliveEnabled: Bool
+    var expected: SitBreakBLEScanTimeout.Decision
 }

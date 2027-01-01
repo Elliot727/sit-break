@@ -1,16 +1,17 @@
-import XCTest
+import Testing
 @testable import SitBreakCore
 
-final class SitBreakServicesTests: XCTestCase {
-    func testCompanionPhasesAreDistinct() {
+@Suite
+struct SitBreakServicesTests {
+    @Test func companionPhasesAreDistinct() {
         let phases: [CompanionBreakPhase] = [.idle, .walking, .aptReset, .sending, .complete]
-        XCTAssertEqual(Set(phases.map { String(describing: $0) }).count, 5)
+        #expect(Set(phases.map { String(describing: $0) }).count == 5)
     }
 
-    func testStatusPayloadUsesPhaseRawValue() {
+    @Test func statusPayloadUsesPhaseRawValue() {
         let payload = SitBreakBLEProtocol.StatusPayload(phase: .activeBreak)
-        XCTAssertEqual(payload.state, SitBreakPhase.activeBreak.rawValue)
-        XCTAssertEqual(payload.state, "activeBreak")
-        XCTAssertEqual(payload.companionLabel, "On a break")
+        #expect(payload.state == SitBreakPhase.activeBreak.rawValue)
+        #expect(payload.state == "activeBreak")
+        #expect(payload.companionLabel == "On a break")
     }
 }

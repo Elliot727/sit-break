@@ -1,25 +1,27 @@
-import XCTest
+import Foundation
+import Testing
 @testable import SitBreakCore
 
-final class LiveActivityMapperTests: XCTestCase {
+@Suite
+struct LiveActivityMapperTests {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
-    func testIdleWithoutAMacSnapshotKeepsARestoredActivity() {
+    @Test func idleWithoutAMacSnapshotKeepsARestoredActivity() {
         let snapshot = LiveActivitySnapshot(phase: .idle, macLinkKnown: false)
-        XCTAssertEqual(LiveActivityMapper.command(from: snapshot, now: now), .keep)
+        #expect(LiveActivityMapper.command(from: snapshot, now: now) == .keep)
     }
 
-    func testIdleWithAKnownMacAndNoClockEndsTheActivity() {
+    @Test func idleWithAKnownMacAndNoClockEndsTheActivity() {
         let snapshot = LiveActivitySnapshot(
             phase: .idle,
             macStatus: "Idle",
             countdownText: "—",
             macLinkKnown: true
         )
-        XCTAssertEqual(LiveActivityMapper.command(from: snapshot, now: now), .end)
+        #expect(LiveActivityMapper.command(from: snapshot, now: now) == .end)
     }
 
-    func testSittingUsesTheDueRangeWhenTheClockIsRunning() {
+    @Test func sittingUsesTheDueRangeWhenTheClockIsRunning() throws {
         let end = now.addingTimeInterval(20 * 60)
         let snapshot = LiveActivitySnapshot(
             phase: .idle,
@@ -27,18 +29,16 @@ final class LiveActivityMapperTests: XCTestCase {
             sitDuration: 30 * 60,
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected sitting content")
-        }
-        XCTAssertEqual(content.title, "Sitting")
-        XCTAssertEqual(content.symbol, "timer")
-        XCTAssertTrue(content.countsDown)
-        XCTAssertEqual(content.rangeEnd, end)
-        XCTAssertEqual(content.rangeStart, end.addingTimeInterval(-30 * 60))
-        XCTAssertTrue(content.caption.hasPrefix("Break at "))
+        let content = try requireShow(snapshot, "expected sitting content")
+        #expect(content.title == "Sitting")
+        #expect(content.symbol == "timer")
+        #expect(content.countsDown)
+        #expect(content.rangeEnd == end)
+        #expect(content.rangeStart == end.addingTimeInterval(-30 * 60))
+        #expect(content.caption.hasPrefix("Break at "))
     }
 
-    func testPausedSitUsesTheClockTextAndDoesNotTick() {
+    @Test func pausedSitUsesTheClockTextAndDoesNotTick() throws {
         let snapshot = LiveActivitySnapshot(
             phase: .idle,
             macStatus: "Paused 12:00",
@@ -46,17 +46,15 @@ final class LiveActivityMapperTests: XCTestCase {
             countdownText: "12:00",
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected paused sitting content")
-        }
-        XCTAssertEqual(content.title, "Sitting")
-        XCTAssertEqual(content.value, "12:00")
-        XCTAssertEqual(content.caption, "Paused")
-        XCTAssertFalse(content.countsDown)
-        XCTAssertEqual(content.progress, 0.4, accuracy: 0.0001)
+        let content = try requireShow(snapshot, "expected paused sitting content")
+        #expect(content.title == "Sitting")
+        #expect(content.value == "12:00")
+        #expect(content.caption == "Paused")
+        #expect(!content.countsDown)
+        #expect(abs(content.progress - 0.4) < 0.0001)
     }
 
-    func testMicrophoneHoldUsesOnHoldCopy() {
+    @Test func microphoneHoldUsesOnHoldCopy() throws {
         let snapshot = LiveActivitySnapshot(
             phase: .idle,
             microphoneInUse: true,
@@ -65,49 +63,43 @@ final class LiveActivityMapperTests: XCTestCase {
             countdownText: "5:00",
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected hold content")
-        }
-        XCTAssertEqual(content.title, "On hold")
-        XCTAssertEqual(content.symbol, "mic.fill")
-        XCTAssertEqual(content.caption, "Paused")
+        let content = try requireShow(snapshot, "expected hold content")
+        #expect(content.title == "On hold")
+        #expect(content.symbol == "mic.fill")
+        #expect(content.caption == "Paused")
     }
 
-    func testSitClockTextWithoutADueTimeStillShows() {
+    @Test func sitClockTextWithoutADueTimeStillShows() throws {
         let snapshot = LiveActivitySnapshot(
             phase: .idle,
             sitMinutes: 30,
             countdownText: "29:37",
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected sitting clock")
-        }
-        XCTAssertEqual(content.title, "Sitting")
-        XCTAssertEqual(content.value, "29:37")
-        XCTAssertFalse(content.countsDown)
-        XCTAssertTrue(content.caption.hasPrefix("Break at "))
+        let content = try requireShow(snapshot, "expected sitting clock")
+        #expect(content.title == "Sitting")
+        #expect(content.value == "29:37")
+        #expect(!content.countsDown)
+        #expect(content.caption.hasPrefix("Break at "))
     }
 
-    func testWalkingProgress() {
+    @Test func walkingProgress() throws {
         let snapshot = LiveActivitySnapshot(
             phase: .walking,
             steps: 75,
             stepTarget: 150,
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected walking content")
-        }
-        XCTAssertEqual(content.title, "Walking")
-        XCTAssertEqual(content.value, "75")
-        XCTAssertEqual(content.caption, "of 150 steps")
-        XCTAssertEqual(content.progress, 0.5, accuracy: 0.0001)
-        XCTAssertEqual(content.symbol, "figure.walk")
-        XCTAssertFalse(content.countsDown)
+        let content = try requireShow(snapshot, "expected walking content")
+        #expect(content.title == "Walking")
+        #expect(content.value == "75")
+        #expect(content.caption == "of 150 steps")
+        #expect(abs(content.progress - 0.5) < 0.0001)
+        #expect(content.symbol == "figure.walk")
+        #expect(!content.countsDown)
     }
 
-    func testPostureCountdownRange() {
+    @Test func postureCountdownRange() throws {
         let end = now.addingTimeInterval(12)
         let snapshot = LiveActivitySnapshot(
             phase: .aptReset,
@@ -116,39 +108,42 @@ final class LiveActivityMapperTests: XCTestCase {
             aptDeadline: end,
             macLinkKnown: true
         )
-        guard case .show(let content) = LiveActivityMapper.command(from: snapshot, now: now) else {
-            return XCTFail("expected posture content")
-        }
-        XCTAssertEqual(content.title, "Posture reset")
-        XCTAssertEqual(content.value, "12")
-        XCTAssertEqual(content.caption, "seconds")
-        XCTAssertEqual(content.rangeStart, end.addingTimeInterval(-30))
-        XCTAssertEqual(content.rangeEnd, end)
-        XCTAssertTrue(content.countsDown)
-        XCTAssertEqual(content.progress, 12.0 / 30.0, accuracy: 0.0001)
-        XCTAssertEqual(content.symbol, "figure.stand")
+        let content = try requireShow(snapshot, "expected posture content")
+        #expect(content.title == "Posture reset")
+        #expect(content.value == "12")
+        #expect(content.caption == "seconds")
+        #expect(content.rangeStart == end.addingTimeInterval(-30))
+        #expect(content.rangeEnd == end)
+        #expect(content.countsDown)
+        #expect(abs(content.progress - (12.0 / 30.0)) < 0.0001)
+        #expect(content.symbol == "figure.stand")
     }
 
-    func testUnlockingAndDone() {
+    @Test func unlockingAndDone() throws {
         let sending = LiveActivitySnapshot(phase: .sending, steps: 150, macLinkKnown: true)
-        guard case .show(let unlock) = LiveActivityMapper.command(from: sending, now: now) else {
-            return XCTFail("expected unlocking content")
-        }
-        XCTAssertEqual(unlock.title, "Unlocking")
-        XCTAssertEqual(unlock.progress, 1)
-        XCTAssertEqual(unlock.symbol, "lock.open")
+        let unlock = try requireShow(sending, "expected unlocking content")
+        #expect(unlock.title == "Unlocking")
+        #expect(unlock.progress == 1)
+        #expect(unlock.symbol == "lock.open")
 
         let done = LiveActivitySnapshot(phase: .complete, steps: 150, macLinkKnown: true)
-        guard case .show(let complete) = LiveActivityMapper.command(from: done, now: now) else {
-            return XCTFail("expected done content")
-        }
-        XCTAssertEqual(complete.title, "Done")
-        XCTAssertEqual(complete.caption, "steps walked")
-        XCTAssertEqual(complete.symbol, "checkmark")
+        let complete = try requireShow(done, "expected done content")
+        #expect(complete.title == "Done")
+        #expect(complete.caption == "steps walked")
+        #expect(complete.symbol == "checkmark")
     }
 
-    func testClockParseRejectsAnEmDash() {
-        XCTAssertNil(LiveActivityMapper.seconds(fromClock: "—"))
-        XCTAssertEqual(LiveActivityMapper.seconds(fromClock: "29:37"), 29 * 60 + 37)
+    @Test func clockParseRejectsAnEmDash() {
+        #expect(LiveActivityMapper.seconds(fromClock: "—") == nil)
+        #expect(LiveActivityMapper.seconds(fromClock: "29:37") == 29 * 60 + 37)
+    }
+
+    private func requireShow(_ snapshot: LiveActivitySnapshot, _ message: Comment) throws -> LiveActivityContent {
+        let command = LiveActivityMapper.command(from: snapshot, now: now)
+        guard case .show(let content) = command else {
+            Issue.record(message)
+            return try #require(Optional<LiveActivityContent>.none)
+        }
+        return content
     }
 }
