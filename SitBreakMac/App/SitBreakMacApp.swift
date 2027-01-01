@@ -31,6 +31,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        SitBreakMainQueue.assumeIsolated {
+            self.menuBar?.prepareForTermination()
+        }
+    }
 }
 
 @MainActor
@@ -106,5 +112,9 @@ final class MenuBarController: NSObject {
         }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    func prepareForTermination() {
+        model?.prepareForTermination()
     }
 }
