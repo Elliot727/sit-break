@@ -196,6 +196,32 @@ struct SitBreakBLEProtocolTests {
         }
     }
 
+    @Test func holdForMicrophoneFlagRoundTrips() throws {
+        let payload = StatusPayload(
+            phase: .sitting,
+            remainingSeconds: 30,
+            holdForMicrophone: false
+        )
+        let data = SitBreakBLEProtocol.encodeStatus(payload)
+        #expect(data[2] & 0x08 == 0)
+        let decoded = try SitBreakBLEProtocol.decodeStatus(data)
+        #expect(!decoded.holdForMicrophone)
+        #expect(StatusPayload(phase: .skipped).companionLabel == "Skipped")
+        #expect(StatusPayload(phase: .approachingLock, remainingSeconds: 90).companionLabel.hasPrefix("Sitting"))
+    }
+
+    @Test func decodeConfigRejectsWrongKindAndLength() {
+        #expect(throws: SitBreakBLEProtocol.CodecError.self) {
+            try SitBreakBLEProtocol.decodeConfig(Data([4, 1, 0]))
+        }
+        #expect(throws: SitBreakBLEProtocol.CodecError.self) {
+            try SitBreakBLEProtocol.decodeConfig(Data([2, 1, 0, 0]))
+        }
+        #expect(throws: SitBreakBLEProtocol.CodecError.self) {
+            try SitBreakBLEProtocol.decodeStart(Data([5]))
+        }
+    }
+
     @Test func stableUUIDsMatchWatchCompanion() {
         #expect(SitBreakBLEProtocol.serviceUUIDString == "A15B1701-5B17-4AE0-9A4E-53495442524B")
         #expect(SitBreakBLEProtocol.unlockCharacteristicUUIDString == "A15B1702-5B17-4AE0-9A4E-53495442524B")

@@ -1,4 +1,5 @@
 import Foundation
+import SitBreakCore
 @preconcurrency import WatchConnectivity
 
 /// Outbound WatchConnectivity queue and application-context slot.
@@ -59,8 +60,7 @@ struct WatchConnectivityMailbox {
         }
     }
 
-    func isFresh(_ sentAt: Double) -> Bool {
-        guard sentAt > 0 else { return false }
-        return Date().timeIntervalSince1970 - sentAt <= 20 * 60
+    func isFresh(_ sentAt: Double, now: Date = Date()) -> Bool {
+        WatchConnectivityFreshness.isFresh(sentAt: sentAt, now: now)
     }
 }

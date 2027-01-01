@@ -60,27 +60,13 @@ struct SitClock {
 
     /// HID idle, capped so time spent paused or on a call is not the 5-second lock pause.
     func cappedIdle(at wall: Date, idleMonitor: any IdleMeasuring) -> TimeInterval {
-        var idle = idleMonitor.idleSeconds(now: wall)
-        if let resumeWall {
-            idle = min(idle, wall.timeIntervalSince(resumeWall))
-        }
-        return idle
+        SitIdleCap.capped(hidIdle: idleMonitor.idleSeconds(now: wall), resumeWall: resumeWall, wall: wall)
     }
 
     /// A break starts on the 5-second pause in the last few minutes, on the grace lock,
     /// or on the tick that enters that window already idle.
     func breakWouldStart(adding dt: TimeInterval, idle: TimeInterval, engine: SitBreakEngine) -> Bool {
-        let phaseNow = engine.phase
-        guard phaseNow == .sitting || phaseNow == .approachingLock else { return false }
-        if phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin {
-            return true
-        }
-        let next = engine.accumulatedActiveSit + dt
-        if next >= engine.settings.sitDuration + engine.timing.graceCap {
-            return true
-        }
-        let approachingAt = engine.settings.sitDuration - engine.timing.approachingLead
-        return phaseNow == .sitting && next >= approachingAt && idle >= engine.timing.idleTriggerMin
+        engine.wouldStartBreak(adding: dt, idle: idle)
     }
 
     mutating func clearHoldsForForcedBreak() {

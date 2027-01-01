@@ -27,35 +27,24 @@ struct CompanionBroadcast {
         stepTarget: Int
     ) -> UnlockResult {
         let now = Date()
-        guard unlockGate.accepts(payload, phase: engine.phase, stepTarget: stepTarget, now: now) else {
+        switch unlockGate.result(payload, phase: engine.phase, stepTarget: stepTarget, now: now) {
+        case .rejected:
             return .rejected
-        }
-        if engine.phase == .activeBreak {
+        case .unlock:
             // Posture Skip sends aptResetCompleted false and still unlocks. The Mac
             // skip hold is the only path that records a skip.
             engine.unlock()
             unlockGate.noteAccepted(now: now)
             return .unlocked
+        case .acknowledge:
+            // The other phone or Watch finished the same break. Accept the write so
+            // that device can leave the retry screen. A skip does not open this window.
+            return .acknowledged
         }
-        // The other phone or Watch finished the same break. Accept the write so
-        // that device can leave the retry screen. A skip does not open this window.
-        return .acknowledged
     }
 
     func applying(_ payload: SitBreakBLEProtocol.ConfigPayload, to settings: SitBreakSettings) -> SitBreakSettings? {
-        guard payload.command == SitBreakBLEProtocol.configCommand else { return nil }
-        var next = settings
-        next.stepTarget = min(500, max(1, payload.stepTarget))
-        next.aptResetEnabled = payload.aptResetEnabled
-        if let hold = payload.holdForMicrophone {
-            next.holdForMicrophone = hold
-        }
-        if let minutes = payload.sitDurationMinutes {
-            let clamped = min(60, max(15, minutes))
-            let snapped = Int((Double(clamped) / 5).rounded()) * 5
-            next.sitDurationMinutes = min(60, max(15, snapped))
-        }
-        return next
+        settings.applying(payload)
     }
 
     mutating func adoptCompanionSteps(_ count: Int) -> Bool {

@@ -76,6 +76,23 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
             defaults.set(data, forKey: Self.defaultsKey)
         }
     }
+
+    /// Companion CONFIG write. Step target is 1...500; sit length snaps to 15...60 by fives.
+    public func applying(_ payload: SitBreakBLEProtocol.ConfigPayload) -> SitBreakSettings? {
+        guard payload.command == SitBreakBLEProtocol.configCommand else { return nil }
+        var next = self
+        next.stepTarget = min(500, max(1, payload.stepTarget))
+        next.aptResetEnabled = payload.aptResetEnabled
+        if let hold = payload.holdForMicrophone {
+            next.holdForMicrophone = hold
+        }
+        if let minutes = payload.sitDurationMinutes {
+            let clamped = min(60, max(15, minutes))
+            let snapped = Int((Double(clamped) / 5).rounded()) * 5
+            next.sitDurationMinutes = min(60, max(15, snapped))
+        }
+        return next
+    }
 }
 
 /// Pause-aware lock timing. Apps generally leave these at defaults.

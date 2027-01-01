@@ -45,6 +45,50 @@ struct DailyTallyStoreTests {
         }
     }
 
+    @Test func corruptPersistenceStartsEmpty() throws {
+        let clock = ManualClock(now: try date(2026, 12, 26, 9, 0))
+        let persistence = InMemoryTallyPersistence(data: Data("not-json".utf8))
+        let store = DailyTallyStore(clock: clock, persistence: persistence)
+        #expect(store.todayHits == 0)
+        #expect(store.todaySkips == 0)
+        store.recordHit(on: try date(2026, 12, 26, 18, 0))
+        #expect(store.tally().hits == 1)
+        #expect(store.todayCounts().skipped == 0)
+        store.recordSkip(on: try date(2026, 12, 26, 19, 0))
+        #expect(store.todaySkips == 1)
+        var counts = DayCounts(hits: 2, skips: 3)
+        counts.skipped = 4
+        #expect(counts.skips == 4)
+    }
+
+    @Test func userDefaultsAndFilePersistence() throws {
+        let clock = ManualClock(now: try date(2026, 12, 27, 8, 0))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let suite = "sitbreak.tests.tally.ud"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let ud = UserDefaultsTallyPersistence(key: "tally", defaults: defaults)
+        let first = DailyTallyStore(calendar: calendar, clock: clock, persistence: ud)
+        first.recordHit()
+        let restored = DailyTallyStore(calendar: calendar, clock: clock, persistence: ud)
+        #expect(restored.todayHits == 1)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sitbreak-tally-\(UUID().uuidString)")
+            .appendingPathComponent("tally.json")
+        let file = FileTallyPersistence(url: url)
+        let written = DailyTallyStore(calendar: calendar, clock: clock, persistence: file)
+        written.recordSkip()
+        let fromFile = DailyTallyStore(calendar: calendar, clock: clock, persistence: file)
+        #expect(fromFile.todaySkips == 1)
+        let missing = FileTallyPersistence(
+            url: FileManager.default.temporaryDirectory
+                .appendingPathComponent("sitbreak-missing-\(UUID().uuidString)/tally.json")
+        )
+        #expect(try missing.load() == nil)
+    }
+
     @Test func engineSkipThenTally() {
         let clock = ManualClock()
         let engine = SitBreakEngine(clock: clock)

@@ -190,6 +190,35 @@ struct BreakIdentityTests {
         #expect(routing.walkActive)
     }
 
+    @Test func receiveIgnoresUnknownAndClosedEvents() {
+        var routing = CompanionBreakRouting(lastIssuedID: 10, closedPeerID: 10)
+        #expect(routing.receive(event: "startBreak", count: 0, breakID: 0) == nil)
+        #expect(routing.receive(event: "endBreak", count: 0, breakID: 9) == nil)
+        #expect(routing.receive(event: "ping", count: 0, breakID: 11) == nil)
+        #expect(routing.receive(event: "steps", count: 40, breakID: 11) == .steps(40))
+        #expect(routing.receive(event: "endBreak", count: 0, breakID: 11) == .end)
+        #expect(routing.receive(event: "endBreak", count: 0, breakID: 11) == nil)
+        routing.markEnded(id: 0)
+        #expect(routing.closedPeerID == 11)
+    }
+
+    @Test func closeOrphanWalkWithoutAnIdClearsTheFlag() {
+        var routing = CompanionBreakRouting(walkActive: true)
+        #expect(routing.closeOrphanWalk())
+        #expect(!routing.walkActive)
+        #expect(!routing.closeOrphanWalk())
+    }
+
+    @Test func loadFallsBackWhenJSONIsCorrupt() {
+        let suite = "sitbreak.tests.routing.corrupt"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(Data("nope".utf8), forKey: CompanionBreakRouting.defaultsKey)
+        let loaded = CompanionBreakRouting.load(from: defaults)
+        #expect(loaded.lastIssuedID == 0)
+        #expect(!loaded.walkActive)
+    }
+
     @Test func routingPersistenceRoundTrip() {
         let defaults = UserDefaults(suiteName: "sitbreak.tests.routing")!
         defaults.removePersistentDomain(forName: "sitbreak.tests.routing")

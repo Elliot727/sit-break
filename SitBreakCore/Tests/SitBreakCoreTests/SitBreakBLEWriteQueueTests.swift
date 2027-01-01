@@ -159,6 +159,54 @@ struct SitBreakBLEWriteQueueTests {
         #expect(config?.command == .config)
     }
 
+    @Test func clearAllDropsPendingAndInFlight() {
+        var queue = SitBreakBLEWriteQueue()
+        queue.pendingUnlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 1, aptResetCompleted: false))
+        queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        #expect(queue.hasPending)
+        #expect(queue.beginNext() != nil)
+        queue.clearAll()
+        #expect(!queue.hasPending)
+        #expect(!queue.isWriting)
+        #expect(queue.beginNext() == nil)
+        #expect(queue.finish(failed: false) == .idle)
+    }
+
+    @Test func startRetriesThreeTimesThenDrops() {
+        var queue = SitBreakBLEWriteQueue()
+        queue.pendingStart = SitBreakBLEProtocol.encodeStart(.init())
+        #expect(queue.beginNext()?.command == .start)
+        #expect(queue.finish(failed: true) == .retry)
+        #expect(queue.pendingStart != nil)
+        #expect(queue.beginNext() != nil)
+        #expect(queue.finish(failed: true) == .retry)
+        #expect(queue.beginNext() != nil)
+        #expect(queue.finish(failed: true) == .retry)
+        #expect(queue.pendingStart == nil)
+        #expect(queue.startAttempts == 0)
+    }
+
+    @Test func failedUnlockDoesNotClearPending() {
+        var queue = SitBreakBLEWriteQueue()
+        let unlock = SitBreakBLEProtocol.encodeUnlock(.unlock(steps: 9, aptResetCompleted: false))
+        queue.pendingUnlock = unlock
+        #expect(queue.beginNext() != nil)
+        #expect(queue.finish(failed: true) == .unlockFailed)
+        #expect(queue.pendingUnlock == unlock)
+        #expect(SitBreakBLEWriteQueue.writeResponseTimeout == 5)
+    }
+
+    @Test func failedStepsClearsOnlyTheSentPayload() {
+        var queue = SitBreakBLEWriteQueue()
+        let first = SitBreakBLEProtocol.encodeSteps(4)
+        let second = SitBreakBLEProtocol.encodeSteps(9)
+        queue.pendingSteps = first
+        #expect(queue.beginNext() != nil)
+        queue.pendingSteps = second
+        #expect(queue.finish(failed: true) == .retry)
+        #expect(queue.pendingSteps == second)
+    }
+
     @Test(arguments: [
         ScanTimeoutCase(isConnected: false, isUnlocked: false, peekOnly: false, keepAliveEnabled: true, expected: .giveUp),
         ScanTimeoutCase(isConnected: true, isUnlocked: false, peekOnly: false, keepAliveEnabled: true, expected: .keepLink),
