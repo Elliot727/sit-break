@@ -1,8 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import SitBreakCore
 
-final class SitHeatmapTests: XCTestCase {
-    func testSplitsAcrossHourAndMidnight() {
+@Suite("Sit heatmap")
+struct SitHeatmapTests {
+    @Test func splitsAcrossHourAndMidnight() {
         let calendar = utc
         let start = date(2026, 12, 1, 23, 45, calendar: calendar)
         let end = date(2026, 12, 2, 0, 20, calendar: calendar)
@@ -18,12 +20,12 @@ final class SitHeatmapTests: XCTestCase {
 
         let tuesday = 3
         let wednesday = 4
-        XCTAssertEqual(grid[tuesday - 1, 23], 15, accuracy: 0.001)
-        XCTAssertEqual(grid[wednesday - 1, 0], 20, accuracy: 0.001)
-        XCTAssertEqual(grid[tuesday - 1, 22], 0)
+        #expect(abs(grid[tuesday - 1, 23] - 15) <= 0.001)
+        #expect(abs(grid[wednesday - 1, 0] - 20) <= 0.001)
+        #expect(grid[tuesday - 1, 22] == 0)
     }
 
-    func testAverageDividesByWeekdayOccurrencesInRange() {
+    @Test func averageDividesByWeekdayOccurrencesInRange() {
         let calendar = utc
         let mondayA = SitSession(
             start: date(2026, 1, 5, 9, 0, calendar: calendar),
@@ -42,11 +44,11 @@ final class SitHeatmapTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(calendar.component(.weekday, from: mondayA.start), 2)
-        XCTAssertEqual(grid[1, 9], 20, accuracy: 0.001)
+        #expect(calendar.component(.weekday, from: mondayA.start) == 2)
+        #expect(abs(grid[1, 9] - 20) <= 0.001)
     }
 
-    func testWorstSlotsAreHighestAverages() {
+    @Test func worstSlotsAreHighestAverages() {
         let calendar = utc
         let sessions = [
             SitSession(
@@ -63,22 +65,22 @@ final class SitHeatmapTests: XCTestCase {
         let grid = SitHeatmap.averageMinutesGrid(sessions: sessions, in: rangeStart..<rangeEnd, calendar: calendar)
         let worst = SitHeatmap.worstSlots(in: grid, limit: 2)
 
-        XCTAssertEqual(worst.count, 2)
-        XCTAssertEqual(worst[0].weekday, 2)
-        XCTAssertEqual(worst[0].hour, 9)
-        XCTAssertEqual(worst[0].averageMinutes, 40, accuracy: 0.001)
-        XCTAssertEqual(worst[1].weekday, 3)
-        XCTAssertEqual(worst[1].hour, 14)
+        #expect(worst.count == 2)
+        #expect(worst[0].weekday == 2)
+        #expect(worst[0].hour == 9)
+        #expect(abs(worst[0].averageMinutes - 40) <= 0.001)
+        #expect(worst[1].weekday == 3)
+        #expect(worst[1].hour == 14)
     }
 
-    func testSpringForwardDoesNotInventTheSkippedHour() {
+    @Test func springForwardDoesNotInventTheSkippedHour() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
         calendar.locale = Locale(identifier: "en_US_POSIX")
 
         let start = date(2026, 3, 8, 1, 30, calendar: calendar)
         let end = date(2026, 3, 8, 3, 15, calendar: calendar)
-        XCTAssertEqual(end.timeIntervalSince(start), 45 * 60, accuracy: 1)
+        #expect(abs(end.timeIntervalSince(start) - 45 * 60) <= 1)
 
         let rangeStart = date(2026, 3, 8, 0, 0, calendar: calendar)
         let rangeEnd = date(2026, 3, 9, 0, 0, calendar: calendar)
@@ -88,19 +90,19 @@ final class SitHeatmapTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(grid[0, 1], 30, accuracy: 0.01)
-        XCTAssertEqual(grid[0, 2], 0, accuracy: 0.01)
-        XCTAssertEqual(grid[0, 3], 15, accuracy: 0.01)
+        #expect(abs(grid[0, 1] - 30) <= 0.01)
+        #expect(abs(grid[0, 2] - 0) <= 0.01)
+        #expect(abs(grid[0, 3] - 15) <= 0.01)
     }
 
-    func testFallBackCountsBothOccurrencesOfTheRepeatedHour() {
+    @Test func fallBackCountsBothOccurrencesOfTheRepeatedHour() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
         calendar.locale = Locale(identifier: "en_US_POSIX")
 
         let start = date(2026, 11, 1, 0, 45, calendar: calendar)
         let end = date(2026, 11, 1, 2, 10, calendar: calendar)
-        XCTAssertEqual(end.timeIntervalSince(start), 145 * 60, accuracy: 1)
+        #expect(abs(end.timeIntervalSince(start) - 145 * 60) <= 1)
 
         let rangeStart = date(2026, 11, 1, 0, 0, calendar: calendar)
         let rangeEnd = date(2026, 11, 2, 0, 0, calendar: calendar)
@@ -110,14 +112,14 @@ final class SitHeatmapTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(grid[0, 0], 15, accuracy: 0.01)
-        XCTAssertEqual(grid[0, 1], 120, accuracy: 0.01)
-        XCTAssertEqual(grid[0, 2], 10, accuracy: 0.01)
+        #expect(abs(grid[0, 0] - 15) <= 0.01)
+        #expect(abs(grid[0, 1] - 120) <= 0.01)
+        #expect(abs(grid[0, 2] - 10) <= 0.01)
     }
 
-    func testFallBackHourBoundaryVisitsOneOClockTwice() {
+    @Test func fallBackHourBoundaryVisitsOneOClockTwice() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
         calendar.locale = Locale(identifier: "en_US_POSIX")
 
         var cursor = date(2026, 11, 1, 0, 0, calendar: calendar)
@@ -133,11 +135,11 @@ final class SitHeatmapTests: XCTestCase {
             if next <= cursor { break }
             cursor = next
         }
-        XCTAssertEqual(oneOClockSlices, 2)
-        XCTAssertEqual(oneOClockWall, 2 * 3600, accuracy: 1)
+        #expect(oneOClockSlices == 2)
+        #expect(abs(oneOClockWall - 2 * 3600) <= 1)
     }
 
-    func testEmptyRangeIsEmptyGrid() {
+    @Test func emptyRangeIsEmptyGrid() {
         let calendar = utc
         let instant = date(2026, 1, 1, 0, 0, calendar: calendar)
         let grid = SitHeatmap.averageMinutesGrid(
@@ -145,23 +147,23 @@ final class SitHeatmapTests: XCTestCase {
             in: instant..<instant,
             calendar: calendar
         )
-        XCTAssertEqual(grid, .empty)
+        #expect(grid == .empty)
     }
+}
 
-    private var utc: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        calendar.locale = Locale(identifier: "en_US_POSIX")
-        return calendar
-    }
+private var utc: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    calendar.locale = Locale(identifier: "en_US_POSIX")
+    return calendar
+}
 
-    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int, calendar: Calendar) -> Date {
-        var comps = DateComponents()
-        comps.year = y
-        comps.month = m
-        comps.day = d
-        comps.hour = h
-        comps.minute = min
-        return calendar.date(from: comps)!
-    }
+private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int, calendar: Calendar) -> Date {
+    var comps = DateComponents()
+    comps.year = y
+    comps.month = m
+    comps.day = d
+    comps.hour = h
+    comps.minute = min
+    return calendar.date(from: comps)!
 }

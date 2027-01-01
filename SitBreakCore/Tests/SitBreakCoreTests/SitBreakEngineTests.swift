@@ -132,15 +132,6 @@ final class SitBreakEngineTests: XCTestCase {
         engine.noteIdle(seconds: 60, at: clock.now)
         XCTAssertEqual(engine.accumulatedActiveSit, 10 * 60, accuracy: 0.01)
         XCTAssertEqual(engine.phase, .sitting)
-        XCTAssertFalse(engine.isCountingSit)
-    }
-
-    func testIsCountingSitTracksActivityAndBreak() {
-        XCTAssertFalse(engine.isCountingSit)
-        engine.noteActivity(at: clock.now)
-        XCTAssertTrue(engine.isCountingSit)
-        enterBreak()
-        XCTAssertFalse(engine.isCountingSit)
     }
 
     func testPresenceKeepsCountingThroughReadingPauses() {

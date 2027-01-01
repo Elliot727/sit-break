@@ -1,8 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import SitBreakCore
 
-final class SitSessionStoreTests: XCTestCase {
-    func testRecordsClosedActiveSit() {
+@Suite("Sit session store")
+struct SitSessionStoreTests {
+    @Test func recordsClosedActiveSit() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
 
@@ -12,19 +14,19 @@ final class SitSessionStoreTests: XCTestCase {
         store.note(counting: false)
 
         let sessions = store.sessions()
-        XCTAssertEqual(sessions.count, 1)
-        XCTAssertEqual(sessions[0].duration, 10 * 60, accuracy: 0.01)
-        XCTAssertFalse(store.hasOpenSession)
+        #expect(sessions.count == 1)
+        #expect(abs(sessions[0].duration - 10 * 60) <= 0.01)
+        #expect(!store.hasOpenSession)
     }
 
-    func testIdleStopsRecordingWithoutABreak() {
+    @Test func idleStopsRecordingWithoutABreak() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let engine = SitBreakEngine(clock: clock)
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
 
         engine.noteActivity(at: clock.now)
         store.note(counting: engine.isCountingSit)
-        XCTAssertTrue(engine.isCountingSit)
+        #expect(engine.isCountingSit)
 
         clock.advance(8 * 60)
         engine.tick(now: clock.now)
@@ -34,12 +36,12 @@ final class SitSessionStoreTests: XCTestCase {
         engine.noteIdle(seconds: 60, at: clock.now)
         store.note(counting: engine.isCountingSit)
 
-        XCTAssertFalse(engine.isCountingSit)
-        XCTAssertEqual(store.sessions().count, 1)
-        XCTAssertEqual(store.sessions()[0].duration, 9 * 60, accuracy: 0.01)
+        #expect(!engine.isCountingSit)
+        #expect(store.sessions().count == 1)
+        #expect(abs(store.sessions()[0].duration - 9 * 60) <= 0.01)
     }
 
-    func testBreakEndsTheOpenSession() {
+    @Test func breakEndsTheOpenSession() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let engine = SitBreakEngine(
             settings: SitBreakSettings(sitDuration: 30 * 60, stepTarget: 150, aptResetEnabled: true, aptResetDuration: 30),
@@ -53,13 +55,13 @@ final class SitSessionStoreTests: XCTestCase {
         engine.tick(now: clock.now)
         store.note(counting: engine.isCountingSit)
 
-        XCTAssertEqual(engine.phase, .activeBreak)
-        XCTAssertFalse(engine.isCountingSit)
-        XCTAssertEqual(store.sessions().count, 1)
-        XCTAssertEqual(store.sessions()[0].duration, 33 * 60, accuracy: 0.01)
+        #expect(engine.phase == .activeBreak)
+        #expect(!engine.isCountingSit)
+        #expect(store.sessions().count == 1)
+        #expect(abs(store.sessions()[0].duration - 33 * 60) <= 0.01)
     }
 
-    func testSleepGapClosesThenReopens() {
+    @Test func sleepGapClosesThenReopens() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
 
@@ -70,25 +72,25 @@ final class SitSessionStoreTests: XCTestCase {
         store.note(counting: true)
 
         let sessions = store.sessions()
-        XCTAssertEqual(sessions.count, 1)
-        XCTAssertEqual(sessions[0].duration, 5 * 60, accuracy: 0.01)
-        XCTAssertTrue(store.hasOpenSession)
-        XCTAssertEqual(store.sessionsIncludingOpen().count, 1)
+        #expect(sessions.count == 1)
+        #expect(abs(sessions[0].duration - 5 * 60) <= 0.01)
+        #expect(store.hasOpenSession)
+        #expect(store.sessionsIncludingOpen().count == 1)
     }
 
-    func testCrashDropsOpenSessionWithoutAHeartbeat() {
+    @Test func crashDropsOpenSessionWithoutAHeartbeat() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let persistence = InMemoryTallyPersistence()
         let first = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
         first.note(counting: true)
-        XCTAssertTrue(first.hasOpenSession)
+        #expect(first.hasOpenSession)
 
         let restored = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
-        XCTAssertTrue(restored.sessions().isEmpty)
-        XCTAssertFalse(restored.hasOpenSession)
+        #expect(restored.sessions().isEmpty)
+        #expect(!restored.hasOpenSession)
     }
 
-    func testCrashClosesAtLastCountedTick() {
+    @Test func crashClosesAtLastCountedTick() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let persistence = InMemoryTallyPersistence()
         let first = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
@@ -97,12 +99,12 @@ final class SitSessionStoreTests: XCTestCase {
         first.note(counting: true)
 
         let restored = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
-        XCTAssertFalse(restored.hasOpenSession)
-        XCTAssertEqual(restored.sessions().count, 1)
-        XCTAssertEqual(restored.sessions()[0].duration, 12 * 60, accuracy: 0.01)
+        #expect(!restored.hasOpenSession)
+        #expect(restored.sessions().count == 1)
+        #expect(abs(restored.sessions()[0].duration - 12 * 60) <= 0.01)
     }
 
-    func testQuitClosesTheOpenSession() {
+    @Test func quitClosesTheOpenSession() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let persistence = InMemoryTallyPersistence()
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
@@ -111,25 +113,25 @@ final class SitSessionStoreTests: XCTestCase {
         store.endOpenSession()
 
         let restored = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
-        XCTAssertEqual(restored.sessions().count, 1)
-        XCTAssertEqual(restored.sessions()[0].duration, 4 * 60, accuracy: 0.01)
+        #expect(restored.sessions().count == 1)
+        #expect(abs(restored.sessions()[0].duration - 4 * 60) <= 0.01)
     }
 
-    func testPrunesSessionsOlderThanEightWeeks() {
+    @Test func prunesSessionsOlderThanEightWeeks() {
         let clock = ManualClock(now: date(2026, 1, 1, 12, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
 
         store.note(counting: true)
         clock.advance(30 * 60)
         store.note(counting: false)
-        XCTAssertEqual(store.sessions().count, 1)
+        #expect(store.sessions().count == 1)
 
         clock.advance(TimeInterval(9 * 7 * 24 * 60 * 60))
         store.note(counting: false)
-        XCTAssertTrue(store.sessions().isEmpty)
+        #expect(store.sessions().isEmpty)
     }
 
-    func testKeepsSessionsInsideEightWeeks() {
+    @Test func keepsSessionsInsideEightWeeks() {
         let clock = ManualClock(now: date(2026, 1, 1, 12, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
 
@@ -142,10 +144,10 @@ final class SitSessionStoreTests: XCTestCase {
         clock.advance(60)
         store.note(counting: false)
 
-        XCTAssertEqual(store.sessions().count, 2)
+        #expect(store.sessions().count == 2)
     }
 
-    func testPersistenceRoundTrip() {
+    @Test func persistenceRoundTrip() {
         let clock = ManualClock(now: date(2026, 12, 1, 14, 0, calendar: utc))
         let persistence = InMemoryTallyPersistence()
         let first = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
@@ -154,10 +156,10 @@ final class SitSessionStoreTests: XCTestCase {
         first.note(counting: false)
 
         let restored = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
-        XCTAssertEqual(restored.sessions(), first.sessions())
+        #expect(restored.sessions() == first.sessions())
     }
 
-    func testHeatmapIncludesOpenSession() {
+    @Test func heatmapIncludesOpenSession() {
         let clock = ManualClock(now: date(2026, 1, 5, 9, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
         store.note(counting: true)
@@ -165,18 +167,18 @@ final class SitSessionStoreTests: XCTestCase {
         let start = date(2026, 1, 5, 0, 0, calendar: utc)
         let end = date(2026, 1, 6, 0, 0, calendar: utc)
         let grid = store.heatmap(in: start..<end)
-        XCTAssertEqual(grid[1, 9], 20, accuracy: 0.001)
+        #expect(abs(grid[1, 9] - 20) <= 0.001)
     }
 
-    func testZeroLengthNoteDoesNotCreateASession() {
+    @Test func zeroLengthNoteDoesNotCreateASession() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: InMemoryTallyPersistence())
         store.note(counting: true)
         store.note(counting: false)
-        XCTAssertTrue(store.sessions().isEmpty)
+        #expect(store.sessions().isEmpty)
     }
 
-    func testPauseHourThenSitUsesLaterCivilHour() {
+    @Test func pauseHourThenSitUsesLaterCivilHour() {
         let wall = ManualClock(now: date(2026, 12, 1, 9, 15, calendar: utc))
         let engineClock = ManualClock(now: wall.now)
         let engine = SitBreakEngine(clock: engineClock)
@@ -199,14 +201,16 @@ final class SitSessionStoreTests: XCTestCase {
         store.note(counting: false, at: wall.now)
 
         let sessions = store.sessions()
-        XCTAssertEqual(sessions.count, 2)
-        XCTAssertEqual(utc.component(.hour, from: sessions[0].start), 9)
-        XCTAssertEqual(utc.component(.hour, from: sessions[1].start), 10)
-        XCTAssertEqual(utc.component(.hour, from: sessions[1].end), 10)
-        XCTAssertEqual(engineClock.now.timeIntervalSince(date(2026, 12, 1, 9, 30, calendar: utc)), 0, accuracy: 0.01)
+        #expect(sessions.count == 2)
+        #expect(utc.component(.hour, from: sessions[0].start) == 9)
+        #expect(utc.component(.hour, from: sessions[1].start) == 10)
+        #expect(utc.component(.hour, from: sessions[1].end) == 10)
+        #expect(
+            abs(engineClock.now.timeIntervalSince(date(2026, 12, 1, 9, 30, calendar: utc))) <= 0.01
+        )
     }
 
-    func testIdleNotesDoNotPersistUnchangedSnapshot() {
+    @Test func idleNotesDoNotPersistUnchangedSnapshot() {
         let clock = ManualClock(now: date(2026, 12, 1, 9, 0, calendar: utc))
         let persistence = CountingTallyPersistence()
         let store = SitSessionStore(calendar: utc, clock: clock, persistence: persistence)
@@ -214,42 +218,42 @@ final class SitSessionStoreTests: XCTestCase {
 
         store.note(counting: false)
         store.note(counting: false)
-        XCTAssertEqual(persistence.saveCount, afterInit)
+        #expect(persistence.saveCount == afterInit)
 
         store.note(counting: true)
-        XCTAssertEqual(persistence.saveCount, afterInit + 1)
+        #expect(persistence.saveCount == afterInit + 1)
 
         clock.advance(0.1)
         store.note(counting: true)
-        XCTAssertEqual(persistence.saveCount, afterInit + 1)
+        #expect(persistence.saveCount == afterInit + 1)
 
         clock.advance(10 * 60)
         store.note(counting: false)
         let afterClose = persistence.saveCount
-        XCTAssertEqual(afterClose, afterInit + 2)
+        #expect(afterClose == afterInit + 2)
 
         store.note(counting: false)
         store.note(counting: false)
         store.endOpenSession()
-        XCTAssertEqual(persistence.saveCount, afterClose)
+        #expect(persistence.saveCount == afterClose)
     }
+}
 
-    private var utc: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        calendar.locale = Locale(identifier: "en_US_POSIX")
-        return calendar
-    }
+private var utc: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    calendar.locale = Locale(identifier: "en_US_POSIX")
+    return calendar
+}
 
-    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int, calendar: Calendar) -> Date {
-        var comps = DateComponents()
-        comps.year = y
-        comps.month = m
-        comps.day = d
-        comps.hour = h
-        comps.minute = min
-        return calendar.date(from: comps)!
-    }
+private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int, calendar: Calendar) -> Date {
+    var comps = DateComponents()
+    comps.year = y
+    comps.month = m
+    comps.day = d
+    comps.hour = h
+    comps.minute = min
+    return calendar.date(from: comps)!
 }
 
 private final class CountingTallyPersistence: SitBreakTallyPersistence {
