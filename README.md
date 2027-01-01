@@ -16,15 +16,16 @@ cd sit-break
 open SitBreak.xcodeproj
 ```
 
-This is a normal Xcode project. Each app folder is a synchronized group, so a new Swift file in `SitBreakMac`, `SitBreakIOS`, or `SitBreakWatch` is part of that target. Do not generate the project.
+This is a normal Xcode project. Open it in Xcode 16 or later. The apps and SitBreakCore use Swift 6. Each app folder is a synchronized group, so a new Swift file in `SitBreakMac`, `SitBreakIOS`, `SitBreakWatch`, or `SitBreakLiveActivity` is part of that target. Do not generate the project.
 
-Signing: **SitBreakMac**, **SitBreakIOS**, and **SitBreakWatch** → Signing & Capabilities → your team. Change the `com.madebyelliot` prefix to your own on all three bundle IDs, and keep the Watch companion ID equal to the iPhone bundle ID.
+Signing: **SitBreakMac**, **SitBreakIOS**, **SitBreakWatch**, and **SitBreakLiveActivity** → Signing & Capabilities → your team. Change the `com.madebyelliot` prefix to your own on every bundle ID, and keep the Watch companion ID equal to the iPhone bundle ID.
 
 | Target | Bundle ID |
 | --- | --- |
 | SitBreakMac | `com.madebyelliot.SitBreak` |
 | SitBreakIOS | `com.madebyelliot.SitBreak.ios` |
 | SitBreakWatch | `com.madebyelliot.SitBreak.ios.watchkitapp` |
+| SitBreakLiveActivity | `com.madebyelliot.SitBreak.ios.liveactivity` |
 
 Watch `WKCompanionAppBundleIdentifier` is `com.madebyelliot.SitBreak.ios`.
 
@@ -57,7 +58,7 @@ The Mac counts sitting time once a sit has started, including stretches when you
 
 Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
 
-Start a break from the menu bar, the iPhone, or the Watch. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
+Start a break from the menu bar, the iPhone, or the Watch. On watchOS 11, Double Tap is the primary action: from the idle screen it starts the walk, and on the posture screen it starts the 30-second clock. It does not skip, retry, or dismiss. On watchOS 10 that posture clock starts as soon as the screen appears. The step count is the higher of the phone and the Watch, so a phone left on the desk does not wipe Watch steps. Out of Bluetooth range, both stay on the step screen, show that the Mac is disconnected, and keep counting. The latest total is sent when the link returns.
 
 The iPhone keeps the countdown, the walk, and the posture timer on the Lock Screen and in the Dynamic Island. That Live Activity uses the same light background and dark type as the phone, with a bar instead of the ring. The Mac and the Watch do not show one.
 
@@ -67,13 +68,14 @@ The first time the Mac app opens, a rounded paper window in the center of the sc
 
 ## Layout
 
-Spacing is a 4pt scale in `SitBreakSpace`: 4, 8, 12, 16, 24, and 32. Type is a 4pt scale in `SitBreakType`. Radii are 8 and 12. Colors live in `SitBreakColor`. Each app turns type into SwiftUI in `SitBreakFont`. Sit length, step target, and the skip hold stay in `SitBreakSettings`.
+Spacing is a 4pt scale in `SitBreakSpace`: 4, 8, 12, 16, 24, and 32. Type is a 4pt scale in `SitBreakType`. Radii are 8 and 12. Shared sRGB colors live in `SitBreakColor`. The Mac turns those into SwiftUI in `SitBreakFont` and `SitBreakStyle`. The iPhone uses `PhoneColor`. The Watch uses black and white `WatchColor`. Sit length, step target, and the skip hold stay in `SitBreakSettings`.
 
 ```
 SitBreakCore/                 Swift package (no UI frameworks)
 SitBreakMac/                  macOS 14+ menu bar (App, Design, Features, Models, Services, Resources)
 SitBreakIOS/                  iOS 17+ (embeds Watch; App, Design, Features, Models, Services, Resources)
 SitBreakWatch/                watchOS 10+ companion, same folder split as iOS
+SitBreakLiveActivity/         iOS Lock Screen and Dynamic Island extension
 SitBreak.xcodeproj            native Xcode project (folder-synchronized targets)
 scripts/generate-app-icons.py cobalt ring on the paper app icon
 ```
@@ -88,6 +90,9 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 | `DailyTallyStore` | Mac `recordHit()` and `recordSkip()` |
 | `SitBreakBLEProtocol` | Locked UUIDs and the binary packet codec |
 | `BreakAlertPlanner` | When the phone or Watch should schedule, fire, or clear the stand alert |
+| `SitSessionStore` | Mac sit intervals. Local only. No heatmap screen yet |
+| `SitHeatmap` | 7×24 average sitting minutes from those sessions |
+| `WatchPrimaryAction` | watchOS 11 Double Tap: start the walk or the posture clock, never skip |
 | `SitBreakMetrics` | 4pt spacing and type, two radii, and the sRGB colors |
 
 ## BLE
@@ -99,7 +104,7 @@ Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. 
 | status | 1 | 19 | Mac notifies |
 | start | 2 | 1 | Phone or Watch |
 | unlock | 3 | 6 | Phone or Watch |
-| config | 4 | 4 | Phone or Watch |
+| config | 4 | 4, or 5 from the phone | Phone or Watch |
 | end | 5 | 1 | Codec only. Companions do not end a break |
 | steps | 6 | 3 | Phone or Watch |
 
