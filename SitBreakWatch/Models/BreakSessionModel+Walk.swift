@@ -91,7 +91,11 @@ extension BreakSessionModel {
         if steps >= settings.stepTarget {
             stepCounter.stop()
             if settings.aptResetEnabled {
-                beginAPT()
+                if #available(watchOS 11.0, *) {
+                    prepareAPT()
+                } else {
+                    beginAPT()
+                }
             } else {
                 aptResetCompleted = false
                 finishResetAndUnlock()

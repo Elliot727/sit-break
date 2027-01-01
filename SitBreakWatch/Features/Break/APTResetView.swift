@@ -10,8 +10,11 @@ struct APTResetView: View {
             value: "\(session.aptSecondsRemaining)",
             ticker: Double(session.aptSecondsRemaining),
             caption: "seconds",
-            buttonTitle: "Skip",
-            buttonAction: { session.skipPosture() }
+            buttonTitle: session.postureAwaitingStart ? "Start" : nil,
+            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startPosture, for: session.watchPrimaryAction),
+            buttonAction: { session.beginAPT() },
+            skipTitle: "Skip",
+            skipAction: { session.skipPosture() }
         ) {
             VStack(spacing: 0) {
                 Text(cueTitle)

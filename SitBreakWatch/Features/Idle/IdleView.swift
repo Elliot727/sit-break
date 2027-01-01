@@ -12,6 +12,7 @@ struct IdleView: View {
             caption: caption,
             buttonTitle: "Start Break",
             buttonEnabled: session.canStartBreak && !session.microphoneInUse,
+            isPrimaryAction: WatchPrimaryActionPolicy.isPrimary(.startBreak, for: session.watchPrimaryAction),
             buttonAction: { session.startBreak() }
         ) {
             EmptyView()

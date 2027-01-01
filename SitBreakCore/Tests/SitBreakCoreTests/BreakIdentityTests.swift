@@ -190,7 +190,7 @@ final class BreakIdentityTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         routing.markEnded(id: routing.markStarted(now: now))
         routing.save(to: defaults)
-        let loaded = CompanionBreakRouting.load(from: defaults)
+        var loaded = CompanionBreakRouting.load(from: defaults)
         XCTAssertEqual(loaded.closedPeerID, routing.closedPeerID)
         XCTAssertEqual(loaded.lastIssuedID, routing.lastIssuedID)
         XCTAssertNil(loaded.receive(event: "endBreak", count: 0, breakID: loaded.closedPeerID))

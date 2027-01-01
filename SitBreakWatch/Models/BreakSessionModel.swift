@@ -55,6 +55,20 @@ final class BreakSessionModel {
         !MacPresence(isConnected: isConnected, connectionLabel: connectionLabel).blocksNewBreak
     }
 
+    /// watchOS 11 waits for Start / Double Tap before the 30s clock. watchOS 10 starts immediately.
+    var postureAwaitingStart: Bool {
+        phase == .aptReset && aptDeadline == nil
+    }
+
+    var watchPrimaryAction: WatchPrimaryAction? {
+        WatchPrimaryActionPolicy.resolve(
+            phase: phase,
+            canStartBreak: canStartBreak,
+            microphoneInUse: microphoneInUse,
+            postureAwaitingStart: postureAwaitingStart
+        )
+    }
+
     var stepProgress: Double {
         guard settings.stepTarget > 0 else { return 0 }
         return min(1, Double(steps) / Double(settings.stepTarget))
