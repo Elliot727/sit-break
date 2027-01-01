@@ -192,21 +192,29 @@ struct BreakIdentityTests {
 
     @Test func receiveIgnoresUnknownAndClosedEvents() {
         var routing = CompanionBreakRouting(lastIssuedID: 10, closedPeerID: 10)
-        #expect(routing.receive(event: "startBreak", count: 0, breakID: 0) == nil)
-        #expect(routing.receive(event: "endBreak", count: 0, breakID: 9) == nil)
-        #expect(routing.receive(event: "ping", count: 0, breakID: 11) == nil)
-        #expect(routing.receive(event: "steps", count: 40, breakID: 11) == .steps(40))
-        #expect(routing.receive(event: "endBreak", count: 0, breakID: 11) == .end)
-        #expect(routing.receive(event: "endBreak", count: 0, breakID: 11) == nil)
+        let zeroStart = routing.receive(event: "startBreak", count: 0, breakID: 0)
+        #expect(zeroStart == nil)
+        let closedEnd = routing.receive(event: "endBreak", count: 0, breakID: 9)
+        #expect(closedEnd == nil)
+        let ping = routing.receive(event: "ping", count: 0, breakID: 11)
+        #expect(ping == nil)
+        let steps = routing.receive(event: "steps", count: 40, breakID: 11)
+        #expect(steps == .steps(40))
+        let ended = routing.receive(event: "endBreak", count: 0, breakID: 11)
+        #expect(ended == .end)
+        let duplicateEnd = routing.receive(event: "endBreak", count: 0, breakID: 11)
+        #expect(duplicateEnd == nil)
         routing.markEnded(id: 0)
         #expect(routing.closedPeerID == 11)
     }
 
     @Test func closeOrphanWalkWithoutAnIdClearsTheFlag() {
         var routing = CompanionBreakRouting(walkActive: true)
-        #expect(routing.closeOrphanWalk())
+        let closed = routing.closeOrphanWalk()
+        #expect(closed)
         #expect(!routing.walkActive)
-        #expect(!routing.closeOrphanWalk())
+        let alreadyClosed = routing.closeOrphanWalk()
+        #expect(!alreadyClosed)
     }
 
     @Test func loadFallsBackWhenJSONIsCorrupt() {

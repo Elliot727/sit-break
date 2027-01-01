@@ -6,7 +6,8 @@ import Testing
 struct BreakAlertPlannerTests {
     @Test func nilDueWithNothingScheduledIsIdle() {
         var planner = BreakAlertPlanner()
-        #expect(planner.receiveDue(nil, stepTarget: 150, now: Date(timeIntervalSince1970: 1)) == .none)
+        let idle = planner.receiveDue(nil, stepTarget: 150, now: Date(timeIntervalSince1970: 1))
+        #expect(idle == .none)
     }
 
     @Test func dueTimeSchedulesOnce() {
