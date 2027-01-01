@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SitBreakCore
 
@@ -200,7 +201,7 @@ struct BreakIdentityTests {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         routing.markEnded(id: routing.markStarted(now: now))
         routing.save(to: defaults)
-        let loaded = CompanionBreakRouting.load(from: defaults)
+        var loaded = CompanionBreakRouting.load(from: defaults)
         #expect(loaded.closedPeerID == routing.closedPeerID)
         #expect(loaded.lastIssuedID == routing.lastIssuedID)
         #expect(loaded.receive(event: "endBreak", count: 0, breakID: loaded.closedPeerID) == nil)
