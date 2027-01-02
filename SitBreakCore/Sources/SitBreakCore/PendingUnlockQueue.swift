@@ -27,8 +27,9 @@ public struct PendingUnlockQueue: Equatable, Sendable, Codable {
     public var isQueued: Bool { item != nil }
 
     /// Bytes to park on `SitBreakBLEWriteQueue.pendingUnlock`.
+    /// The Mac rejects `breakID == 0`, so an unstamped item stays queued but off the wire.
     public var encoded: Data? {
-        guard let item else { return nil }
+        guard let item, item.breakID != 0 else { return nil }
         return SitBreakBLEProtocol.encodeUnlock(
             .unlock(steps: item.steps, aptResetCompleted: item.aptResetCompleted, breakID: item.breakID)
         )
@@ -53,9 +54,19 @@ public struct PendingUnlockQueue: Equatable, Sendable, Codable {
     }
 
     /// Mac moved on to a different active lock. A queued UNLOCK for the old id is stale.
+    /// An unstamped item (`breakID == 0`) is not a different lock — keep it until `bindBreakID`.
     public mutating func dropIfMacMoved(to breakID: UInt32, phase: SitBreakPhase) {
-        guard phase == .activeBreak, breakID != 0, let item, item.breakID != breakID else { return }
+        guard phase == .activeBreak, breakID != 0, let item, item.breakID != 0, item.breakID != breakID else {
+            return
+        }
         self.item = nil
+    }
+
+    /// First real lock this walk sees. Does not overwrite a frozen id.
+    public mutating func bindBreakID(_ breakID: UInt32) {
+        guard breakID != 0, var item, item.breakID == 0 else { return }
+        item.breakID = breakID
+        self.item = item
     }
 
     public mutating func clearDelivered() {

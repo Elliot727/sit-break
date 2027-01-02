@@ -11,6 +11,7 @@ extension MacUnlockClient {
         )
         pendingUnlock = pendingUnlocks.encoded
         peekOnly = false
+        keepAliveEnabled = true
         flushPendingWrites()
     }
 
@@ -61,7 +62,7 @@ extension MacUnlockClient {
     func flushPendingWrites() {
         guard !writes.isWriting else { return }
         guard let peripheral, peripheral.state == .connected, let unlockCharacteristic else {
-            if writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 20)
             }
             return

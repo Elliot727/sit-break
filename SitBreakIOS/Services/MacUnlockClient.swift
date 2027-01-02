@@ -78,5 +78,6 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     override init() {
         super.init()
         rehydrateQueuedUnlock()
+        resumeRadioIfUnlockQueued()
     }
 }

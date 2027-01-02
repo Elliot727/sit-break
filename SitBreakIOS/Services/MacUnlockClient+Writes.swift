@@ -10,7 +10,7 @@ extension MacUnlockClient {
     func flushPendingWrites() {
         guard !writes.isWriting else { return }
         guard let peripheral, peripheral.state == .connected, let unlockCharacteristic else {
-            if writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 20)
             }
             return
@@ -29,7 +29,9 @@ extension MacUnlockClient {
             return
         case .unlockFailed:
             state = .writeFailed
-            if writes.hasPending {
+            // Stay put while GATT is still up so a failed write cannot tight-loop.
+            // Disconnect / timeout already rescan once the link is gone.
+            if peripheral?.state != .connected, shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
         case .unlockSucceeded:

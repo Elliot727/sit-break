@@ -70,6 +70,22 @@ struct PendingUnlockQueueTests {
         #expect(!pending.isQueued)
     }
 
+    @Test func unstampedUnlockIsNotSentAndIsNotDroppedAsStale() {
+        var pending = PendingUnlockQueue()
+        pending.enqueue(steps: 150, aptResetCompleted: true, breakID: 0)
+        #expect(pending.isQueued)
+        #expect(pending.encoded == nil)
+        pending.dropIfMacMoved(to: 7, phase: .activeBreak)
+        #expect(pending.isQueued)
+        pending.bindBreakID(7)
+        #expect(pending.item?.breakID == 7)
+        #expect(pending.encoded == SitBreakBLEProtocol.encodeUnlock(
+            .unlock(steps: 150, aptResetCompleted: true, breakID: 7)
+        ))
+        pending.bindBreakID(8)
+        #expect(pending.item?.breakID == 7)
+    }
+
     @Test func restoreSnapshotRequeuesTheSameUnlock() {
         let suite = "sitbreak.tests.pendingUnlock.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

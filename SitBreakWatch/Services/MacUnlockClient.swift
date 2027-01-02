@@ -89,6 +89,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     }
     var peekOnly = false
     var keepAliveEnabled = false
+    var shouldRetryMacLink: Bool {
+        keepAliveEnabled || writes.hasPending || pendingUnlocks.isQueued
+    }
     var scanTask: Task<Void, Never>?
     var didWriteUnlock = false
 
