@@ -25,6 +25,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     private var serviceReady = false
     private var lastStatus = Data()
     private var statusNeedsPush = false
+    private var pairingAlertPresented = false
     private let log = Logger(subsystem: "com.madebyelliot.SitBreak", category: "ble")
     /// CoreBluetooth write callbacks are `nonisolated`. The ATT response uses this
     /// snapshot so `CBATTRequest` never leaves the callback.
@@ -58,7 +59,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
 
     func beginPairing() {
         auth.withLock { state in
-            state.pairing.begin(now: Date())
+            state.beginPairingWindow(now: Date())
         }
         log.info("Pairing window opened")
     }
@@ -71,10 +72,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     }
 
     func pairingPresentation(now: Date) -> MacPairingPresentation {
-        auth.withLock { state in
-            state.pairing.refresh(now: now)
-            return state.presentation(now: now)
-        }
+        auth.withLock { $0.presentation(now: now) }
     }
 
     func recoverAfterWake() {

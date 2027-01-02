@@ -55,7 +55,13 @@ extension BreakPeripheral {
             return
         }
         if uuid == CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID) {
-            request.value = auth.withLock { $0.pairingRead(for: central, now: Date()) }
+            let maxLength = request.central.maximumUpdateValueLength
+            let payload = auth.withLock { $0.pairingRead(for: central, now: Date(), maxLength: maxLength) }
+            if payload.count > maxLength {
+                peripheral.respond(to: request, withResult: .invalidAttributeValueLength)
+                return
+            }
+            request.value = payload
             peripheral.respond(to: request, withResult: .success)
             return
         }
@@ -63,8 +69,33 @@ extension BreakPeripheral {
     }
 
     func presentPairingApproval(central: UUID, sas: ShortAuthString) {
-        let allowed = MacPairingApprovalAlert.run(deviceName: "Unknown device", sas: sas)
+        guard !pairingAlertPresented else { return }
+        let snapshot = auth.withLock { state -> (deadline: Date, pending: Bool)? in
+            guard let pending = state.pairing.pendingApproval,
+                  pending.central == central,
+                  pending.sas == sas,
+                  let deadline = state.pairing.windowEnd
+            else {
+                return nil
+            }
+            return (deadline, true)
+        }
+        guard let snapshot else { return }
+        pairingAlertPresented = true
+        defer { pairingAlertPresented = false }
+        let auth = self.auth
+        let allowed = MacPairingApprovalAlert.run(
+            deviceName: "Unknown device",
+            sas: sas,
+            deadline: snapshot.deadline,
+            isCancelled: { @Sendable in
+                auth.withLock { state in
+                    state.pairing.pendingApproval?.central != central
+                }
+            }
+        )
         auth.withLock { state in
+            guard state.pairing.pendingApproval?.central == central else { return }
             if allowed {
                 state.allowPairing(central: central, now: Date())
             } else {
@@ -133,11 +164,16 @@ struct PairingWriteATTResult {
 
 extension PeripheralAuthState {
     mutating func handlePairingWrite(_ data: Data, central: UUID, now: Date) -> PairingWriteATTResult {
-        guard pairing.refresh(now: now) else {
+        expirePairingIfNeeded(now: now)
+        guard pairing.isListening else {
             return PairingWriteATTResult(code: .insufficientAuthorization, sas: nil)
         }
         if let commitment = try? PairingProof.decodeCommit(data) {
-            return att(pairing.noteCommit(central: central, commitment: commitment, now: now))
+            let outcome = pairing.noteCommit(central: central, commitment: commitment, now: now)
+            if outcome == .committed, !pairing.offered.contains(central) {
+                clearHandshake(central, keepSealed: true)
+            }
+            return att(outcome)
         }
         guard let reveal = try? PairingProof.decodeReveal(data) else {
             _ = pairing.noteReveal(
@@ -159,6 +195,9 @@ extension PeripheralAuthState {
                     now: now
                 )
             )
+        }
+        guard pairing.offered.contains(central) else {
+            return PairingWriteATTResult(code: .unlikelyError, sas: nil)
         }
         guard var session = centrals[central],
               let handshakeRaw = session.handshakePrivateRaw,
@@ -190,10 +229,14 @@ extension PeripheralAuthState {
             centrals[central] = session
             return PairingWriteATTResult(code: .success, sas: sas)
         }
+        if outcome == .lockedOut {
+            clearHandshake(central, keepSealed: false)
+        }
         return att(outcome)
     }
 
     mutating func allowPairing(central: UUID, now: Date) {
+        expirePairingIfNeeded(now: now)
         switch pairing.allow(central: central, now: now) {
         case .sealedAllowed:
             sealApproved(central)
@@ -203,6 +246,7 @@ extension PeripheralAuthState {
     }
 
     mutating func denyPairing(central: UUID, now: Date) {
+        expirePairingIfNeeded(now: now)
         _ = pairing.deny(central: central, now: now)
         markDenied(central)
     }
@@ -224,12 +268,20 @@ extension PeripheralAuthState {
         }
     }
 
-    mutating func pairingRead(for central: UUID, now: Date) -> Data {
-        pairing.refresh(now: now)
-        if var session = centrals[central], let sealed = session.sealedSecret {
-            session.sealedSecret = nil
-            centrals[central] = session
-            return PairingProof.encodeSealed(sealed)
+    mutating func pairingRead(for central: UUID, now: Date, maxLength: Int) -> Data {
+        expirePairingIfNeeded(now: now)
+        if let session = centrals[central], let sealed = session.sealedSecret {
+            let encoded = PairingProof.encodeSealed(sealed)
+            if encoded.count <= maxLength {
+                var next = session
+                next.sealedSecret = nil
+                next.handshakePrivateRaw = nil
+                next.pairingNonce = nil
+                next.phonePublic = nil
+                next.phoneNonce = nil
+                centrals[central] = next
+            }
+            return encoded
         }
         if let session = centrals[central], session.pairingDenied {
             var next = session
@@ -249,11 +301,14 @@ extension PeripheralAuthState {
         guard pairing.commitments[central] != nil else {
             return PairingProof.encodeFailure()
         }
+        guard pairing.noteMacOffered(central: central, now: now) else {
+            return PairingProof.encodeFailure()
+        }
         var session = centrals[central] ?? CentralAuthSession(
             nonce: SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) },
             replay: ReplayGuard()
         )
-        if session.handshakePrivateRaw == nil {
+        if session.handshakePrivateRaw == nil || session.pairingNonce == nil {
             session.handshakePrivateRaw = PairingHandshake.makePrivateKey().rawRepresentation
             session.pairingNonce = PairingHandshake.makeNonce()
         }
@@ -288,15 +343,10 @@ extension PeripheralAuthState {
         }
         session.sealedSecret = sealed
         session.pairingDenied = false
-        centrals[central] = session
-    }
-
-    private mutating func markDenied(_ central: UUID) {
-        guard var session = centrals[central] else { return }
-        session.sealedSecret = nil
+        session.handshakePrivateRaw = nil
+        session.pairingNonce = nil
         session.phonePublic = nil
         session.phoneNonce = nil
-        session.pairingDenied = true
         centrals[central] = session
     }
 

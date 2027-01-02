@@ -1,4 +1,5 @@
 import CoreBluetooth
+import CryptoKit
 import Foundation
 import SitBreakCore
 
@@ -167,6 +168,9 @@ extension MacUnlockClient {
                 }
                 return
             }
+            if pairingStage == .reveal {
+                return
+            }
             onPairingFailed?(CompanionPairingCopy.failed)
             rejectCurrentPeripheral(keepSkipping: true)
             return
@@ -209,12 +213,21 @@ extension MacUnlockClient {
 
     func submitPairingCommit() {
         guard wantsPairing, let pairingCharacteristic, let peripheral else { return }
-        let phoneKey = PairingHandshake.makePrivateKey()
-        let phoneNonce = PairingHandshake.makeNonce()
-        pairingPrivateKeyRaw = phoneKey.rawRepresentation
-        pairingPhoneNonce = phoneNonce
-        pairingPeerPublic = nil
-        pairingMacNonce = nil
+        let phoneKey: Curve25519.KeyAgreement.PrivateKey
+        let phoneNonce: Data
+        if let raw = pairingPrivateKeyRaw,
+           let nonce = pairingPhoneNonce,
+           let existing = try? PairingHandshake.privateKey(raw: raw) {
+            phoneKey = existing
+            phoneNonce = nonce
+        } else {
+            phoneKey = PairingHandshake.makePrivateKey()
+            phoneNonce = PairingHandshake.makeNonce()
+            pairingPrivateKeyRaw = phoneKey.rawRepresentation
+            pairingPhoneNonce = phoneNonce
+            pairingPeerPublic = nil
+            pairingMacNonce = nil
+        }
         pairingStage = .commit
         writePairing(
             PairingProof.encodeCommit(

@@ -25,6 +25,8 @@ public struct PairingSession: Equatable, Sendable {
 
     public var phase: Phase = .idle
     public private(set) var commitments: [UUID: Data] = [:]
+    /// Centrals the Mac already showed an ephemeral offer to. Their commitment is frozen.
+    public private(set) var offered: Set<UUID> = []
     public private(set) var approvedCentral: UUID?
 
     public init() {}
@@ -45,16 +47,23 @@ public struct PairingSession: Equatable, Sendable {
         return nil
     }
 
+    public var windowEnd: Date? {
+        switch phase {
+        case .idle:
+            return nil
+        case .listening(let expiresAt, _), .awaitingApproval(let expiresAt, _, _, _):
+            return expiresAt
+        }
+    }
+
     public mutating func begin(now: Date) {
         phase = .listening(expiresAt: now.addingTimeInterval(Self.window), failures: 0)
-        commitments.removeAll()
-        approvedCentral = nil
+        resetAttempts()
     }
 
     public mutating func cancel() {
         phase = .idle
-        commitments.removeAll()
-        approvedCentral = nil
+        resetAttempts()
     }
 
     /// Drop an expired window. Returns true when pairing mode is still open.
@@ -66,8 +75,7 @@ public struct PairingSession: Equatable, Sendable {
         case .listening(let expiresAt, _), .awaitingApproval(let expiresAt, _, _, _):
             if now >= expiresAt {
                 phase = .idle
-                commitments.removeAll()
-                approvedCentral = nil
+                resetAttempts()
                 return false
             }
             return true
@@ -90,11 +98,31 @@ public struct PairingSession: Equatable, Sendable {
             return .idle
         case .awaitingApproval:
             return .busy
-        case .listening:
+        case .listening(let expiresAt, let failures):
+            if let existing = commitments[central] {
+                if SecureCompare.equal(existing, commitment) {
+                    return .committed
+                }
+                if offered.contains(central) {
+                    return fail(expiresAt: expiresAt, failures: failures, wipe: false)
+                }
+                commitments[central] = commitment
+                return .committed
+            }
             commitments[central] = commitment
-            approvedCentral = nil
             return .committed
         }
+    }
+
+    /// Mac is about to send its ephemeral public key. Call only after a frozen commit.
+    public mutating func noteMacOffered(central: UUID, now: Date) -> Bool {
+        guard refresh(now: now) else { return false }
+        guard commitments[central] != nil else { return false }
+        if case .awaitingApproval(_, _, let pending, _) = phase, pending != central {
+            return false
+        }
+        offered.insert(central)
+        return true
     }
 
     public mutating func noteReveal(
@@ -111,15 +139,11 @@ public struct PairingSession: Equatable, Sendable {
         case .awaitingApproval:
             return .busy
         case .listening(let expiresAt, let failures):
-            if failures >= Self.maxAttempts {
-                phase = .idle
-                return .lockedOut
-            }
             guard let commitment = commitments[central] else {
-                return fail(expiresAt: expiresAt, failures: failures)
+                return fail(expiresAt: expiresAt, failures: failures, wipe: false)
             }
             guard PairingCommitment.verify(commitment, publicKey: publicKey, nonce: nonce) else {
-                return fail(expiresAt: expiresAt, failures: failures)
+                return fail(expiresAt: expiresAt, failures: failures, wipe: false)
             }
             phase = .awaitingApproval(
                 expiresAt: expiresAt,
@@ -138,7 +162,7 @@ public struct PairingSession: Equatable, Sendable {
         }
         guard pending == central else { return .busy }
         approvedCentral = central
-        commitments.removeValue(forKey: central)
+        forgetAttempt(central)
         phase = .listening(expiresAt: expiresAt, failures: failures)
         return .sealedAllowed
     }
@@ -150,9 +174,21 @@ public struct PairingSession: Equatable, Sendable {
         }
         guard pending == central else { return .busy }
         approvedCentral = nil
-        commitments.removeValue(forKey: central)
-        _ = fail(expiresAt: expiresAt, failures: failures)
+        _ = fail(expiresAt: expiresAt, failures: failures, wipe: true, central: central)
         return .denied
+    }
+
+    /// Disconnect or window close while this central is in the handshake.
+    public mutating func abort(central: UUID, now: Date) -> Outcome {
+        if !refresh(now: now) {
+            forgetAttempt(central)
+            return .expired
+        }
+        if case .awaitingApproval(_, _, let pending, _) = phase, pending == central {
+            return deny(central: central, now: now)
+        }
+        forgetAttempt(central)
+        return .idle
     }
 
     public func canSeal(_ central: UUID) -> Bool {
@@ -165,16 +201,35 @@ public struct PairingSession: Equatable, Sendable {
         return true
     }
 
-    private mutating func fail(expiresAt: Date, failures: Int) -> Outcome {
+    private mutating func fail(
+        expiresAt: Date,
+        failures: Int,
+        wipe: Bool,
+        central: UUID? = nil
+    ) -> Outcome {
         let nextFailures = failures + 1
         approvedCentral = nil
         if nextFailures >= Self.maxAttempts {
             phase = .idle
-            commitments.removeAll()
+            resetAttempts()
             return .lockedOut
+        }
+        if wipe, let central {
+            forgetAttempt(central)
         }
         phase = .listening(expiresAt: expiresAt, failures: nextFailures)
         return .rejected
+    }
+
+    private mutating func forgetAttempt(_ central: UUID) {
+        commitments.removeValue(forKey: central)
+        offered.remove(central)
+    }
+
+    private mutating func resetAttempts() {
+        commitments.removeAll()
+        offered.removeAll()
+        approvedCentral = nil
     }
 }
 

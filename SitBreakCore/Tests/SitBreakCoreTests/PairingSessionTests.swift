@@ -264,5 +264,110 @@ struct PairingSessionTests {
         session.begin(now: now.addingTimeInterval(10))
         #expect(session.remainingSeconds(now: now.addingTimeInterval(10)) == 120)
         #expect(session.commitments.isEmpty)
+        #expect(session.offered.isEmpty)
+    }
+
+    @Test func sameCommitmentIsIdempotent() {
+        var session = PairingSession()
+        session.begin(now: now)
+        let commitment = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
+        #expect(session.noteCommit(central: phone, commitment: commitment, now: now) == .committed)
+        #expect(session.noteCommit(central: phone, commitment: commitment, now: now) == .committed)
+        #expect(session.commitments[phone] == commitment)
+    }
+
+    @Test func commitmentCanChangeBeforeMacOffer() {
+        var session = PairingSession()
+        session.begin(now: now)
+        let first = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
+        let second = PairingCommitment.make(publicKey: Data(repeating: 8, count: 32), nonce: phoneNonce)
+        #expect(session.noteCommit(central: phone, commitment: first, now: now) == .committed)
+        #expect(session.noteCommit(central: phone, commitment: second, now: now) == .committed)
+        #expect(session.commitments[phone] == second)
+    }
+
+    @Test func commitmentIsFrozenAfterMacOffer() {
+        var session = PairingSession()
+        session.begin(now: now)
+        let first = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
+        let grind = PairingCommitment.make(publicKey: Data(repeating: 8, count: 32), nonce: phoneNonce)
+        #expect(session.noteCommit(central: phone, commitment: first, now: now) == .committed)
+        #expect(session.noteMacOffered(central: phone, now: now))
+        #expect(session.noteCommit(central: phone, commitment: grind, now: now) == .rejected)
+        #expect(session.commitments[phone] == first)
+        #expect(session.noteCommit(central: phone, commitment: first, now: now) == .committed)
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .awaitingApproval(sas)
+        )
+    }
+
+    @Test func macDoesNotOfferBeforeCommit() {
+        var session = PairingSession()
+        session.begin(now: now)
+        #expect(!session.noteMacOffered(central: phone, now: now))
+        #expect(session.offered.isEmpty)
+    }
+
+    @Test func revealMismatchKeepsFrozenCommitment() {
+        var session = PairingSession()
+        session.begin(now: now)
+        let commitment = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
+        _ = session.noteCommit(central: phone, commitment: commitment, now: now)
+        #expect(session.noteMacOffered(central: phone, now: now))
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: Data(repeating: 9, count: 32),
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .rejected
+        )
+        #expect(session.commitments[phone] == commitment)
+        #expect(session.offered.contains(phone))
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .awaitingApproval(sas)
+        )
+    }
+
+    @Test func abortEndsPendingApproval() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        _ = session.noteMacOffered(central: phone, now: now)
+        _ = session.noteReveal(
+            central: phone,
+            publicKey: phonePublic,
+            nonce: phoneNonce,
+            sas: sas,
+            now: now
+        )
+        #expect(session.abort(central: phone, now: now) == .denied)
+        #expect(session.pendingApproval == nil)
+        #expect(session.commitments[phone] == nil)
+        #expect(session.isListening)
+        #expect(
+            session.noteCommit(
+                central: other,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: now
+            ) == .committed
+        )
     }
 }

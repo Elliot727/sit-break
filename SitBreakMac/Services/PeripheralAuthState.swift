@@ -28,17 +28,23 @@ struct PeripheralAuthState: Sendable {
         centrals.removeAll()
     }
 
+    mutating func beginPairingWindow(now: Date) {
+        pairing.begin(now: now)
+        for id in centrals.keys {
+            clearHandshake(id, keepSealed: true)
+        }
+    }
+
     /// Fresh nonce and empty replay window on every challenge read so a
     /// reconnect cannot replay old counters and a client that re-reads the
     /// challenge never reseals with a spent counter.
     mutating func rotateNonce(for central: UUID) -> Data {
         let nonce = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
-        let handshake = centrals[central]?.handshakePrivateRaw
         let existing = centrals[central]
         centrals[central] = CentralAuthSession(
             nonce: nonce,
             replay: ReplayGuard(),
-            handshakePrivateRaw: handshake,
+            handshakePrivateRaw: existing?.handshakePrivateRaw,
             pairingNonce: existing?.pairingNonce,
             phonePublic: existing?.phonePublic,
             phoneNonce: existing?.phoneNonce,
@@ -49,21 +55,60 @@ struct PeripheralAuthState: Sendable {
     }
 
     mutating func drop(_ central: UUID) {
+        _ = pairing.abort(central: central, now: Date())
         centrals.removeValue(forKey: central)
     }
 
-    func identity(now: Date) -> SitBreakIdentity {
-        var pairing = pairing
-        let listening = pairing.refresh(now: now)
+    mutating func identity(now: Date) -> SitBreakIdentity {
+        expirePairingIfNeeded(now: now)
         return SitBreakIdentity(
             protocolVersion: SitBreakBLEProtocol.protocolVersion,
-            pairingMode: listening,
+            pairingMode: pairing.isListening,
             macID: macID,
             secretEpoch: secretEpoch
         )
     }
 
-    func presentation(now: Date) -> MacPairingPresentation {
-        MacPairingPresentation.from(pairing, now: now)
+    mutating func presentation(now: Date) -> MacPairingPresentation {
+        expirePairingIfNeeded(now: now)
+        return MacPairingPresentation.from(pairing, now: now)
+    }
+
+    mutating func clearHandshake(_ central: UUID, keepSealed: Bool) {
+        guard var session = centrals[central] else { return }
+        session.handshakePrivateRaw = nil
+        session.pairingNonce = nil
+        session.phonePublic = nil
+        session.phoneNonce = nil
+        if !keepSealed {
+            session.sealedSecret = nil
+        }
+        centrals[central] = session
+    }
+
+    mutating func markDenied(_ central: UUID) {
+        guard var session = centrals[central] else { return }
+        session.sealedSecret = nil
+        session.phonePublic = nil
+        session.phoneNonce = nil
+        session.handshakePrivateRaw = nil
+        session.pairingNonce = nil
+        session.pairingDenied = true
+        centrals[central] = session
+    }
+
+    mutating func expirePairingIfNeeded(now: Date) {
+        let pending = pairing.pendingApproval
+        let wasOpen = pairing.isListening
+        if pairing.refresh(now: now) {
+            return
+        }
+        guard wasOpen else { return }
+        if let pending {
+            markDenied(pending.central)
+        }
+        for id in centrals.keys where id != pending?.central {
+            clearHandshake(id, keepSealed: true)
+        }
     }
 }

@@ -34,6 +34,70 @@ struct PairingHandshakeTests {
         #expect(macSAS.display.contains(" "))
     }
 
+    @Test func sasCoversTheFullTranscript() {
+        let mac = PairingHandshake.makePrivateKey()
+        let phone = PairingHandshake.makePrivateKey()
+        let macPublic = PairingHandshake.publicKey(mac)
+        let phonePublic = PairingHandshake.publicKey(phone)
+        let base = ShortAuthString.make(
+            macID: macID,
+            macPublic: macPublic,
+            phonePublic: phonePublic,
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+        #expect(
+            base
+                != ShortAuthString.make(
+                    macID: UUID(),
+                    macPublic: macPublic,
+                    phonePublic: phonePublic,
+                    macNonce: macNonce,
+                    phoneNonce: phoneNonce
+                )
+        )
+        #expect(
+            base
+                != ShortAuthString.make(
+                    macID: macID,
+                    macPublic: PairingHandshake.publicKey(PairingHandshake.makePrivateKey()),
+                    phonePublic: phonePublic,
+                    macNonce: macNonce,
+                    phoneNonce: phoneNonce
+                )
+        )
+        #expect(
+            base
+                != ShortAuthString.make(
+                    macID: macID,
+                    macPublic: macPublic,
+                    phonePublic: PairingHandshake.publicKey(PairingHandshake.makePrivateKey()),
+                    macNonce: macNonce,
+                    phoneNonce: phoneNonce
+                )
+        )
+        #expect(
+            base
+                != ShortAuthString.make(
+                    macID: macID,
+                    macPublic: macPublic,
+                    phonePublic: phonePublic,
+                    macNonce: PairingHandshake.makeNonce(),
+                    phoneNonce: phoneNonce
+                )
+        )
+        #expect(
+            base
+                != ShortAuthString.make(
+                    macID: macID,
+                    macPublic: macPublic,
+                    phonePublic: phonePublic,
+                    macNonce: macNonce,
+                    phoneNonce: PairingHandshake.makeNonce()
+                )
+        )
+    }
+
     @Test func differentKeyGivesDifferentSAS() {
         let mac = PairingHandshake.makePrivateKey()
         let phone = PairingHandshake.makePrivateKey()
