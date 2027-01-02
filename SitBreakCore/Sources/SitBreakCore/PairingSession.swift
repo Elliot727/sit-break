@@ -69,7 +69,6 @@ public struct PairingSession: Equatable, Sendable {
             return .lockedOut
         }
         if valid {
-            phase = .idle
             return .accepted
         }
         let nextFailures = failures + 1

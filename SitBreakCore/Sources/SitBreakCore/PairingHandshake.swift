@@ -3,9 +3,9 @@ import Foundation
 
 /// Wraps the Mac secret for a companion that has already bonded.
 ///
-/// The bond is the system Bluetooth pairing triggered by encryption-required
-/// characteristics. There is no app code. The confirm tag only checks that the
-/// public key in the write matches the private key that can open the secret.
+/// Only the pairing characteristic requires a system Bluetooth bond. Challenge
+/// and command writes stay HMAC-authenticated so a Watch that inherited the
+/// secret over WatchConnectivity can still talk to the Mac without bonding.
 public enum PairingHandshake {
     public static let publicKeyLength = 32
     public static let confirmLength = 16

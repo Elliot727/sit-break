@@ -223,7 +223,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             type: CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID),
             properties: [.write],
             value: nil,
-            permissions: [.writeable, .writeEncryptionRequired]
+            permissions: [.writeable]
         )
         let status = CBMutableCharacteristic(
             type: CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID),
@@ -241,7 +241,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             type: CBUUID(nsuuid: SitBreakBLEProtocol.challengeCharacteristicUUID),
             properties: [.read],
             value: nil,
-            permissions: [.readable, .readEncryptionRequired]
+            permissions: [.readable]
         )
         let pairing = CBMutableCharacteristic(
             type: CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID),

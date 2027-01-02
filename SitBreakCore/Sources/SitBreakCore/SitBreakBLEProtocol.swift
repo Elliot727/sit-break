@@ -15,9 +15,9 @@ import Foundation
 /// `CompanionPairingCopy.updateAll` instead of talking to the Mac.
 /// Command writes are `payload || counter32 || HMAC-SHA256 tag[8]` and still
 /// fit the 20-byte default ATT payload (unlock is 18 bytes sealed).
-/// Pairing uses X25519 + AES-GCM and needs the negotiated MTU (iOS/macOS
-/// raise it well above 20). Pairing writes use kind 7. Status stays 19 bytes
-/// and never carries the secret.
+/// Pairing uses X25519 + AES-GCM over a system Bluetooth bond (encryption
+/// required on the pairing characteristic only) and needs the negotiated MTU.
+/// Pairing writes use kind 7. Status stays 19 bytes and never carries the secret.
 ///
 /// Every packet starts with a kind byte: status 1, start 2, unlock 3, config 4, end 5, steps 6, pair 7.
 /// Default ATT MTU is 23, minus 3 bytes of opcode and handle, so a value is at most 20 bytes.

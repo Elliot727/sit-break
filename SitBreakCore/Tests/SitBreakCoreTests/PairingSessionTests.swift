@@ -10,7 +10,7 @@ struct PairingSessionTests {
         var session = PairingSession()
         session.begin(now: now)
         #expect(session.submit(valid: true, now: now) == .accepted)
-        #expect(!session.isListening)
+        #expect(session.isListening)
     }
 
     @Test func expiresAfterTwoMinutes() {
@@ -27,6 +27,14 @@ struct PairingSessionTests {
         session.begin(now: now)
         let almost = now.addingTimeInterval(PairingSession.window - 0.01)
         #expect(session.submit(valid: true, now: almost) == .accepted)
+    }
+
+    @Test func keepsTheWindowOpenForASecondDevice() {
+        var session = PairingSession()
+        session.begin(now: now)
+        #expect(session.submit(valid: true, now: now) == .accepted)
+        #expect(session.submit(valid: true, now: now.addingTimeInterval(5)) == .accepted)
+        #expect(session.isListening)
     }
 
     @Test func rateLimitsWrongAttempts() {
