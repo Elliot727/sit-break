@@ -172,6 +172,18 @@ public final class SitBreakEngine {
         currentIdle = 0
     }
 
+    /// Fresh sit window after a long sleep/lock/session away. No-op during a break.
+    public func resetSitTimer(at date: Date? = nil) {
+        let now = resolved(date)
+        settle(upTo: now)
+        guard phase == .sitting || phase == .approachingLock else { return }
+        skipHoldStartedAt = nil
+        currentIdle = 0
+        accumulatedActiveSit = 0
+        isActivelySitting = true
+        enter(.sitting)
+    }
+
     private func resolved(_ date: Date?) -> Date {
         date ?? clock.now
     }

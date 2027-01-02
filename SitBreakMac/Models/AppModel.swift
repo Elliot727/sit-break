@@ -12,8 +12,10 @@ final class AppModel {
     private(set) var sitHeatmap: SitHeatmapGrid = .empty
     /// Menu Pause. A call does not clear this, and ending a call does not resume it.
     private var manualPaused = false
-    /// Sleep, display sleep, or screen lock. Counting resumes after wake/unlock.
+    /// Sleep, display sleep, screen lock, or session switch. Counting resumes after return.
     private var sitInterrupted = false
+    private var away = AwayTracker()
+    private var awayMonitor: AwayEventMonitor?
     private var sitClock = SitClock()
     private var skipHold = SkipHold()
     private var broadcast = CompanionBroadcast()
@@ -58,7 +60,6 @@ final class AppModel {
     private let microphone: any MicrophoneInputChecking
     private var clockTask: Task<Void, Never>?
     private var lastHandledOutcome: SitBreakOutcome?
-    private var interruptionObservers: [NSObjectProtocol] = []
     /// Steps shown in the menu while a break is on screen.
     private(set) var reportedSteps = 0
 
@@ -162,7 +163,7 @@ final class AppModel {
             self?.notePhoneLink(linked)
         }
         notifier.requestPermission()
-        observeSitInterruptions()
+        startAwayMonitor()
         startClock()
     }
 
@@ -232,14 +233,20 @@ final class AppModel {
     }
 
     private func tick() {
-        sitClock.advance(
-            manualPaused: manualPaused,
-            settings: settings,
-            engine: engine,
-            clock: clock,
-            idleMonitor: idleMonitor,
-            microphone: microphone
-        )
+        if sitInterrupted {
+            // Wall time while asleep or locked is standing, not sit. Keep lastWall
+            // current so a later resume does not dump the away gap into the engine.
+            sitClock.markFrameStart()
+        } else {
+            sitClock.advance(
+                manualPaused: manualPaused,
+                settings: settings,
+                engine: engine,
+                clock: clock,
+                idleMonitor: idleMonitor,
+                microphone: microphone
+            )
+        }
         updateSkipHoldProgress()
         recordOutcomeIfNeeded()
         publish()
@@ -365,44 +372,63 @@ final class AppModel {
         sessionStore.note(counting: isRecordingSit, at: Date())
     }
 
-    private func observeSitInterruptions() {
-        let workspace = NSWorkspace.shared.notificationCenter
-        let stop: @Sendable (Notification) -> Void = { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.sitInterrupted = true
-                self.sessionStore.endOpenSession(at: Date())
-                self.sitHeatmap = self.sessionStore.heatmap()
+    private func startAwayMonitor() {
+        awayMonitor = AwayEventMonitor(
+            onBegan: { [weak self] reason, date in
+                self?.handleAwayBegan(reason, at: date)
+            },
+            onEnded: { [weak self] reason, date in
+                self?.handleAwayEnded(reason, at: date)
             }
-        }
-        let resume: @Sendable (Notification) -> Void = { [weak self] _ in
-            Task { @MainActor in
-                self?.sitInterrupted = false
-            }
-        }
-        interruptionObservers = [
-            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: stop),
-            workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: stop),
-            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: resume),
-            workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: resume),
-        ]
-        let distributed = DistributedNotificationCenter.default()
-        interruptionObservers.append(
-            contentsOf: [
-                distributed.addObserver(
-                    forName: NSNotification.Name("com.apple.screenIsLocked"),
-                    object: nil,
-                    queue: .main,
-                    using: stop
-                ),
-                distributed.addObserver(
-                    forName: NSNotification.Name("com.apple.screenIsUnlocked"),
-                    object: nil,
-                    queue: .main,
-                    using: resume
-                ),
-            ]
         )
+    }
+
+    private func handleAwayBegan(_ reason: AwayReason, at date: Date) {
+        applyAwayAction(away.began(reason, at: date))
+    }
+
+    private func handleAwayEnded(_ reason: AwayReason, at date: Date) {
+        if reason == .systemSleep || reason == .displaySleep {
+            peripheral.recoverAfterWake()
+        }
+        applyAwayAction(away.ended(reason, at: date, breakActive: engine.phase == .activeBreak))
+    }
+
+    private func applyAwayAction(_ action: AwaySitAction) {
+        sitInterrupted = away.isAway
+        switch action {
+        case .none:
+            return
+        case .stopAccruing:
+            engine.cancelSkipHold()
+            sessionStore.endOpenSession(at: Date())
+            sitHeatmap = sessionStore.heatmap()
+            sitClock.markFrameStart()
+        case .resumeSit:
+            prepareClockAfterAway()
+            if engine.phase == .sitting || engine.phase == .approachingLock {
+                engine.noteActivity(at: clock.now)
+            }
+        case .resetSitTimer:
+            prepareClockAfterAway()
+            engine.resetSitTimer(at: clock.now)
+            engine.noteActivity(at: clock.now)
+        case .restoreBreak:
+            prepareClockAfterAway()
+            overlay.reassertPresentation()
+        case .creditBreak:
+            prepareClockAfterAway()
+            if engine.phase == .activeBreak {
+                engine.unlock()
+            }
+            recordOutcomeIfNeeded()
+        }
+        publish()
+    }
+
+    private func prepareClockAfterAway() {
+        sitClock.markFrameStart()
+        sitClock.resumeWall = Date()
     }
 
     private static let introDismissedKey = "sitbreak.mac.intro.dismissed"

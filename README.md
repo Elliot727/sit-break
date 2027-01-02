@@ -85,6 +85,7 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 | Type | Role |
 | --- | --- |
 | `SitBreakEngine` | Pause-aware sit state machine. Inject `SitBreakClock` / `ManualClock`. |
+| `AwayTracker` | Sleep, lock, and session-switch events in; sit-timer action out. 10-minute reset. |
 | `SitBreakPhase` | `idle`, `sitting`, `approachingLock`, `activeBreak`, `skipped` |
 | `SitBreakSettings` | Defaults: sit 30m, 150 steps, posture reset on for 30s |
 | `DailyTallyStore` | Mac `recordHit()` and `recordSkip()` |

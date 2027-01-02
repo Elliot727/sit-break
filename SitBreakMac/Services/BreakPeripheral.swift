@@ -48,6 +48,22 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         writePolicy.withLock { $0 = policy }
     }
 
+    func recoverAfterWake() {
+        if manager.state == .poweredOn {
+            if !serviceReady {
+                rebuildService()
+            } else {
+                if manager.isAdvertising {
+                    manager.stopAdvertising()
+                }
+                startAdvertisingIfReady()
+                pushStatus()
+            }
+        } else {
+            handleManagerState()
+        }
+    }
+
     nonisolated func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         Task { @MainActor in
             self.handleManagerState()

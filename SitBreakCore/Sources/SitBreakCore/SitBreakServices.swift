@@ -18,6 +18,8 @@ public protocol OverlayPresenting: AnyObject {
         skipHoldDuration: TimeInterval,
         liveSteps: Int
     )
+    /// After sleep, bring the lock overlay back if the break is still pending.
+    func reassertPresentation()
 }
 
 /// Mac BLE peripheral: advertise SitBreak and accept UNLOCK / CONFIG / START writes.
@@ -37,6 +39,8 @@ public protocol BreakAdvertising: AnyObject {
     /// Latest unlock gate for the BLE radio. Used to answer ATT writes on the
     /// CoreBluetooth queue without sending `CBATTRequest` across isolation.
     func noteWritePolicy(_ policy: MacBLEWritePolicy)
+    /// Restart advertising after system or display wake. GATT often looks up while dead.
+    func recoverAfterWake()
 }
 
 /// Local break-started alerts (Mac menu bar app or iOS companion).
@@ -125,8 +129,13 @@ public protocol ExtendedRuntimeRunning: AnyObject {
     func invalidate()
 }
 
+extension OverlayPresenting {
+    public func reassertPresentation() {}
+}
+
 extension BreakAdvertising {
     public func noteWritePolicy(_ policy: MacBLEWritePolicy) {}
+    public func recoverAfterWake() {}
 }
 
 /// Companion walking / APT / unlock flow.
