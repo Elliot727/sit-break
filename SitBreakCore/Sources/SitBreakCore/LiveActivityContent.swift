@@ -58,6 +58,8 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
     public var countdownText: String
     /// True after a GATT link or a status label. False on a cold or killed relaunch.
     public var macLinkKnown: Bool
+    /// When false, the mapper always ends. Default on.
+    public var showLiveActivity: Bool
 
     public init(
         phase: CompanionBreakPhase,
@@ -72,7 +74,8 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         sitDuration: TimeInterval? = nil,
         sitMinutes: Int = 30,
         countdownText: String = "—",
-        macLinkKnown: Bool
+        macLinkKnown: Bool,
+        showLiveActivity: Bool = true
     ) {
         self.phase = phase
         self.steps = steps
@@ -87,5 +90,6 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         self.sitMinutes = sitMinutes
         self.countdownText = countdownText
         self.macLinkKnown = macLinkKnown
+        self.showLiveActivity = showLiveActivity
     }
 }

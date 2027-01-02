@@ -10,6 +10,8 @@ enum PhoneLiveActivity {
     private static var hasRequested = false
     private static var chain: Task<Void, Never>?
 
+    /// `.end` is a no-op when nothing is showing. The mapper sends `.end` when
+    /// Show Live Activity is off, so this never requests a new activity in that case.
     static func sync(_ command: LiveActivityCommand) {
         if case .keep = command {
             return

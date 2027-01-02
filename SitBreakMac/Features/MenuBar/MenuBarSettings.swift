@@ -14,6 +14,7 @@ struct MenuBarSettings: View {
             }
             Toggle("Posture reset", isOn: aptReset)
             Toggle("Hold if the mic is in use", isOn: microphoneHold)
+            Toggle("Show Live Activity", isOn: showLiveActivity)
         }
         .font(.subheadline)
         .foregroundStyle(SitBreakStyle.ink)
@@ -61,6 +62,17 @@ struct MenuBarSettings: View {
             set: { enabled in
                 var next = model.settings
                 next.holdForMicrophone = enabled
+                model.settings = next
+            }
+        )
+    }
+
+    private var showLiveActivity: Binding<Bool> {
+        Binding(
+            get: { model.settings.showLiveActivity },
+            set: { enabled in
+                var next = model.settings
+                next.showLiveActivity = enabled
                 model.settings = next
             }
         )

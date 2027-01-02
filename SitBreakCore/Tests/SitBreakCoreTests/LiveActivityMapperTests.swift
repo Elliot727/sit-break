@@ -150,6 +150,39 @@ struct LiveActivityMapperTests {
         #expect(LiveActivityMapper.seconds(fromClock: "29:37") == 29 * 60 + 37)
     }
 
+    @Test func offEndsEvenWhileWalking() {
+        let snapshot = LiveActivitySnapshot(
+            phase: .walking,
+            steps: 40,
+            stepTarget: 150,
+            macLinkKnown: true,
+            showLiveActivity: false
+        )
+        #expect(LiveActivityMapper.command(from: snapshot, now: now) == .end)
+    }
+
+    @Test func offEndsInsteadOfKeepingARestoredActivity() {
+        let snapshot = LiveActivitySnapshot(
+            phase: .idle,
+            macLinkKnown: false,
+            showLiveActivity: false
+        )
+        #expect(LiveActivityMapper.command(from: snapshot, now: now) == .end)
+    }
+
+    @Test func onAgainShowsWalking() throws {
+        let snapshot = LiveActivitySnapshot(
+            phase: .walking,
+            steps: 40,
+            stepTarget: 150,
+            macLinkKnown: true,
+            showLiveActivity: true
+        )
+        let content = try requireShow(snapshot, "expected walking after turning Live Activity on")
+        #expect(content.title == "Walking")
+        #expect(content.value == "40")
+    }
+
     private func requireShow(_ snapshot: LiveActivitySnapshot, _ message: Comment) throws -> LiveActivityContent {
         let command = LiveActivityMapper.command(from: snapshot, now: now)
         guard case .show(let content) = command else {

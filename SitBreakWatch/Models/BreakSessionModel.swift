@@ -152,7 +152,8 @@ final class BreakSessionModel {
             stepTarget: settings.stepTarget,
             aptResetEnabled: enabled,
             sitDurationMinutes: nil,
-            holdForMicrophone: nil
+            holdForMicrophone: nil,
+            showLiveActivity: nil
         )
     }
 

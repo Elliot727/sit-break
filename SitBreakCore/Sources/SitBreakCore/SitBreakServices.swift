@@ -78,6 +78,8 @@ public protocol MacUnlockTransport: AnyObject {
     var remoteSitDuration: TimeInterval? { get }
     /// Nil until a status packet arrives. This is the menu switch, not the live hold.
     var remoteHoldForMicrophone: Bool? { get }
+    /// Nil until a status packet arrives. Shared Live Activity switch.
+    var remoteShowLiveActivity: Bool? { get }
     var isConnected: Bool { get }
     var didUnlock: Bool { get }
     var needsRetry: Bool { get }
@@ -92,7 +94,13 @@ public protocol MacUnlockTransport: AnyObject {
     func peekStatusWhileOpen()
     func prepareForBreak()
     func sendUnlock(steps: Int, aptResetCompleted: Bool)
-    func sendConfig(stepTarget: Int, aptResetEnabled: Bool, sitDurationMinutes: Int?, holdForMicrophone: Bool?)
+    func sendConfig(
+        stepTarget: Int,
+        aptResetEnabled: Bool,
+        sitDurationMinutes: Int?,
+        holdForMicrophone: Bool?,
+        showLiveActivity: Bool?
+    )
     func sendStartBreak()
     func sendEndBreak()
     func sendSteps(_ count: Int)

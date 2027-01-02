@@ -156,7 +156,8 @@ struct SitBreakBLEProtocolTests {
             stepTarget: 150,
             aptResetEnabled: true,
             sitDurationMinutes: 45,
-            holdForMicrophone: false
+            holdForMicrophone: false,
+            showLiveActivity: true
         )
         let encodedFull = SitBreakBLEProtocol.encodeConfig(full)
         #expect(encodedFull.count == 5)
@@ -194,6 +195,60 @@ struct SitBreakBLEProtocolTests {
         #expect(throws: SitBreakBLEProtocol.CodecError.self) {
             try SitBreakBLEProtocol.decodeStatus(unlock)
         }
+    }
+
+    @Test func showLiveActivityHideBitRoundTripsWithoutGrowingPackets() throws {
+        let hidden = StatusPayload(
+            phase: .sitting,
+            remainingSeconds: 30,
+            showLiveActivity: false
+        )
+        let hiddenData = SitBreakBLEProtocol.encodeStatus(hidden)
+        #expect(hiddenData.count == 19)
+        #expect(hiddenData[2] & 0x10 == 0x10)
+        #expect(try SitBreakBLEProtocol.decodeStatus(hiddenData).showLiveActivity == false)
+
+        let shown = StatusPayload(phase: .sitting, remainingSeconds: 30)
+        let shownData = SitBreakBLEProtocol.encodeStatus(shown)
+        #expect(shownData.count == 19)
+        #expect(shownData[2] & 0x10 == 0)
+        #expect(try SitBreakBLEProtocol.decodeStatus(shownData).showLiveActivity)
+
+        var legacy = shownData
+        legacy[2] = legacy[2] & ~0x10
+        #expect(try SitBreakBLEProtocol.decodeStatus(legacy).showLiveActivity)
+
+        let hideConfig = SitBreakBLEProtocol.ConfigPayload(
+            stepTarget: 150,
+            aptResetEnabled: true,
+            sitDurationMinutes: 30,
+            holdForMicrophone: true,
+            showLiveActivity: false
+        )
+        let hideBytes = SitBreakBLEProtocol.encodeConfig(hideConfig)
+        #expect(hideBytes.count == 5)
+        #expect(hideBytes[3] & 0x04 == 0x04)
+        #expect(try SitBreakBLEProtocol.decodeConfig(hideBytes) == hideConfig)
+
+        let shownConfig = SitBreakBLEProtocol.ConfigPayload(
+            stepTarget: 150,
+            aptResetEnabled: true,
+            sitDurationMinutes: 30,
+            holdForMicrophone: true,
+            showLiveActivity: true
+        )
+        let shownBytes = SitBreakBLEProtocol.encodeConfig(shownConfig)
+        #expect(shownBytes.count == 5)
+        #expect(shownBytes[3] & 0x04 == 0)
+        #expect(shownBytes[3] & 0x02 == 0x02)
+        #expect(try SitBreakBLEProtocol.decodeConfig(shownBytes) == shownConfig)
+
+        // Watch-sized CONFIG must not publish the hide bit even if 0x04 is set.
+        let watchSized = Data([SitBreakBLEProtocol.Kind.config.rawValue, 150, 0, 0x01 | 0x04])
+        let watchDecoded = try SitBreakBLEProtocol.decodeConfig(watchSized)
+        #expect(watchDecoded.showLiveActivity == nil)
+        #expect(watchDecoded.holdForMicrophone == nil)
+        #expect(watchDecoded.sitDurationMinutes == nil)
     }
 
     @Test func holdForMicrophoneFlagRoundTrips() throws {

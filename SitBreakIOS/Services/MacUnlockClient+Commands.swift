@@ -31,19 +31,40 @@ extension MacUnlockClient {
         flushPendingWrites()
     }
 
-    func sendConfig(stepTarget: Int, aptResetEnabled: Bool, sitDurationMinutes: Int?, holdForMicrophone: Bool?) {
+    func sendConfig(
+        stepTarget: Int,
+        aptResetEnabled: Bool,
+        sitDurationMinutes: Int?,
+        holdForMicrophone: Bool?,
+        showLiveActivity: Bool?
+    ) {
         configEcho.noteSent(
             stepTarget: stepTarget,
             aptResetEnabled: aptResetEnabled,
             sitDurationMinutes: sitDurationMinutes,
-            holdForMicrophone: holdForMicrophone
+            holdForMicrophone: holdForMicrophone,
+            showLiveActivity: showLiveActivity
         )
+        // Optimistic remotes so a write callback or stale Mac status cannot
+        // publish the previous values and flap last-change-wins.
+        remoteStepTarget = stepTarget
+        remoteAPTResetEnabled = aptResetEnabled
+        if let sitDurationMinutes {
+            remoteSitDuration = TimeInterval(sitDurationMinutes * 60)
+        }
+        if let holdForMicrophone {
+            remoteHoldForMicrophone = holdForMicrophone
+        }
+        if let showLiveActivity {
+            remoteShowLiveActivity = showLiveActivity
+        }
         pendingConfig = SitBreakBLEProtocol.encodeConfig(
             .init(
                 stepTarget: stepTarget,
                 aptResetEnabled: aptResetEnabled,
                 sitDurationMinutes: sitDurationMinutes,
-                holdForMicrophone: holdForMicrophone
+                holdForMicrophone: holdForMicrophone,
+                showLiveActivity: showLiveActivity
             )
         )
         flushPendingWrites()

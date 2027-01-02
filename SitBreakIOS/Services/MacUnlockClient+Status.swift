@@ -15,6 +15,13 @@ extension MacUnlockClient {
         }
         if configEcho.shouldPublishHoldForMicrophone {
             remoteHoldForMicrophone = payload.holdForMicrophone
+        } else {
+            remoteHoldForMicrophone = nil
+        }
+        if configEcho.shouldPublishShowLiveActivity {
+            remoteShowLiveActivity = payload.showLiveActivity
+        } else {
+            remoteShowLiveActivity = nil
         }
         remoteLiveSteps = payload.liveSteps
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
@@ -50,6 +57,7 @@ extension MacUnlockClient {
         remoteAPTResetEnabled = nil
         remoteSitDuration = nil
         remoteHoldForMicrophone = nil
+        remoteShowLiveActivity = nil
         configEcho.clearSitAndHoldEcho()
         // A dropped link is not "we already handled this break."
         lastAnnouncedBreakState = nil

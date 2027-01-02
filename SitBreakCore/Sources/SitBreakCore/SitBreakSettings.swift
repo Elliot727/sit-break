@@ -13,6 +13,8 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
     public var aptResetDuration: TimeInterval
     /// When true, the Mac holds a break that is about to start while another app is capturing the microphone.
     public var holdForMicrophone: Bool
+    /// When true, the iPhone starts and updates a Live Activity. Default on.
+    public var showLiveActivity: Bool
 
     public static let `default` = SitBreakSettings()
 
@@ -21,13 +23,15 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         stepTarget: Int = 150,
         aptResetEnabled: Bool = true,
         aptResetDuration: TimeInterval = 30,
-        holdForMicrophone: Bool = true
+        holdForMicrophone: Bool = true,
+        showLiveActivity: Bool = true
     ) {
         self.sitDuration = sitDuration
         self.stepTarget = stepTarget
         self.aptResetEnabled = aptResetEnabled
         self.aptResetDuration = aptResetDuration
         self.holdForMicrophone = holdForMicrophone
+        self.showLiveActivity = showLiveActivity
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -36,6 +40,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         case aptResetEnabled
         case aptResetDuration
         case holdForMicrophone
+        case showLiveActivity
     }
 
     public init(from decoder: Decoder) throws {
@@ -45,6 +50,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         aptResetEnabled = try container.decode(Bool.self, forKey: .aptResetEnabled)
         aptResetDuration = try container.decode(TimeInterval.self, forKey: .aptResetDuration)
         holdForMicrophone = try container.decodeIfPresent(Bool.self, forKey: .holdForMicrophone) ?? true
+        showLiveActivity = try container.decodeIfPresent(Bool.self, forKey: .showLiveActivity) ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -54,6 +60,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         try container.encode(aptResetEnabled, forKey: .aptResetEnabled)
         try container.encode(aptResetDuration, forKey: .aptResetDuration)
         try container.encode(holdForMicrophone, forKey: .holdForMicrophone)
+        try container.encode(showLiveActivity, forKey: .showLiveActivity)
     }
 
     public var sitDurationMinutes: Int {
@@ -85,6 +92,9 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         next.aptResetEnabled = payload.aptResetEnabled
         if let hold = payload.holdForMicrophone {
             next.holdForMicrophone = hold
+        }
+        if let show = payload.showLiveActivity {
+            next.showLiveActivity = show
         }
         if let minutes = payload.sitDurationMinutes {
             let clamped = min(60, max(15, minutes))

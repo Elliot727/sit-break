@@ -22,6 +22,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var remoteAPTResetEnabled: Bool?
     var remoteSitDuration: TimeInterval?
     var remoteHoldForMicrophone: Bool?
+    var remoteShowLiveActivity: Bool?
     var remoteLiveSteps = 0
     var remotePhase: SitBreakPhase = .idle
     var microphoneInUse = false

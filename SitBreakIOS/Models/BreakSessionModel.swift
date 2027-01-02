@@ -137,6 +137,14 @@ final class BreakSessionModel {
         pushSettings()
     }
 
+    func setShowLiveActivity(_ enabled: Bool) {
+        var next = settings
+        next.showLiveActivity = enabled
+        settings = next
+        pushSettings()
+        refreshLiveActivity()
+    }
+
     func attachCompanion(_ link: any CompanionLinking) {
         companion = link
         link.activate()
