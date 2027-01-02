@@ -12,6 +12,7 @@ struct WalkingView: View {
             value: "\(session.steps)",
             ticker: Double(session.steps),
             caption: "of \(session.settings.stepTarget) steps",
+            handoff: WalkHandoffPresentation.phoneBreak(session.walkOwner),
             valueSize: 72,
             panelTitle: "Keep walking",
             panelSubtitle: panelSubtitle

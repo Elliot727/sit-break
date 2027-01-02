@@ -12,6 +12,8 @@ struct SitBreakSettingsTests {
         #expect(settings.aptResetDuration == 30)
         #expect(settings.holdForMicrophone)
         #expect(settings.showLiveActivity)
+        #expect(settings.idleCreditThreshold == 10 * 60)
+        #expect(settings.idleCreditMinutes == 10)
     }
 
     @Test func olderSavedSettingsKeepTheMicrophoneHoldOn() throws {
@@ -24,6 +26,7 @@ struct SitBreakSettingsTests {
         #expect(!settings.aptResetEnabled)
         #expect(settings.holdForMicrophone)
         #expect(settings.showLiveActivity)
+        #expect(settings.idleCreditThreshold == 10 * 60)
     }
 
     @Test func initOmittingAPTStillEnablesReset() {
@@ -48,12 +51,14 @@ struct SitBreakSettingsTests {
         settings.stepTarget = 200
         settings.holdForMicrophone = false
         settings.showLiveActivity = false
+        settings.idleCreditMinutes = 15
         settings.save(to: defaults)
         let loaded = SitBreakSettings.load(from: defaults)
         #expect(loaded.sitDurationMinutes == 45)
         #expect(loaded.stepTarget == 200)
         #expect(!loaded.holdForMicrophone)
         #expect(!loaded.showLiveActivity)
+        #expect(loaded.idleCreditMinutes == 15)
     }
 
     @Test func sitDurationMinutesClampsToAtLeastOne() {
@@ -79,6 +84,7 @@ struct SitBreakSettingsTests {
         #expect(next?.sitDurationMinutes == 15)
         #expect(next?.holdForMicrophone == false)
         #expect(next?.showLiveActivity == false)
+        #expect(next?.idleCreditThreshold == 10 * 60)
         var invalid = SitBreakBLEProtocol.ConfigPayload(stepTarget: 150, aptResetEnabled: true)
         invalid.command = "NOPE"
         #expect(settings.applying(invalid) == nil)
@@ -89,10 +95,12 @@ struct SitBreakSettingsTests {
         settings.sitDurationMinutes = 40
         settings.holdForMicrophone = false
         settings.showLiveActivity = false
+        settings.idleCreditMinutes = 20
         let next = settings.applying(.init(stepTarget: 80, aptResetEnabled: false))
         #expect(next?.stepTarget == 80)
         #expect(next?.sitDurationMinutes == 40)
         #expect(next?.holdForMicrophone == false)
         #expect(next?.showLiveActivity == false)
+        #expect(next?.idleCreditMinutes == 20)
     }
 }

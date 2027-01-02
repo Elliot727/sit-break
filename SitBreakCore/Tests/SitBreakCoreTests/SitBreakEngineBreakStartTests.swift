@@ -24,6 +24,7 @@ struct SitBreakEngineBreakStartTests {
         #expect(engine.phase == .approachingLock)
         #expect(engine.wouldStartBreak(adding: 1, idle: 5))
         #expect(!engine.wouldStartBreak(adding: 1, idle: 4))
+        #expect(!engine.wouldStartBreak(adding: 1, idle: 30))
     }
 
     @Test func graceLockStartsEvenWithoutIdle() {

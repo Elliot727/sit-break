@@ -16,6 +16,7 @@ extension MacUnlockClient {
         }
         peekOnly = true
         didWriteUnlock = false
+        pendingUnlocks.clear()
         pendingUnlock = nil
         startCentralAndScan(timeout: 8)
     }
@@ -24,12 +25,16 @@ extension MacUnlockClient {
         peekOnly = false
         keepAliveEnabled = true
         didWriteUnlock = false
-        pendingUnlock = nil
+        pendingUnlocks.prepareForNewBreak(
+            currentBreakID: remotePhase == .activeBreak ? walkUnlock.latestStatusID : 0
+        )
+        pendingUnlock = pendingUnlocks.encoded
         walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }
 
     func sleep() {
+        pendingUnlocks.clear()
         writes.clearAll()
         cancelWriteTimeout()
         peekOnly = false
@@ -146,7 +151,7 @@ extension MacUnlockClient {
         if state != .unlocked, state != .versionMismatch {
             state = wantsMacLink ? .outOfRange : .unpaired
         }
-        if keepAliveEnabled || writes.hasPending {
+        if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
         }
     }
@@ -161,7 +166,7 @@ extension MacUnlockClient {
             return
         }
         guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
-            if keepAliveEnabled || writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
             return
@@ -181,7 +186,7 @@ extension MacUnlockClient {
         if skippedPeripheralIDs.contains(id) { return }
         stopScan()
         guard let found = central?.retrievePeripherals(withIdentifiers: [id]).first else {
-            if keepAliveEnabled || writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
             return

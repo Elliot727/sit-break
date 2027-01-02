@@ -27,6 +27,7 @@ final class BreakSessionModel {
     var pairingDigits = ""
     var pairingMessage = CompanionPairingCopy.unpaired
 
+    /// Observable walk owner. Views and Live Activity read this when it changes.
     var walkOwner: WalkOwner { walkDecision.owner }
     var isCountingWalk: Bool { walkDecision.isCounting(on: .phone) }
 

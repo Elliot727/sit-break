@@ -15,6 +15,8 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
     public var holdForMicrophone: Bool
     /// When true, the iPhone starts and updates a Live Activity. Default on.
     public var showLiveActivity: Bool
+    /// HID idle this long credits a break and resets the sit timer. Default 10 minutes.
+    public var idleCreditThreshold: TimeInterval
 
     public static let `default` = SitBreakSettings()
 
@@ -24,7 +26,8 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         aptResetEnabled: Bool = true,
         aptResetDuration: TimeInterval = 30,
         holdForMicrophone: Bool = true,
-        showLiveActivity: Bool = true
+        showLiveActivity: Bool = true,
+        idleCreditThreshold: TimeInterval = 10 * 60
     ) {
         self.sitDuration = sitDuration
         self.stepTarget = stepTarget
@@ -32,6 +35,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         self.aptResetDuration = aptResetDuration
         self.holdForMicrophone = holdForMicrophone
         self.showLiveActivity = showLiveActivity
+        self.idleCreditThreshold = idleCreditThreshold
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -41,6 +45,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         case aptResetDuration
         case holdForMicrophone
         case showLiveActivity
+        case idleCreditThreshold
     }
 
     public init(from decoder: Decoder) throws {
@@ -51,6 +56,7 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         aptResetDuration = try container.decode(TimeInterval.self, forKey: .aptResetDuration)
         holdForMicrophone = try container.decodeIfPresent(Bool.self, forKey: .holdForMicrophone) ?? true
         showLiveActivity = try container.decodeIfPresent(Bool.self, forKey: .showLiveActivity) ?? true
+        idleCreditThreshold = try container.decodeIfPresent(TimeInterval.self, forKey: .idleCreditThreshold) ?? 10 * 60
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -61,11 +67,17 @@ public struct SitBreakSettings: Codable, Equatable, Sendable {
         try container.encode(aptResetDuration, forKey: .aptResetDuration)
         try container.encode(holdForMicrophone, forKey: .holdForMicrophone)
         try container.encode(showLiveActivity, forKey: .showLiveActivity)
+        try container.encode(idleCreditThreshold, forKey: .idleCreditThreshold)
     }
 
     public var sitDurationMinutes: Int {
         get { max(1, Int((sitDuration / 60).rounded())) }
         set { sitDuration = TimeInterval(max(1, newValue)) * 60 }
+    }
+
+    public var idleCreditMinutes: Int {
+        get { max(1, Int((idleCreditThreshold / 60).rounded())) }
+        set { idleCreditThreshold = TimeInterval(max(1, newValue)) * 60 }
     }
 
     private static let defaultsKey = "sitbreak.settings.v1"
@@ -111,7 +123,7 @@ public struct SitBreakTiming: Equatable, Sendable {
     public var approachingLead: TimeInterval
     /// Minimum input-idle seconds in the approaching window to start the break.
     public var idleTriggerMin: TimeInterval
-    /// Unused. A long quiet stretch no longer ends the sit.
+    /// Longer HID idle is not a desk pause. Idle credit may reset instead of locking.
     public var idleTriggerMax: TimeInterval
     /// Extra active-sit time before a lock is forced even if the user never pauses.
     public var graceCap: TimeInterval

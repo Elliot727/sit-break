@@ -59,7 +59,7 @@ struct SitBreakEngineTests {
         #expect(harness.engine.phase == .sitting)
     }
 
-    @Test func longIdleDoesNotResetTheSit() {
+    @Test func readingPauseBelowIdleCreditKeepsTheSit() {
         let harness = EngineHarness()
         harness.engine.noteActivity(at: harness.clock.now)
         harness.clock.advance(10 * 60)
@@ -140,6 +140,39 @@ struct SitBreakEngineTests {
         harness.engine.notePresent(idle: 45, at: harness.clock.now)
         #expect(harness.engine.phase == .sitting)
         #expect(abs(harness.engine.accumulatedActiveSit - 10 * 60) < 0.01)
+    }
+
+    @Test func resetSitTimerClearsApproachingWindow() {
+        let harness = EngineHarness()
+        harness.engine.noteActivity(at: harness.clock.now)
+        harness.clock.advance(25 * 60)
+        harness.engine.tick(now: harness.clock.now)
+        #expect(harness.engine.phase == .approachingLock)
+
+        harness.engine.resetSitTimer(at: harness.clock.now)
+        #expect(harness.engine.phase == .sitting)
+        #expect(harness.engine.accumulatedActiveSit == 0)
+        #expect(harness.engine.isCountingSit)
+
+        harness.clock.advance(60)
+        harness.engine.tick(now: harness.clock.now)
+        #expect(harness.engine.phase == .sitting)
+        #expect(abs(harness.engine.accumulatedActiveSit - 60) < 0.01)
+    }
+
+    @Test func resetSitTimerDoesNotDismissAnActiveBreak() {
+        let harness = EngineHarness()
+        harness.enterBreak()
+        harness.engine.resetSitTimer(at: harness.clock.now)
+        #expect(harness.engine.phase == .activeBreak)
+        #expect(harness.engine.lastOutcome == nil)
+    }
+
+    @Test func resetSitTimerIsNoOpWhileIdle() {
+        let harness = EngineHarness()
+        harness.engine.resetSitTimer(at: harness.clock.now)
+        #expect(harness.engine.phase == .idle)
+        #expect(harness.engine.accumulatedActiveSit == 0)
     }
 }
 

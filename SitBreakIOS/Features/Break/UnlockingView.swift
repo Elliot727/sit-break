@@ -13,7 +13,7 @@ struct UnlockingView: View {
             ticker: Double(session.steps),
             caption: "steps walked",
             valueSize: 72,
-            panelTitle: waiting ? "Walk near your Mac" : "Unlocking Mac",
+            panelTitle: waiting ? "Walk back to your Mac to unlock" : "Unlocking Mac",
             panelSubtitle: waiting ? waitingDetail : "Sending to your Mac",
             buttonTitle: session.needsRetry ? "Send Unlock" : nil,
             buttonAction: { session.retryUnlock() }
@@ -36,7 +36,7 @@ struct UnlockingView: View {
         switch presence {
         case .bluetoothOff: "Bluetooth is off. Still counting."
         case .bluetoothDenied: "Bluetooth is blocked. Still counting."
-        case .offline: "Mac disconnected. Still counting."
+        case .offline: "The unlock will send when you’re close."
         case .unpaired: CompanionPairingCopy.unpaired
         case .needsUpdate: CompanionPairingCopy.updateAll
         case .online, .searching: "The unlock will send when you’re close."

@@ -119,7 +119,7 @@ extension MacUnlockClient {
         if state != .unlocked, state != .versionMismatch {
             state = wantsMacLink ? .outOfRange : .unpaired
         }
-        if keepAliveEnabled || writes.hasPending {
+        if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
         }
     }
@@ -139,8 +139,16 @@ extension MacUnlockClient {
             state = .unpaired
             return
         }
-        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else { return }
+        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
+            if shouldRetryMacLink {
+                startCentralAndScan(timeout: 10)
+            }
+            return
+        }
         adopt(first)
+        if first.state != .connected {
+            central?.connect(first, options: nil)
+        }
     }
 
     func handleDiscovered(_ id: UUID) {
@@ -148,7 +156,7 @@ extension MacUnlockClient {
         if skippedPeripheralIDs.contains(id) { return }
         stopScan()
         guard let found = central?.retrievePeripherals(withIdentifiers: [id]).first else {
-            if keepAliveEnabled || writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
             return

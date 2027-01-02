@@ -12,6 +12,8 @@ public struct LiveActivityContent: Codable, Hashable, Sendable {
     /// The clock and the bar tick from `rangeStart` to `rangeEnd` without another update.
     public var countsDown: Bool
     public var symbol: String
+    /// Who is counting this walk. Nil on older payloads and when the phone owns it.
+    public var handoff: WalkHandoffIndicator? = nil
 
     public init(
         title: String,
@@ -21,7 +23,8 @@ public struct LiveActivityContent: Codable, Hashable, Sendable {
         rangeStart: Date? = nil,
         rangeEnd: Date? = nil,
         countsDown: Bool = false,
-        symbol: String
+        symbol: String,
+        handoff: WalkHandoffIndicator? = nil
     ) {
         self.title = title
         self.value = value
@@ -31,6 +34,7 @@ public struct LiveActivityContent: Codable, Hashable, Sendable {
         self.rangeEnd = rangeEnd
         self.countsDown = countsDown
         self.symbol = symbol
+        self.handoff = handoff
     }
 }
 
@@ -60,6 +64,8 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
     public var macLinkKnown: Bool
     /// When false, the mapper always ends. Default on.
     public var showLiveActivity: Bool
+    /// Who is counting while `phase` is walking. Ignored in other phases.
+    public var walkOwner: WalkOwner?
 
     public init(
         phase: CompanionBreakPhase,
@@ -75,7 +81,8 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         sitMinutes: Int = 30,
         countdownText: String = "—",
         macLinkKnown: Bool,
-        showLiveActivity: Bool = true
+        showLiveActivity: Bool = true,
+        walkOwner: WalkOwner? = nil
     ) {
         self.phase = phase
         self.steps = steps
@@ -91,5 +98,6 @@ public struct LiveActivitySnapshot: Equatable, Sendable {
         self.countdownText = countdownText
         self.macLinkKnown = macLinkKnown
         self.showLiveActivity = showLiveActivity
+        self.walkOwner = walkOwner
     }
 }

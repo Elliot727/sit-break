@@ -173,6 +173,8 @@ extension BreakSessionModel {
     }
 
     func applyOwner(_ owner: WalkOwner, carried: Int) {
+        // Ownership copy must land even when steps did not change.
+        defer { refreshLiveActivity() }
         let wasCounting = isCountingWalk
         walkDecision = WalkOwnerDecision(
             owner: owner,
