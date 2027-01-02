@@ -1,6 +1,7 @@
 #if canImport(CoreMotion)
 import CoreMotion
 import Foundation
+import os
 
 /// Shared CMPedometer adapter. Handlers are built in `nonisolated` helpers so CoreMotion
 /// can call them on its queue without a Swift 6 `swift_task_checkIsolated` trap.
@@ -63,7 +64,14 @@ public final class PedometerStepCounter: StepCounting {
     nonisolated private static func queryHandler(
         continuation: CheckedContinuation<Int, Never>
     ) -> CMPedometerHandler {
-        { data, _ in
+        let resumed = OSAllocatedUnfairLock(initialState: false)
+        return { data, _ in
+            let shouldResume = resumed.withLock { done in
+                if done { return false }
+                done = true
+                return true
+            }
+            guard shouldResume else { return }
             continuation.resume(returning: data?.numberOfSteps.intValue ?? 0)
         }
     }

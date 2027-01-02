@@ -115,6 +115,7 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         switch action {
         case .start:
             session.startBreak(fromRemote: true, declaredOwner: walkOwner)
+            session.announceWalkOwnerIfCounting()
         case .end:
             session.completeFromPeer()
         case .cancel:

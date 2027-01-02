@@ -136,9 +136,21 @@ extension BreakSessionModel {
                 carriedSteps: walkDecision.carriedSteps,
                 didSendUnlock: walkDecision.didSendUnlock
             )
+            announceWalkOwnerIfCounting()
         }
         if phase == .walking, !isCountingWalk {
             considerHandover(now: Date())
+        }
+    }
+
+    /// Tells a Watch that just showed up (or just started) that this phone already owns the walk.
+    func announceWalkOwnerIfCounting() {
+        guard isCountingWalk else { return }
+        switch phase {
+        case .walking, .aptReset, .sending:
+            companion?.pingStartBreak()
+        case .idle, .complete:
+            break
         }
     }
 
@@ -162,7 +174,6 @@ extension BreakSessionModel {
 
     func considerHandover(now: Date) {
         guard phase == .walking, !isCountingWalk else { return }
-        guard steps < settings.stepTarget else { return }
         let silentFor = now.timeIntervalSince(lastWatchProgressAt ?? now)
         guard let taken = WalkOwnerPolicy.considerHandover(
             current: walkOwner,
@@ -203,8 +214,9 @@ extension BreakSessionModel {
         if stepBaseline > steps {
             applyTotal(stepBaseline, broadcast: false)
         }
-        startPedometer(from: stepOrigin)
         companion?.pingStartBreak()
+        guard phase == .walking, isCountingWalk else { return }
+        startPedometer(from: stepOrigin)
     }
 
     func startPedometer(from origin: Date) {
@@ -213,16 +225,25 @@ extension BreakSessionModel {
         stepTask?.cancel()
         stepPoll?.cancel()
         stepTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            for await liveSteps in self.stepCounter.updates(from: origin) {
+            guard let stream = self?.stepCounter.updates(from: origin) else { return }
+            for await liveSteps in stream {
+                guard let self else { break }
                 self.handleSteps(liveSteps)
             }
         }
         stepPoll = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.phase == .walking, self.isCountingWalk {
-                let count = await self.stepCounter.cumulativeSteps(since: origin)
+            while !Task.isCancelled {
+                let origin: Date
+                let counter: any StepCounting
+                if let self, self.phase == .walking, self.isCountingWalk {
+                    origin = self.stepOrigin
+                    counter = self.stepCounter
+                } else {
+                    return
+                }
+                let count = await counter.cumulativeSteps(since: origin)
                 guard !Task.isCancelled else { return }
-                self.handleSteps(count)
+                self?.handleSteps(count)
                 try? await Task.sleep(for: .seconds(1))
             }
         }

@@ -110,7 +110,10 @@ final class BreakSessionModel {
             Task { @MainActor in
                 guard let self else { return }
                 let alreadyWalking = self.phase == .walking || self.phase == .aptReset || self.phase == .sending
-                self.startBreak(fromRemote: true, declaredOwner: self.lastPeerOwner)
+                self.startBreak(
+                    fromRemote: true,
+                    declaredOwner: alreadyWalking ? self.lastPeerOwner : nil
+                )
                 guard !alreadyWalking else { return }
                 self.performAlert(self.alertPlan.breakStarted(stepTarget: self.settings.stepTarget))
                 if self.isCountingWalk {
@@ -184,6 +187,7 @@ final class BreakSessionModel {
         phase = .complete
         stopMotionAndTimers()
         runtime.invalidate()
+        lastPeerOwner = nil
         playSuccessHapticOnce()
         guard !already else { return }
         notifier.clear()

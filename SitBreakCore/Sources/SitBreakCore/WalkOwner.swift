@@ -89,6 +89,7 @@ public enum WalkOwnerPolicy {
     }
 
     /// Phone takes over after the Watch is silent and unreachable while the Mac is still locked.
+    /// Step count is not a gate: a Watch that drops during posture or unlock still needs a successor.
     public static func considerHandover(
         current: WalkOwner,
         watchReachable: Bool,

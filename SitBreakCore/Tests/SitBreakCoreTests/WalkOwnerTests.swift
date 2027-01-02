@@ -87,4 +87,40 @@ struct WalkOwnerTests {
             WalkOwnerPolicy.applyPeerOwner(current: .watch, declared: .phone) == .phone
         )
     }
+
+    @Test func freshWatchStartWithoutPeerStillOwns() {
+        #expect(
+            WalkOwnerPolicy.startFromPeer(device: .watch, declaredOwner: nil, reachability: none) == .watch
+        )
+    }
+
+    @Test func handoverRunsEvenAfterStepTargetIsMet() {
+        let taken = WalkOwnerPolicy.considerHandover(
+            current: .watch,
+            watchReachable: false,
+            silentFor: 10,
+            macLocked: true,
+            lastKnownSteps: 150
+        )
+        #expect(taken?.owner == .phone)
+        #expect(taken?.carriedSteps == 150)
+        #expect(
+            WalkOwnerPolicy.considerHandover(
+                current: .watch,
+                watchReachable: false,
+                silentFor: 10,
+                macLocked: false,
+                lastKnownSteps: 150
+            ) == nil
+        )
+        #expect(
+            WalkOwnerPolicy.considerHandover(
+                current: .watch,
+                watchReachable: true,
+                silentFor: 30,
+                macLocked: true,
+                lastKnownSteps: 150
+            ) == nil
+        )
+    }
 }

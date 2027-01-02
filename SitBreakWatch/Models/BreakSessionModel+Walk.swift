@@ -26,7 +26,7 @@ extension BreakSessionModel {
         walkDecision = WalkOwnerDecision(
             owner: WalkOwnerPolicy.startFromPeer(
                 device: .watch,
-                declaredOwner: declaredOwner ?? lastPeerOwner,
+                declaredOwner: declaredOwner,
                 reachability: walkReachability
             )
         )
@@ -152,16 +152,25 @@ extension BreakSessionModel {
         stepTask?.cancel()
         stepPoll?.cancel()
         stepTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            for await liveSteps in self.stepCounter.updates(from: origin) {
+            guard let stream = self?.stepCounter.updates(from: origin) else { return }
+            for await liveSteps in stream {
+                guard let self else { break }
                 self.handleSteps(liveSteps)
             }
         }
         stepPoll = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.phase == .walking, self.isCountingWalk {
-                let count = await self.stepCounter.cumulativeSteps(since: origin)
+            while !Task.isCancelled {
+                let origin: Date
+                let counter: any StepCounting
+                if let self, self.phase == .walking, self.isCountingWalk {
+                    origin = self.stepOrigin
+                    counter = self.stepCounter
+                } else {
+                    return
+                }
+                let count = await counter.cumulativeSteps(since: origin)
                 guard !Task.isCancelled else { return }
-                self.handleSteps(count)
+                self?.handleSteps(count)
                 try? await Task.sleep(for: .seconds(1))
             }
         }
