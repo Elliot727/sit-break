@@ -53,12 +53,14 @@ public enum LiveActivityMapper {
         } else {
             progress = 0
         }
+        let owner = snapshot.walkOwner ?? .phone
         return LiveActivityContent(
             title: "Walking",
             value: "\(snapshot.steps)",
             caption: "of \(snapshot.stepTarget) steps",
             progress: progress,
-            symbol: "figure.walk"
+            symbol: "figure.walk",
+            handoff: WalkHandoffPresentation.phoneBreak(owner)
         )
     }
 
