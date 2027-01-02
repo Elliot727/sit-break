@@ -15,6 +15,7 @@ extension MacUnlockClient: CBCentralManagerDelegate {
         Task { @MainActor in
             self.keepAliveEnabled = true
             self.central?.delegate = self
+            self.rehydrateQueuedUnlock()
             self.applyRestoredIdentifiers(ids)
         }
     }
@@ -40,7 +41,7 @@ extension MacUnlockClient: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         Task { @MainActor in
             self.state = .outOfRange
-            if self.keepAliveEnabled {
+            if self.keepAliveEnabled || self.writes.hasPending {
                 self.startCentralAndScan(timeout: 15)
             }
         }

@@ -29,8 +29,15 @@ extension MacUnlockClient {
             return
         case .unlockFailed:
             state = .writeFailed
+            if writes.hasPending {
+                startCentralAndScan(timeout: 10)
+            }
         case .unlockSucceeded:
             didWriteUnlock = true
+            if writes.pendingUnlock == nil {
+                pendingUnlocks.clearDelivered()
+                persistQueuedUnlock()
+            }
             state = .unlocked
             onUnlocked?()
             flushPendingWrites()

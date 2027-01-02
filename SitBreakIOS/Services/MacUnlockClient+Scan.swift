@@ -119,8 +119,16 @@ extension MacUnlockClient {
     }
 
     func applyRestoredIdentifiers(_ ids: [UUID]) {
-        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else { return }
+        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
+            if keepAliveEnabled || writes.hasPending {
+                startCentralAndScan(timeout: 10)
+            }
+            return
+        }
         adopt(first)
+        if first.state != .connected {
+            central?.connect(first, options: nil)
+        }
     }
 
     func handleDiscovered(_ id: UUID) {

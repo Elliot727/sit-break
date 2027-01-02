@@ -44,6 +44,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var microphoneInUse = false
     var pendingConfig = MacUnlockPendingConfig()
     var writes = SitBreakBLEWriteQueue()
+    var pendingUnlocks = PendingUnlockQueue()
     var writeTimeoutTask: Task<Void, Never>?
     var remoteStatus: SitBreakBLEProtocol.StatusPayload?
     var walkUnlock = WalkUnlockIdentity()

@@ -16,6 +16,7 @@ extension MacUnlockClient {
         }
         peekOnly = true
         didWriteUnlock = false
+        pendingUnlocks.clear()
         pendingUnlock = nil
         startCentralAndScan(timeout: 8)
     }
@@ -24,12 +25,16 @@ extension MacUnlockClient {
         peekOnly = false
         keepAliveEnabled = true
         didWriteUnlock = false
-        pendingUnlock = nil
+        pendingUnlocks.prepareForNewBreak(
+            currentBreakID: remotePhase == .activeBreak ? walkUnlock.latestStatusID : 0
+        )
+        pendingUnlock = pendingUnlocks.encoded
         walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }
 
     func sleep() {
+        pendingUnlocks.clear()
         writes.clearAll()
         cancelWriteTimeout()
         peekOnly = false

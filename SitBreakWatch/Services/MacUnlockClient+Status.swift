@@ -13,6 +13,11 @@ extension MacUnlockClient {
         remoteLiveSteps = payload.liveSteps
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
         walkUnlock.noteStatus(breakID: payload.breakID, phase: remotePhase)
+        let queued = pendingUnlocks
+        pendingUnlocks.dropIfMacMoved(to: payload.breakID, phase: remotePhase)
+        if pendingUnlocks != queued {
+            pendingUnlock = pendingUnlocks.encoded
+        }
         microphoneInUse = payload.microphoneInUse
         remoteStatus = payload
         let label = payload.companionLabel(at: Date())

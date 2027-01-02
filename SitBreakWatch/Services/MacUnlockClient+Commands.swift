@@ -4,9 +4,12 @@ import SitBreakCore
 
 extension MacUnlockClient {
     func sendUnlock(steps: Int, aptResetCompleted: Bool) {
-        pendingUnlock = SitBreakBLEProtocol.encodeUnlock(
-            .unlock(steps: steps, aptResetCompleted: aptResetCompleted, breakID: walkUnlock.unlockBreakID)
+        pendingUnlocks.enqueue(
+            steps: steps,
+            aptResetCompleted: aptResetCompleted,
+            breakID: walkUnlock.unlockBreakID
         )
+        pendingUnlock = pendingUnlocks.encoded
         peekOnly = false
         flushPendingWrites()
     }
@@ -77,6 +80,9 @@ extension MacUnlockClient {
             state = .writeFailed
         case .unlockSucceeded:
             didWriteUnlock = true
+            if writes.pendingUnlock == nil {
+                pendingUnlocks.clearDelivered()
+            }
             state = .unlocked
             onUnlocked?()
             flushPendingWrites()

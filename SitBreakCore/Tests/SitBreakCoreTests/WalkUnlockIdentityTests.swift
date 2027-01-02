@@ -34,4 +34,13 @@ struct WalkUnlockIdentityTests {
         walk.attach(macPhase: .activeBreak)
         #expect(walk.unlockBreakID == 4)
     }
+
+    @Test func restoreAttachedFreezesTheQueuedBreakId() {
+        var walk = WalkUnlockIdentity()
+        walk.restoreAttached(breakID: 19)
+        #expect(walk.attached)
+        #expect(walk.unlockBreakID == 19)
+        walk.noteStatus(breakID: 20, phase: .activeBreak)
+        #expect(walk.unlockBreakID == 19)
+    }
 }
