@@ -215,6 +215,17 @@ extension BreakSessionModel {
             applyTotal(stepBaseline, broadcast: false)
         }
         companion?.pingStartBreak()
+        if phase == .walking, isCountingWalk, steps >= settings.stepTarget {
+            handoverTask?.cancel()
+            handoverTask = nil
+            if settings.aptResetEnabled {
+                beginAPT()
+            } else {
+                aptResetCompleted = false
+                finishResetAndUnlock()
+            }
+            return
+        }
         guard phase == .walking, isCountingWalk else { return }
         startPedometer(from: stepOrigin)
     }
