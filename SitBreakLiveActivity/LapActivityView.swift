@@ -27,6 +27,13 @@ struct LapActivityView: View {
                 .font(.system(size: SitBreakType.caption, weight: .medium))
                 .foregroundStyle(LapColor.secondary)
                 .lineLimit(1)
+            if let handoff = state.handoff {
+                Label(handoff.label, systemImage: handoff.symbol)
+                    .font(.system(size: SitBreakType.caption, weight: .medium))
+                    .foregroundStyle(LapColor.secondary)
+                    .labelStyle(.titleAndIcon)
+                    .lineLimit(1)
+            }
             bar
         }
         .padding(SitBreakSpace.lg)

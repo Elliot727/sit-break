@@ -187,9 +187,13 @@ extension BreakSessionModel {
                 phase = .walking
             }
             startHandoverWatch()
+            refreshLiveActivity()
             return
         }
-        guard counting, !wasCounting, phase == .walking else { return }
+        guard counting, !wasCounting, phase == .walking else {
+            refreshLiveActivity()
+            return
+        }
         let seeded = BreakWalkMerge.baseline(
             carried: carried,
             remoteLiveSteps: ble.remoteLiveSteps,
@@ -211,10 +215,15 @@ extension BreakSessionModel {
                 aptResetCompleted = false
                 finishResetAndUnlock()
             }
+            refreshLiveActivity()
             return
         }
-        guard phase == .walking, isCountingWalk else { return }
+        guard phase == .walking, isCountingWalk else {
+            refreshLiveActivity()
+            return
+        }
         startPedometer(from: stepOrigin)
+        refreshLiveActivity()
     }
 
     func startPedometer(from origin: Date) {

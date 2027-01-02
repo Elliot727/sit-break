@@ -20,7 +20,8 @@ extension BreakSessionModel {
             sitMinutes: settings.sitDurationMinutes,
             countdownText: countdownText,
             macLinkKnown: isConnected || macStatus != nil,
-            showLiveActivity: settings.showLiveActivity
+            showLiveActivity: settings.showLiveActivity,
+            walkOwner: phase == .walking ? walkOwner : nil
         )
     }
 }

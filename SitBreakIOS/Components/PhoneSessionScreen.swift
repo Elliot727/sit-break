@@ -9,7 +9,8 @@ struct PhoneSessionScreen<Extra: View>: View {
     /// Drives the direction of SwiftUI’s numeric text transition.
     var ticker: Double? = nil
     var caption: String
-    var valueSize: CGFloat = 64
+    var handoff: WalkHandoffIndicator? = nil
+    var valueSize: CGFloat = 64,
     var panelTitle: String
     var panelSubtitle: String
     var warning: String? = nil
@@ -48,6 +49,14 @@ struct PhoneSessionScreen<Extra: View>: View {
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                             .minimumScaleFactor(PhoneMetrics.captionScale)
+                        if let handoff {
+                            Label(handoff.label, systemImage: handoff.symbol)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PhoneColor.secondary)
+                                .labelStyle(.titleAndIcon)
+                                .lineLimit(1)
+                                .minimumScaleFactor(PhoneMetrics.captionScale)
+                        }
                     }
                     .padding(.horizontal, SitBreakSpace.xl)
                     .accessibilityElement(children: .combine)

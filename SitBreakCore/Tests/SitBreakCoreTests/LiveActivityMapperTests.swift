@@ -97,6 +97,57 @@ struct LiveActivityMapperTests {
         #expect(abs(content.progress - 0.5) < 0.0001)
         #expect(content.symbol == "figure.walk")
         #expect(!content.countsDown)
+        #expect(content.handoff == nil)
+    }
+
+    @Test func walkingWatchOwnerMapsHandoffCopy() throws {
+        let snapshot = LiveActivitySnapshot(
+            phase: .walking,
+            steps: 40,
+            stepTarget: 150,
+            macLinkKnown: true,
+            walkOwner: .watch
+        )
+        let content = try requireShow(snapshot, "expected walking with Watch owner")
+        #expect(content.handoff == WalkHandoffPresentation.phoneBreak(.watch))
+        #expect(content.handoff?.label == "Counting on Watch")
+        #expect(content.handoff?.symbol == "applewatch")
+    }
+
+    @Test func walkingPhoneOwnerOmitsHandoffCopy() throws {
+        let snapshot = LiveActivitySnapshot(
+            phase: .walking,
+            steps: 40,
+            stepTarget: 150,
+            macLinkKnown: true,
+            walkOwner: .phone
+        )
+        let content = try requireShow(snapshot, "expected walking with phone owner")
+        #expect(content.handoff == nil)
+    }
+
+    @Test func liveActivityContentDecodesWithoutHandoff() throws {
+        let json = """
+        {"title":"Walking","value":"75","caption":"of 150 steps","progress":0.5,"countsDown":false,"symbol":"figure.walk"}
+        """.data(using: .utf8)!
+        let content = try JSONDecoder().decode(LiveActivityContent.self, from: json)
+        #expect(content.title == "Walking")
+        #expect(content.handoff == nil)
+    }
+
+    @Test func liveActivityContentRoundTripsHandoff() throws {
+        let original = LiveActivityContent(
+            title: "Walking",
+            value: "40",
+            caption: "of 150 steps",
+            progress: 40.0 / 150.0,
+            symbol: "figure.walk",
+            handoff: WalkHandoffPresentation.phoneBreak(.watch)
+        )
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(LiveActivityContent.self, from: data)
+        #expect(decoded.handoff == original.handoff)
+        #expect(decoded.handoff?.label == "Counting on Watch")
     }
 
     @Test func postureCountdownRange() throws {

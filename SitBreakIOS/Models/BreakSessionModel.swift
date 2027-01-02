@@ -25,6 +25,7 @@ final class BreakSessionModel {
     var handoverTask: Task<Void, Never>?
     var successHapticTick = 0
 
+    /// Observable walk owner. Views and Live Activity read this when it changes.
     var walkOwner: WalkOwner { walkDecision.owner }
     var isCountingWalk: Bool { walkDecision.isCounting(on: .phone) }
 
