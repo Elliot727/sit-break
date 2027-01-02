@@ -112,4 +112,22 @@ struct PendingUnlockQueueTests {
         #expect(pending.item?.steps == 170)
         #expect(pending.item?.aptResetCompleted == true)
     }
+
+    @Test func queuedUnlockIsBoundToThePairedMac() {
+        let ours = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        let other = UUID(uuidString: "BBBBBBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF")!
+        let credential = PairedMacCredential(macID: ours, secret: Data(repeating: 1, count: 16), secretEpoch: 1)
+        var pending = PendingUnlockQueue()
+        pending.enqueue(steps: 150, aptResetCompleted: true, breakID: 3, macID: ours)
+        pending.adopt(for: credential)
+        #expect(pending.item?.macID == ours)
+        pending.adopt(for: PairedMacCredential(macID: other, secret: Data(repeating: 2, count: 16), secretEpoch: 1))
+        #expect(!pending.isQueued)
+
+        pending.enqueue(steps: 160, aptResetCompleted: false, breakID: 4)
+        pending.adopt(for: credential)
+        #expect(pending.item?.macID == ours)
+        pending.adopt(for: nil)
+        #expect(!pending.isQueued)
+    }
 }

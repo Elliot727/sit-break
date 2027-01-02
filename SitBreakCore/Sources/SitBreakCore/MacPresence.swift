@@ -5,6 +5,8 @@ public enum MacPresence: Equatable, Sendable {
     case offline
     case bluetoothOff
     case bluetoothDenied
+    case unpaired
+    case needsUpdate
 
     public init(isConnected: Bool, connectionLabel: String) {
         if isConnected {
@@ -18,6 +20,10 @@ public enum MacPresence: Equatable, Sendable {
             self = .bluetoothOff
         case "Bluetooth access denied":
             self = .bluetoothDenied
+        case CompanionPairingCopy.unpaired:
+            self = .unpaired
+        case CompanionPairingCopy.updateAll:
+            self = .needsUpdate
         default:
             self = .offline
         }
@@ -30,6 +36,8 @@ public enum MacPresence: Equatable, Sendable {
         case .offline: "Offline"
         case .bluetoothOff: "Bluetooth off"
         case .bluetoothDenied: "Bluetooth blocked"
+        case .unpaired: CompanionPairingCopy.unpaired
+        case .needsUpdate: CompanionPairingCopy.updateAll
         }
     }
 
@@ -37,7 +45,7 @@ public enum MacPresence: Equatable, Sendable {
     public var blocksNewBreak: Bool {
         switch self {
         case .bluetoothOff, .bluetoothDenied: true
-        case .online, .searching, .offline: false
+        case .online, .searching, .offline, .unpaired, .needsUpdate: false
         }
     }
 }

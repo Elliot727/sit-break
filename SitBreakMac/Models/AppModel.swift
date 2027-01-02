@@ -34,10 +34,17 @@ final class AppModel {
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
+    /// True while a new phone or Watch may bond.
+    private(set) var isPairing = false
+    private(set) var pairingSecondsRemaining = 0
+    /// Check number for the device waiting on Allow. Nil while the window is only listening.
+    private(set) var pairingCode: String?
     /// True after the centered intro is dismissed. Linking a device does not set this.
     private(set) var introDismissed = false
     var menuSymbol: String { menuBar.symbol }
     var onInterfaceChange: (() -> Void)?
+    /// Opens the pairing window on a later turn. Calling it inside the menu click crashes AppKit.
+    var onOpenPairing: (() -> Void)?
     var settings: SitBreakSettings {
         didSet {
             settings.save()
@@ -167,6 +174,39 @@ final class AppModel {
         startClock()
     }
 
+    func pairADevice() {
+        beginPairingWindow()
+        let open = onOpenPairing
+        Task { @MainActor in
+            open?()
+        }
+    }
+
+    func beginPairingWindow() {
+        peripheral.beginPairing()
+        refreshPairing()
+    }
+
+    func forgetPairedDevices() {
+        peripheral.forgetPairedDevices()
+        refreshPairing()
+    }
+
+    func allowPendingPairing() {
+        peripheral.decidePendingPairing(allowed: true)
+        refreshPairing()
+    }
+
+    func denyPendingPairing() {
+        peripheral.decidePendingPairing(allowed: false)
+        refreshPairing()
+    }
+
+    func cancelPairingWindow() {
+        peripheral.cancelPairingWindow()
+        refreshPairing()
+    }
+
     func dismissCompanionIntro() {
         introDismissed = true
         UserDefaults.standard.set(true, forKey: Self.introDismissedKey)
@@ -233,6 +273,7 @@ final class AppModel {
     }
 
     private func tick() {
+        refreshPairing()
         if sitInterrupted {
             // Wall time while asleep or locked is standing, not sit. Keep lastWall
             // current so a later resume does not dump the away gap into the engine.
@@ -296,6 +337,13 @@ final class AppModel {
         guard let next = broadcast.applying(payload, to: settings) else { return }
         settings = next
         publish()
+    }
+
+    private func refreshPairing() {
+        let presentation = peripheral.pairingPresentation(now: Date())
+        isPairing = presentation.isPairing
+        pairingSecondsRemaining = presentation.remainingSeconds
+        pairingCode = presentation.checkCode
     }
 
     private func recordOutcomeIfNeeded() {

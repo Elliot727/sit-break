@@ -36,6 +36,10 @@ struct WalkingView: View {
             return "Bluetooth is blocked. Still counting."
         case .offline:
             return "Mac disconnected. Still counting."
+        case .unpaired:
+            return CompanionPairingCopy.unpaired
+        case .needsUpdate:
+            return CompanionPairingCopy.updateAll
         }
     }
 }

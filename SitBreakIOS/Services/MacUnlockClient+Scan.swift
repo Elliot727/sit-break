@@ -15,6 +15,10 @@ extension MacUnlockClient {
         peripheral = nil
         unlockCharacteristic = nil
         statusCharacteristic = nil
+        identityCharacteristic = nil
+        challengeCharacteristic = nil
+        pairingCharacteristic = nil
+        resetLinkSecrets()
         central?.delegate = nil
         central = nil
     }
@@ -44,13 +48,23 @@ extension MacUnlockClient {
         guard let central else { return }
         switch central.state {
         case .poweredOn:
-            if peripheral?.state == .connected, statusCharacteristic != nil || unlockCharacteristic != nil {
+            if state == .versionMismatch {
+                stopScan()
+                return
+            }
+            guard wantsMacLink else {
+                state = .unpaired
+                stopScan()
+                return
+            }
+            if peripheral?.state == .connected, statusCharacteristic != nil || unlockCharacteristic != nil, challengeNonce != nil {
                 state = .connected
                 flushPendingWrites()
                 return
             }
             let known = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
-            if let first = known.first {
+                .first { !skippedPeripheralIDs.contains($0.identifier) }
+            if let first = known {
                 stopScan()
                 peripheral = first
                 first.delegate = self
@@ -100,8 +114,8 @@ extension MacUnlockClient {
             sleep()
             return
         }
-        if state != .unlocked {
-            state = .outOfRange
+        if state != .unlocked, state != .versionMismatch {
+            state = wantsMacLink ? .outOfRange : .unpaired
         }
         if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
@@ -119,12 +133,18 @@ extension MacUnlockClient {
     }
 
     func applyRestoredIdentifiers(_ ids: [UUID]) {
+        guard wantsMacLink else {
+            state = .unpaired
+            return
+        }
         guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
             if shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
             return
         }
+        // Identity is checked after GATT discovery. Wrong Mac IDs are skipped;
+        // a queued unlock is only sealed once that identity is adopted.
         adopt(first)
         if first.state != .connected {
             central?.connect(first, options: nil)
@@ -132,6 +152,8 @@ extension MacUnlockClient {
     }
 
     func handleDiscovered(_ id: UUID) {
+        guard wantsMacLink else { return }
+        if skippedPeripheralIDs.contains(id) { return }
         stopScan()
         guard let found = central?.retrievePeripherals(withIdentifiers: [id]).first else {
             if shouldRetryMacLink {
@@ -148,7 +170,10 @@ extension MacUnlockClient {
     func handleDiscoveredServices() {
         guard let peripheral, let services = peripheral.services else { return }
         for service in services where service.uuid == serviceUUID {
-            peripheral.discoverCharacteristics([unlockUUID, statusUUID], for: service)
+            peripheral.discoverCharacteristics(
+                [unlockUUID, statusUUID, identityUUID, challengeUUID, pairingUUID],
+                for: service
+            )
         }
     }
 
@@ -163,14 +188,19 @@ extension MacUnlockClient {
                 if characteristic.properties.contains(.notify) {
                     peripheral.setNotifyValue(true, for: characteristic)
                 }
-                if characteristic.properties.contains(.read) {
-                    peripheral.readValue(for: characteristic)
-                }
+            } else if characteristic.uuid == identityUUID {
+                identityCharacteristic = characteristic
+            } else if characteristic.uuid == challengeUUID {
+                challengeCharacteristic = characteristic
+            } else if characteristic.uuid == pairingUUID {
+                pairingCharacteristic = characteristic
             }
         }
-        if unlockCharacteristic != nil || statusCharacteristic != nil {
-            state = .connected
-            flushPendingWrites()
+        if let identityCharacteristic {
+            peripheral.readValue(for: identityCharacteristic)
+        } else {
+            state = .versionMismatch
+            rejectCurrentPeripheral(keepSkipping: true)
         }
     }
 

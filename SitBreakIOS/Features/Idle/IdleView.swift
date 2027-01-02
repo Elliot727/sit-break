@@ -64,7 +64,12 @@ struct IdleView: View {
         return min(1, max(0, Double(remaining) / Double(total)))
     }
 
+    private var livePairingNotice: String? {
+        CompanionPairingCopy.visibleNotice(session.pairingMessage)
+    }
+
     private var caption: String {
+        if let livePairingNotice { return livePairingNotice }
         if session.microphoneInUse { return "Paused" }
         if session.macStatus?.hasPrefix("Paused") == true { return "Paused" }
         if let remaining = remainingSeconds { return PhoneClock.breakAt(remaining: remaining) }
@@ -73,22 +78,28 @@ struct IdleView: View {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
+        case .unpaired: return CompanionPairingCopy.unpaired
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Waiting for your Mac"
         }
     }
 
     private var panelTitle: String {
+        if let livePairingNotice { return livePairingNotice }
         if session.microphoneInUse { return "Microphone in use" }
         if session.isConnected || remainingSeconds != nil { return "Next break" }
         switch presence {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
+        case .unpaired: return CompanionPairingCopy.unpaired
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Mac disconnected"
         }
     }
 
     private var panelSubtitle: String {
+        if livePairingNotice != nil { return "The number must match your Mac." }
         if session.microphoneInUse { return "Resumes when the mic is free." }
         if session.isConnected || remainingSeconds != nil {
             return "Steps to unlock: \(session.settings.stepTarget)"
@@ -97,6 +108,8 @@ struct IdleView: View {
         case .bluetoothOff: return "Turn it on to reach your Mac."
         case .bluetoothDenied: return "Allow Bluetooth in Settings."
         case .searching: return "Keep your iPhone nearby."
+        case .unpaired: return "Choose Pair a device on the Mac."
+        case .needsUpdate: return "Install the same version on Mac, iPhone, and Watch."
         case .online, .offline: return "Steps still counting."
         }
     }

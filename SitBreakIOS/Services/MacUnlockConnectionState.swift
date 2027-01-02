@@ -1,4 +1,5 @@
 import Foundation
+import SitBreakCore
 
 extension MacUnlockClient {
     enum ConnectionState: Equatable, Sendable {
@@ -11,6 +12,8 @@ extension MacUnlockClient {
         case outOfRange
         case writeFailed
         case unlocked
+        case unpaired
+        case versionMismatch
 
         var label: String {
             switch self {
@@ -23,6 +26,8 @@ extension MacUnlockClient {
             case .outOfRange: return "Mac out of range"
             case .writeFailed: return "Unlock not sent"
             case .unlocked: return "Unlock sent"
+            case .unpaired: return CompanionPairingCopy.unpaired
+            case .versionMismatch: return CompanionPairingCopy.updateAll
             }
         }
 

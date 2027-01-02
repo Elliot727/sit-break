@@ -12,6 +12,7 @@ final class BreakSessionModel {
     var settings: SitBreakSettings = .load()
     var aptResetCompleted: Bool = false
     var connectionLabel: String = "Mac idle"
+    var pairingMessage = CompanionPairingCopy.waiting
     var macStatus: String?
     var isConnected = false
     var microphoneInUse = false
@@ -130,6 +131,34 @@ final class BreakSessionModel {
                 self?.syncBLE()
             }
         }
+        ble.onPaired = { [weak self] credential in
+            Task { @MainActor in
+                self?.storePairedCredential(credential)
+            }
+        }
+        ble.onPairingFailed = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
+        ble.onPairingCheck = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
+        ble.onCredentialInvalidated = { [weak self] in
+            Task { @MainActor in
+                self?.storePairedCredential(nil)
+            }
+        }
+        if let stored = PairingCredentialStore.load() {
+            ble.applyPairedCredential(stored)
+            pairingMessage = CompanionPairingCopy.paired
+        } else {
+            ble.applyPairedCredential(nil)
+            ble.beginAutoPairing()
+            pairingMessage = CompanionPairingCopy.waiting
+        }
         notifier.requestPermission()
         syncBLE()
         let today = dayLog.today()
@@ -140,6 +169,27 @@ final class BreakSessionModel {
     func attachCompanion(_ link: any CompanionLinking) {
         companion = link
         link.activate()
+    }
+
+    func storePairedCredential(_ credential: PairedMacCredential?) {
+        PairingCredentialStore.save(credential)
+        ble.applyPairedCredential(credential)
+        if credential != nil {
+            pairingMessage = CompanionPairingCopy.paired
+            return
+        }
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
+    }
+
+    func applyPairedCredentialFromPhone(_ credential: PairedMacCredential?, clears: Bool) {
+        if clears {
+            storePairedCredential(nil)
+            return
+        }
+        if let credential {
+            storePairedCredential(credential)
+        }
     }
 
     func setPostureResetEnabled(_ enabled: Bool) {

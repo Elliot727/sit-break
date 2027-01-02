@@ -54,7 +54,7 @@ cd SitBreakCore && swift test
 
 ## What the apps do
 
-The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. If another app is capturing the microphone when that break is about to start, the countdown holds and the menu says “Microphone in use”. Take a Lap checks again every few seconds until the mic is free. Dictation and Siri do not hold it. The check does not record audio and does not ask for microphone permission. The Mac menu and the iPhone settings sheet both include sit length, step target, posture reset, and “Hold if the mic is in use”. Turn that off and a break starts on schedule even while an app has the microphone. When it is on, the phone says “Microphone in use” and keeps that same countdown. Those flags share the existing status byte. Break identity is two extra bytes on status and unlock, so status stays 19 bytes under the default 20-byte ATT payload. A phone settings change adds one byte to the config write. The Watch still sends the shorter config.
+The Mac counts sitting time once a sit has started, including stretches when you are not touching the keyboard. In the last 5 minutes it waits for a short pause, then locks. If you never pause, it still locks within 3 minutes after the countdown hits zero. If another app is capturing the microphone when that break is about to start, the countdown holds and the menu says “Microphone in use”. Take a Lap checks again every few seconds until the mic is free. Dictation and Siri do not hold it. The check does not record audio and does not ask for microphone permission. The Mac menu and the iPhone settings sheet both include sit length, step target, posture reset, and “Hold if the mic is in use”. Turn that off and a break starts on schedule even while an app has the microphone. When it is on, the phone says “Microphone in use” and keeps that same countdown. Those flags share the existing status byte. Break identity is two extra bytes on status and unlock, so status stays 19 bytes. On the air, a command write adds a 4-byte counter and an 8-byte HMAC, so an unlock is 18 bytes and still fits the default 20-byte ATT payload. A phone settings change adds one byte to the config payload. The Watch still sends the shorter config.
 
 Hold **Skip** on the Mac lock screen for 5 seconds to end the break and record a skip. The iPhone and the Watch cannot end a break. **Skip** on the posture screen only finishes that stretch and unlocks. It does not record a skip.
 
@@ -64,7 +64,7 @@ The iPhone keeps the countdown, the walk, and the posture timer on the Lock Scre
 
 The iPhone and the Watch schedule a “Time to stand” alert from the sit countdown. It still appears if Take a Lap is not on screen. The phone saves that time once it has seen the sit, then iOS delivers the alert after you leave the app. Allow Notifications when the iPhone asks. The phone also sends that time to the Watch. A dropped Bluetooth link does not cancel an alert that is already set.
 
-The first time the Mac app opens, a rounded paper window in the center of the screen says you need the iPhone app: this Mac locks after you sit, and you unlock it by walking with the iPhone or Watch. The Watch app installs with the iPhone app. Got it closes it. Linking an iPhone or Watch does not. The sit timer still runs. After that, the menu says “iPhone linked” while a phone or Watch is connected, and “Open Take a Lap on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
+The first time the Mac app opens, a rounded paper window in the center of the screen is pairing. It says to open Take a Lap on the iPhone or Apple Watch and keep it nearby. The Watch app installs with the iPhone app. An unpaired phone or Watch starts the handshake on its own. Both sides show the same six-digit number. Allow on the Mac only if that number matches. The long-term key is sent after Allow. Deny rejects that device. Not now closes the window and stops pairing. The window also closes once a paired phone or Watch is connected. The sit timer still runs. Pair a device in the menu opens that window again for two minutes, and it stays open after the first Allow so the phone and the Watch can both join. Forget paired devices rotates the Mac key, so the phone and Watch must pair again. If the iPhone is already paired and the Watch app is installed, the phone sends the key to the Watch. The Watch can also pair on its own if it has no key. The menu says “iPhone linked” only while a device that received the key is connected, and “Open Take a Lap on your iPhone” until then. If Bluetooth is off or blocked, it says so and the iPhone is not linked. Start Break on the iPhone and Watch stays disabled while Bluetooth is off or blocked. A walk that has already started keeps counting.
 
 ## Layout
 
@@ -89,7 +89,9 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 | `SitBreakPhase` | `idle`, `sitting`, `approachingLock`, `activeBreak`, `skipped` |
 | `SitBreakSettings` | Defaults: sit 30m, 150 steps, posture reset on for 30s |
 | `DailyTallyStore` | Mac `recordHit()` and `recordSkip()` |
-| `SitBreakBLEProtocol` | Locked UUIDs and the binary packet codec |
+| `SitBreakBLEProtocol` | Locked UUIDs and the binary packet codec. Protocol version 3 |
+| `PairingSession` | Two-minute commit-then-reveal window, one Allow at a time, five failures max |
+| `AuthenticatedWrite` | Command payload, a counter, and an 8-byte HMAC |
 | `BreakAlertPlanner` | When the phone or Watch should schedule, fire, or clear the stand alert |
 | `SitSessionStore` | Mac sit intervals. Local only. No heatmap screen yet |
 | `SitHeatmap` | 7×24 average sitting minutes from those sessions |
@@ -98,7 +100,9 @@ scripts/generate-app-icons.py cobalt ring on the paper app icon
 
 ## BLE
 
-Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. The phone and Watch write commands. Every packet starts with a kind byte. Multi-byte numbers are little-endian. Default ATT MTU is 23, minus 3 bytes of opcode and handle, so a characteristic value is at most 20 bytes. Status is 19 bytes: phase, flags (paused, posture reset, microphone in use), remaining snapshot, step target, live steps, sit duration, `startedAt` as unix seconds (`0` means none), and a 16-bit `breakID` so an unlock names the lock it belongs to. Unlock is 6 bytes (steps, posture flag, 16-bit `breakID`). A 17-byte status or 4-byte unlock is malformed. Phase bytes stay 0 idle, 1 sitting, 2 approaching, 4 break, and 5 skipped. Byte 3 is an old break packet and still decodes as a break. Companions tick the countdown from `startedAt` and do not move that anchor.
+Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. Protocol version is 3. The Mac notifies status. The phone and Watch write commands. Every packet starts with a kind byte. Multi-byte numbers are little-endian. Default ATT MTU is 23, minus 3 bytes of opcode and handle, so a characteristic value is at most 20 bytes unless the link negotiates more. Status is 19 bytes: phase, flags (paused, posture reset, microphone in use, hold for mic, hide Live Activity), remaining snapshot, step target, live steps, sit duration, `startedAt` as unix seconds (`0` means none), and a 16-bit `breakID` so an unlock names the lock it belongs to. Unlock is 6 bytes (steps, posture flag, 16-bit `breakID`). A 17-byte status or 4-byte unlock is malformed. Phase bytes stay 0 idle, 1 sitting, 2 approaching, 4 break, and 5 skipped. Byte 3 is an old break packet and still decodes as a break. Companions tick the countdown from `startedAt` and do not move that anchor.
+
+Command writes on the air are that payload, then a 4-byte counter, then an 8-byte HMAC-SHA256. The Mac rejects a write that does not verify. Status is not signed and never carries the secret. Identity is a 20-byte read: version, a pairing-mode flag, the Mac ID, and the secret epoch. A companion that cannot read version 3 shows “Update Sit Break on all devices”. Challenge is a 16-byte nonce. Pairing is commit-then-reveal on its own characteristic. The phone or Watch commits, the Mac reveals, the phone reveals, and both compute the same six-digit check. The Mac wraps the 16-byte secret with X25519 and AES-GCM only after Allow. The commit, offer, reveal, and sealed records are larger than 20 bytes and use the negotiated MTU. The pairing characteristic is readable and writable without a system Bluetooth bond, because a menu-bar Mac does not present that sheet. The check number and Allow are the gate.
 
 | Kind | Byte | Bytes | Who writes it |
 | --- | --- | --- | --- |
@@ -114,6 +118,9 @@ Use `CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)`. The Mac notifies status. 
 | Service | `A15B1701-5B17-4AE0-9A4E-53495442524B` |
 | Command (write) | `A15B1702-5B17-4AE0-9A4E-53495442524B` |
 | Status (read + notify) | `A15B1703-5B17-4AE0-9A4E-53495442524B` |
+| Identity (read) | `A15B1704-5B17-4AE0-9A4E-53495442524B` |
+| Challenge (read) | `A15B1705-5B17-4AE0-9A4E-53495442524B` |
+| Pairing (read + write) | `A15B1706-5B17-4AE0-9A4E-53495442524B` |
 
 The advert is the service UUID only. A local name plus this 128-bit UUID does not fit in a 31-byte advert.
 

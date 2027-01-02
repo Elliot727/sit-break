@@ -40,9 +40,10 @@ struct StepCountingTests {
     @Test @MainActor func protocolStreamYieldsAndStopFinishes() async {
         let counter = RecordingStepCounter()
         let origin = Date(timeIntervalSince1970: 1_700_000_000)
+        let stream = counter.updates(from: origin)
         var received: [Int] = []
         let consumer = Task { @MainActor in
-            for await value in counter.updates(from: origin) {
+            for await value in stream {
                 received.append(value)
             }
         }

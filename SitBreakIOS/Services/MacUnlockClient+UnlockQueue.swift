@@ -8,6 +8,8 @@ extension MacUnlockClient {
 
     func rehydrateQueuedUnlock() {
         pendingUnlocks = PendingUnlockStore.load()
+        pendingUnlocks.adopt(for: PairingCredentialStore.load())
+        persistQueuedUnlock()
         applyQueuedUnlockToWrites()
         if let item = pendingUnlocks.item {
             walkUnlock.restoreAttached(breakID: item.breakID)
@@ -19,7 +21,7 @@ extension MacUnlockClient {
     /// `willRestoreState` only runs after a `CBCentralManager` is created with
     /// `sitbreak.ios.central`. Process death must rebuild that central here.
     func resumeRadioIfUnlockQueued() {
-        guard pendingUnlocks.isQueued else { return }
+        guard pendingUnlocks.isQueued, credential != nil else { return }
         startCentralAndScan(timeout: 10)
     }
 
@@ -27,7 +29,8 @@ extension MacUnlockClient {
         pendingUnlocks.enqueue(
             steps: steps,
             aptResetCompleted: aptResetCompleted,
-            breakID: walkUnlock.unlockBreakID
+            breakID: walkUnlock.unlockBreakID,
+            macID: credential?.macID ?? PairingCredentialStore.load()?.macID
         )
         applyQueuedUnlockToWrites()
         persistQueuedUnlock()

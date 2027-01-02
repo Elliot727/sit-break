@@ -10,11 +10,13 @@ public struct PendingUnlockQueue: Equatable, Sendable, Codable {
         public var breakID: UInt32
         public var steps: Int
         public var aptResetCompleted: Bool
+        public var macID: UUID?
 
-        public init(breakID: UInt32, steps: Int, aptResetCompleted: Bool) {
+        public init(breakID: UInt32, steps: Int, aptResetCompleted: Bool, macID: UUID? = nil) {
             self.breakID = breakID
             self.steps = steps
             self.aptResetCompleted = aptResetCompleted
+            self.macID = macID
         }
     }
 
@@ -35,13 +37,31 @@ public struct PendingUnlockQueue: Equatable, Sendable, Codable {
         )
     }
 
-    public mutating func enqueue(steps: Int, aptResetCompleted: Bool, breakID: UInt32) {
+    public mutating func enqueue(steps: Int, aptResetCompleted: Bool, breakID: UInt32, macID: UUID? = nil) {
         let keptID = breakID != 0 ? breakID : (item?.breakID ?? 0)
         item = Item(
             breakID: keptID,
             steps: max(item?.steps ?? 0, steps),
-            aptResetCompleted: aptResetCompleted
+            aptResetCompleted: aptResetCompleted,
+            macID: macID ?? item?.macID
         )
+    }
+
+    /// Drop a snapshot that is not for this paired Mac. A legacy item with no
+    /// Mac ID is bound to the current credential so one upgrade does not lose
+    /// a queued unlock.
+    public mutating func adopt(for credential: PairedMacCredential?) {
+        guard let credential else {
+            item = nil
+            return
+        }
+        guard var item else { return }
+        if let stored = item.macID, stored != credential.macID {
+            self.item = nil
+            return
+        }
+        item.macID = credential.macID
+        self.item = item
     }
 
     /// A new walk must not send the previous walk's UNLOCK. Same-lock restore keeps it.

@@ -11,6 +11,14 @@ struct MacPresenceTests {
         PresenceCase(connected: false, label: "Bluetooth off", expected: .bluetoothOff, blocks: true, title: "Bluetooth off"),
         PresenceCase(connected: false, label: "Bluetooth access denied", expected: .bluetoothDenied, blocks: true, title: "Bluetooth blocked"),
         PresenceCase(connected: false, label: "Mac out of range", expected: .offline, blocks: false, title: "Offline"),
+        PresenceCase(connected: false, label: "Not paired", expected: .unpaired, blocks: false, title: "Not paired"),
+        PresenceCase(
+            connected: false,
+            label: "Update Sit Break on all devices",
+            expected: .needsUpdate,
+            blocks: false,
+            title: "Update Sit Break on all devices"
+        ),
     ])
     func resolve(_ sample: PresenceCase) {
         let presence = MacPresence(isConnected: sample.connected, connectionLabel: sample.label)

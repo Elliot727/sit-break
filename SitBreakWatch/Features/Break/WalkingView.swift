@@ -39,6 +39,8 @@ struct WalkingView: View {
         case .offline: "Out of range"
         case .bluetoothOff: "Bluetooth off"
         case .bluetoothDenied: "Bluetooth blocked"
+        case .unpaired: CompanionPairingCopy.unpaired
+        case .needsUpdate: CompanionPairingCopy.updateAll
         case .online, .searching: nil
         }
     }

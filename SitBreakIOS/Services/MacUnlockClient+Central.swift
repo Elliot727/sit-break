@@ -49,6 +49,10 @@ extension MacUnlockClient: CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         Task { @MainActor in
+            self.resetLinkSecrets()
+            self.identityCharacteristic = nil
+            self.challengeCharacteristic = nil
+            self.pairingCharacteristic = nil
             self.noteDisconnectedWrite()
             if self.didWriteUnlock {
                 self.unlockCharacteristic = nil
@@ -67,8 +71,8 @@ extension MacUnlockClient: CBCentralManagerDelegate {
                 self.sleep()
                 return
             }
-            if self.state != .unlocked {
-                self.state = .outOfRange
+            if self.state != .unlocked, self.state != .versionMismatch {
+                self.state = self.wantsMacLink ? .outOfRange : .unpaired
             }
             if self.shouldRetryMacLink {
                 self.startCentralAndScan(timeout: 10)

@@ -31,9 +31,15 @@ struct PostureSettingsSheet: View {
                     }
                     SettingsSectionTitle(title: "Devices")
                     SettingsCard {
-                        SettingsValueRow(title: "Mac", value: macValue)
+                        SettingsValueRow(title: "Mac", value: macValue, leadingDetail: true)
                         SettingsDivider()
-                        SettingsValueRow(title: "Apple Watch", value: session.watchCompanionStatus.settingsLabel)
+                        SettingsPairingRow(session: session)
+                        SettingsDivider()
+                        SettingsValueRow(
+                            title: "Apple Watch",
+                            value: session.watchCompanionStatus.settingsLabel,
+                            leadingDetail: true
+                        )
                     }
                 }
                 .padding(.horizontal, SitBreakSpace.xl)
@@ -96,6 +102,8 @@ struct PostureSettingsSheet: View {
         case .offline: "Offline"
         case .bluetoothOff: "Bluetooth off"
         case .bluetoothDenied: "Blocked"
+        case .unpaired: CompanionPairingCopy.unpaired
+        case .needsUpdate: CompanionPairingCopy.updateAll
         }
     }
 }

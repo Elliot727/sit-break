@@ -24,6 +24,7 @@ final class BreakSessionModel {
     var watchHasSignaledThisBreak = false
     var handoverTask: Task<Void, Never>?
     var successHapticTick = 0
+    var pairingMessage = CompanionPairingCopy.waiting
 
     /// Observable walk owner. Views and Live Activity read this when it changes.
     var walkOwner: WalkOwner { walkDecision.owner }
@@ -103,6 +104,34 @@ final class BreakSessionModel {
                 self?.syncBLE()
             }
         }
+        ble.onPaired = { [weak self] credential in
+            Task { @MainActor in
+                self?.storePairedCredential(credential)
+            }
+        }
+        ble.onPairingFailed = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
+        ble.onPairingCheck = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
+        ble.onCredentialInvalidated = { [weak self] in
+            Task { @MainActor in
+                self?.storePairedCredential(nil)
+            }
+        }
+        if let stored = PairingCredentialStore.load() {
+            ble.applyPairedCredential(stored)
+            pairingMessage = CompanionPairingCopy.paired
+        } else {
+            ble.applyPairedCredential(nil)
+            ble.beginAutoPairing()
+            pairingMessage = CompanionPairingCopy.waiting
+        }
         if let fired = (notifier as? IOSBreakNotifier)?.rearmStoredAlert() {
             alertPlan.suppressDuplicates(since: fired)
         }
@@ -146,9 +175,28 @@ final class BreakSessionModel {
         refreshLiveActivity()
     }
 
+    func forgetMac() {
+        storePairedCredential(nil)
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
+    }
+
+    func storePairedCredential(_ credential: PairedMacCredential?) {
+        PairingCredentialStore.save(credential)
+        ble.applyPairedCredential(credential)
+        companion?.pingPairing(credential)
+        if credential != nil {
+            pairingMessage = CompanionPairingCopy.paired
+            return
+        }
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
+    }
+
     func attachCompanion(_ link: any CompanionLinking) {
         companion = link
         link.activate()
+        companion?.pingPairing(PairingCredentialStore.load())
     }
 
     func onIdleAppear() {

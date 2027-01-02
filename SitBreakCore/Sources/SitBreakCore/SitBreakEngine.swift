@@ -209,7 +209,7 @@ public final class SitBreakEngine {
 
     private func applyIdleCreditWouldReset(idle: TimeInterval) -> Bool {
         guard phase == .sitting || phase == .approachingLock else { return false }
-        IdleCreditPolicy(settings: settings).decision(idleSeconds: idle) == .reset
+        return IdleCreditPolicy(settings: settings).decision(idleSeconds: idle) == .reset
     }
 
     /// Five idle seconds at the desk starts a break. Minutes of no input is lunch
@@ -224,7 +224,7 @@ public final class SitBreakEngine {
 
     private func lunchIdleInProgress(_ idle: TimeInterval) -> Bool {
         let threshold = max(0, settings.idleCreditThreshold)
-        threshold > 0 && idle > timing.idleTriggerMax && idle < threshold
+        return threshold > 0 && idle > timing.idleTriggerMax && idle < threshold
     }
 
     private func beginSitting() {

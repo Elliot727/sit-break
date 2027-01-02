@@ -7,7 +7,7 @@ import SitBreakCore
 @MainActor
 final class MacUnlockClient: NSObject, MacUnlockTransport {
     enum ConnectionState: Equatable, Sendable {
-        case idle, poweredOff, unauthorized, scanning, connecting, connected, outOfRange, writeFailed, unlocked
+        case idle, poweredOff, unauthorized, scanning, connecting, connected, outOfRange, writeFailed, unlocked, unpaired, versionMismatch
 
         var connectionLabel: String {
             switch self {
@@ -20,6 +20,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
             case .outOfRange: return "Mac out of range"
             case .writeFailed: return "Unlock not sent"
             case .unlocked: return "Unlock sent"
+            case .unpaired: return CompanionPairingCopy.unpaired
+            case .versionMismatch: return CompanionPairingCopy.updateAll
             }
         }
     }
@@ -33,6 +35,10 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var onBreakStarted: ((String) -> Void)?
     var onUnlocked: (() -> Void)?
     var onStateChanged: (() -> Void)?
+    var onPaired: ((PairedMacCredential) -> Void)?
+    var onPairingFailed: ((String) -> Void)?
+    var onPairingCheck: ((String) -> Void)?
+    var onCredentialInvalidated: (() -> Void)?
 
     var remoteStepTarget: Int?
     var remoteAPTResetEnabled: Bool?
@@ -79,6 +85,24 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var peripheral: CBPeripheral?
     var unlockCharacteristic: CBCharacteristic?
     var statusCharacteristic: CBCharacteristic?
+    var identityCharacteristic: CBCharacteristic?
+    var challengeCharacteristic: CBCharacteristic?
+    var pairingCharacteristic: CBCharacteristic?
+    var credential: PairedMacCredential?
+    /// Unpaired, and willing to bond when the Mac opens its window.
+    var wantsPairing = false
+    var protectedReadAttempts = 0
+    var pairingPrivateKeyRaw: Data?
+    var pairingPeerPublic: Data?
+    var pairingPhoneNonce: Data?
+    var pairingMacNonce: Data?
+    var pairingStage: PairingWriteStage?
+    var pairingPollTask: Task<Void, Never>?
+    var identityRereadTask: Task<Void, Never>?
+    var challengeNonce: Data?
+    var writeCounter: UInt32 = 0
+    var skippedPeripheralIDs: Set<UUID> = []
+    var scannedIdentity: SitBreakIdentity?
     var pendingUnlock: Data? {
         get { writes.pendingUnlock }
         set { writes.pendingUnlock = newValue }
@@ -100,6 +124,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     let serviceUUID = CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)
     let unlockUUID = CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID)
     let statusUUID = CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID)
+    let identityUUID = CBUUID(nsuuid: SitBreakBLEProtocol.identityCharacteristicUUID)
+    let challengeUUID = CBUUID(nsuuid: SitBreakBLEProtocol.challengeCharacteristicUUID)
+    let pairingUUID = CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID)
 
     @MainActor
     override init() {

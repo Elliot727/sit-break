@@ -9,9 +9,6 @@ final class CompanionIntroPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     init(model: AppModel, onClose: @escaping () -> Void) {
-        let host = NSHostingView(
-            rootView: CompanionIntroView(onClose: onClose).environment(model)
-        )
         let size = NSSize(width: CompanionIntroView.windowWidth, height: CompanionIntroView.windowHeight)
         super.init(
             contentRect: NSRect(origin: .zero, size: size),
@@ -27,8 +24,14 @@ final class CompanionIntroPanel: NSPanel {
         isMovable = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let host = NSHostingView(
+            rootView: CompanionIntroView(onClose: onClose).environment(model)
+        )
+        // A fitting-size update during this layout is the main-thread crash.
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: size)
+        host.autoresizingMask = [.width, .height]
         contentView = host
-        setContentSize(size)
     }
 
     func centerOnScreen() {
@@ -42,7 +45,7 @@ final class CompanionIntroPanel: NSPanel {
 
 private struct CompanionIntroView: View {
     static let cardWidth: CGFloat = 440
-    static let cardHeight: CGFloat = 300
+    static let cardHeight: CGFloat = 340
     /// Clear margin so the shadow is inside the window and does not clip.
     static let shadowRoom: CGFloat = 32
     static var windowWidth: CGFloat { cardWidth + shadowRoom * 2 }
@@ -53,22 +56,55 @@ private struct CompanionIntroView: View {
 
     var body: some View {
         VStack(alignment: .center, spacing: SitBreakSpace.lg) {
-            Text("You need the iPhone app")
-                .font(.title2.weight(.semibold))
+            Text(model.pairingCode ?? "Pair this Mac")
+                .font(model.pairingCode == nil ? .title2.weight(.semibold) : .largeTitle.monospacedDigit().weight(.semibold))
                 .foregroundStyle(SitBreakStyle.ink)
                 .multilineTextAlignment(.center)
-            Text("This Mac locks after you sit. Walk with Take a Lap on your iPhone or Apple Watch to unlock.")
+            Text(detail)
                 .font(.body)
                 .foregroundStyle(SitBreakStyle.secondaryInk)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("The Watch app installs with the iPhone app.")
-                .font(.body)
-                .foregroundStyle(SitBreakStyle.secondaryInk)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if model.pairingCode == nil {
+                Text("Waiting for your iPhone or Watch. \(model.pairingSecondsRemaining)s left.")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(SitBreakStyle.secondaryInk)
+            }
             Spacer(minLength: 0)
-            Button("Got it") {
+            actions
+        }
+        .padding(SitBreakSpace.xxl)
+        .frame(width: Self.cardWidth, height: Self.cardHeight)
+        .background(SitBreakStyle.canvas)
+        .clipShape(RoundedRectangle(cornerRadius: SitBreakSpace.lg, style: .continuous))
+        .shadow(color: .black.opacity(SitBreakLayout.dimmed), radius: SitBreakSpace.xl, y: SitBreakSpace.sm)
+        .frame(width: Self.windowWidth, height: Self.windowHeight)
+        .preferredColorScheme(.light)
+        .onAppear {
+            Task { @MainActor in
+                model.beginPairingWindow()
+            }
+        }
+        .onChange(of: model.phoneLinked) { _, linked in
+            guard linked else { return }
+            Task { @MainActor in
+                model.dismissCompanionIntro()
+                onClose()
+            }
+        }
+    }
+
+    private var detail: String {
+        if model.pairingCode == nil {
+            return "Open Take a Lap on your iPhone or Apple Watch and keep it nearby."
+        }
+        return "Allow only if this number matches the phone or Watch. The key is sent after Allow."
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if model.pairingCode == nil {
+            Button("Not now") {
+                model.cancelPairingWindow()
                 model.dismissCompanionIntro()
                 onClose()
             }
@@ -78,14 +114,26 @@ private struct CompanionIntroView: View {
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
             .tint(SitBreakStyle.ink)
-            .keyboardShortcut(.defaultAction)
+        } else {
+            HStack(spacing: SitBreakSpace.md) {
+                Button("Deny") {
+                    model.denyPendingPairing()
+                }
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, SitBreakSpace.md)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
+                Button("Allow") {
+                    model.allowPendingPairing()
+                }
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, SitBreakSpace.md)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: SitBreakRadius.md))
+                .tint(SitBreakStyle.ink)
+            }
         }
-        .padding(SitBreakSpace.xxl)
-        .frame(width: Self.cardWidth, height: Self.cardHeight)
-        .background(SitBreakStyle.canvas)
-        .clipShape(RoundedRectangle(cornerRadius: SitBreakSpace.lg, style: .continuous))
-        .shadow(color: .black.opacity(SitBreakLayout.dimmed), radius: SitBreakSpace.xl, y: SitBreakSpace.sm)
-        .frame(width: Self.windowWidth, height: Self.windowHeight)
-        .preferredColorScheme(.light)
     }
 }

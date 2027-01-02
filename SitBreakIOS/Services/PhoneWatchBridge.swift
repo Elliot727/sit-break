@@ -81,6 +81,10 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         mailbox.send(event: "steps", count: count, breakID: id, walkOwner: session.walkOwner)
     }
 
+    func pingPairing(_ credential: PairedMacCredential?) {
+        mailbox.notePairing(credential)
+    }
+
     func pingBreakDue(_ date: Date?, stepTarget: Int) {
         if let date {
             let id = routingStore.update { $0.ensureAlertID() }

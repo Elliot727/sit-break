@@ -21,6 +21,13 @@ extension PhoneWatchBridge {
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         publishWatchState(from: session, activation: Self.activation(from: session.activationState))
+        let pushSecret = session.activationState == .activated
+            && session.isPaired
+            && session.isWatchAppInstalled
+        Task { @MainActor in
+            guard pushSecret else { return }
+            self.mailbox.notePairing(PairingCredentialStore.load())
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

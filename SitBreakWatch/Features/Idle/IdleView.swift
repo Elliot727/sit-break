@@ -36,6 +36,9 @@ struct IdleView: View {
     }
 
     private var caption: String {
+        if let notice = CompanionPairingCopy.visibleNotice(session.pairingMessage) {
+            return notice
+        }
         if session.microphoneInUse || session.macStatus?.hasPrefix("Paused") == true { return "Paused" }
         if remainingSeconds != nil { return WatchClock.breakAt(remaining: remainingSeconds ?? 0) }
         if session.isConnected { return "Not sitting yet" }
@@ -43,6 +46,8 @@ struct IdleView: View {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
+        case .unpaired: return session.pairingMessage
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Waiting for your Mac"
         }
     }
