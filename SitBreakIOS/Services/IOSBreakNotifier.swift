@@ -19,11 +19,10 @@ final class IOSBreakNotifier: BreakNotifying {
 
     func requestPermission(completion: (@MainActor @Sendable () -> Void)?) {
         registerCategory()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
-            Task { @MainActor in
-                completion?()
-            }
-        }
+        UNUserNotificationCenter.current().requestAuthorization(
+            options: [.alert, .sound],
+            completionHandler: Self.authorizationHandler(completion)
+        )
     }
 
     /// Puts a future stand alert back on the system queue.
@@ -96,6 +95,17 @@ final class IOSBreakNotifier: BreakNotifying {
         content.categoryIdentifier = Self.categoryIdentifier
         content.userInfo = ["event": "startBreak", "stepTarget": stepTarget, "breakID": breakID]
         return content
+    }
+
+    nonisolated private static func authorizationHandler(
+        _ completion: (@MainActor @Sendable () -> Void)?
+    ) -> @Sendable (Bool, (any Error)?) -> Void {
+        { _, _ in
+            guard let completion else { return }
+            Task { @MainActor in
+                completion()
+            }
+        }
     }
 
     private func registerCategory() {

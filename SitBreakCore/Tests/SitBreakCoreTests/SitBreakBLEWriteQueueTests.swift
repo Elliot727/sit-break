@@ -66,6 +66,23 @@ struct SitBreakBLEWriteQueueTests {
         #expect(afterReset?.command == .steps)
     }
 
+    @Test func unlockSurvivesDisconnectThenSendsOnce() {
+        var queue = SitBreakBLEWriteQueue()
+        let payload = SitBreakBLEProtocol.encodeUnlock(
+            .unlock(steps: 150, aptResetCompleted: true, breakID: 9)
+        )
+        queue.pendingUnlock = payload
+        #expect(queue.beginNext()?.command == .unlock)
+        queue.abandonInFlight()
+        queue.noteLinkReset()
+        let retry = queue.beginNext()
+        #expect(retry?.command == .unlock)
+        #expect(retry?.payload == payload)
+        #expect(queue.finish(failed: false) == .unlockSucceeded)
+        #expect(queue.pendingUnlock == nil)
+        #expect(queue.beginNext() == nil)
+    }
+
     @Test func abandonInFlightKeepsPendingForRetry() {
         var queue = SitBreakBLEWriteQueue()
         let config = SitBreakBLEProtocol.encodeConfig(

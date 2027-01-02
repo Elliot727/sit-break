@@ -2,19 +2,25 @@ import SitBreakCore
 
 extension BreakSessionModel {
     func keepRuntimeAlive() {
+        guard isCountingWalk else { return }
         guard phase == .walking || phase == .aptReset || phase == .sending else { return }
+        runtime.onExpired = { [weak self] in
+            self?.keepRuntimeAlive()
+        }
         guard !runtime.isRunning else { return }
-        runtime.onExpired = nil
         runtime.startFromUserAction()
     }
 
     func retryUnlock() {
+        guard walkDecision.shouldSendUnlock(on: .watch) else { return }
+        walkDecision = walkDecision.notingUnlockSent()
         ble.sendUnlock(steps: steps, aptResetCompleted: aptResetCompleted)
         phase = .sending
     }
 
     func finishAndSleep() {
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
         ble.sleep()
         phase = .idle
@@ -23,10 +29,13 @@ extension BreakSessionModel {
         stepBaseline = 0
         aptDeadline = nil
         sawMacBreak = false
+        walkDecision = WalkOwnerDecision(owner: .watch)
+        lastPeerOwner = nil
     }
 
     func abandonWalk() {
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
         phase = .idle
         steps = 0
@@ -35,8 +44,10 @@ extension BreakSessionModel {
         aptSecondsRemaining = 0
         aptDeadline = nil
         sawMacBreak = false
+        walkDecision = WalkOwnerDecision(owner: .watch)
+        lastPeerOwner = nil
         notifier.clear()
-        companion?.pingEndBreak()
+        companion?.pingCancelBreak()
     }
 
     func stopTimers() {
@@ -48,6 +59,8 @@ extension BreakSessionModel {
     }
 
     func stopMotionAndTimers() {
+        handoverTask?.cancel()
+        handoverTask = nil
         stepTask?.cancel()
         stepTask = nil
         stepPoll?.cancel()

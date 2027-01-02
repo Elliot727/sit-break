@@ -10,6 +10,7 @@ extension BreakSessionModel {
     }
 
     func beginAPT() {
+        guard isCountingWalk else { return }
         phase = .aptReset
         aptDeadline = Date().addingTimeInterval(settings.aptResetDuration)
         aptSecondsRemaining = max(1, Int(settings.aptResetDuration.rounded()))
@@ -51,6 +52,11 @@ extension BreakSessionModel {
 
     func finishResetAndUnlock() {
         stopTimers()
+        guard walkDecision.shouldSendUnlock(on: .phone) else {
+            refreshLiveActivity()
+            return
+        }
+        walkDecision = walkDecision.notingUnlockSent()
         phase = .sending
         ble.sendUnlock(steps: max(steps, settings.stepTarget), aptResetCompleted: aptResetCompleted)
         refreshLiveActivity()

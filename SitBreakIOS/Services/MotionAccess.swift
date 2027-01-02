@@ -20,11 +20,22 @@ final class MotionAccess {
             return
         }
         let end = Date()
-        pedometer.queryPedometerData(from: end.addingTimeInterval(-60), to: end) { [weak self] _, _ in
-            let status = CMPedometer.authorizationStatus()
-            Task { @MainActor in
-                self?.status = status
+        pedometer.queryPedometerData(
+            from: end.addingTimeInterval(-60),
+            to: end,
+            withHandler: Self.motionQueryHandler { [weak self] status in
+                Task { @MainActor in
+                    self?.status = status
+                }
             }
+        )
+    }
+
+    nonisolated private static func motionQueryHandler(
+        onStatus: @escaping @Sendable (CMAuthorizationStatus) -> Void
+    ) -> CMPedometerHandler {
+        { _, _ in
+            onStatus(CMPedometer.authorizationStatus())
         }
     }
 }
@@ -36,11 +47,20 @@ final class NotificationAccess {
     private(set) var status: UNAuthorizationStatus = .notDetermined
 
     func refresh() {
-        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
-            let status = settings.authorizationStatus
-            Task { @MainActor in
-                self?.status = status
+        UNUserNotificationCenter.current().getNotificationSettings(
+            completionHandler: Self.settingsHandler { [weak self] status in
+                Task { @MainActor in
+                    self?.status = status
+                }
             }
+        )
+    }
+
+    nonisolated private static func settingsHandler(
+        onStatus: @escaping @Sendable (UNAuthorizationStatus) -> Void
+    ) -> (UNNotificationSettings) -> Void {
+        { settings in
+            onStatus(settings.authorizationStatus)
         }
     }
 

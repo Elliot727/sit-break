@@ -17,7 +17,16 @@ final class BreakSessionModel {
     var isConnected = false
     var needsRetry = false
     var watchCompanionStatus: WatchCompanionStatus = .unknown
+    var walkReachability = WalkReachability()
+    var walkDecision = WalkOwnerDecision(owner: .phone)
+    var lastWatchProgressAt: Date?
+    /// Watch claimed this break or sent WC / Mac BLE progress. Silence after that is not a steal.
+    var watchHasSignaledThisBreak = false
+    var handoverTask: Task<Void, Never>?
     var successHapticTick = 0
+
+    var walkOwner: WalkOwner { walkDecision.owner }
+    var isCountingWalk: Bool { walkDecision.isCounting(on: .phone) }
 
     let ble: any MacUnlockTransport
     let cues = [
@@ -140,7 +149,7 @@ final class BreakSessionModel {
     func onIdleDisappear() {}
 
     func foregrounded() {
-        if phase == .walking {
+        if phase == .walking, isCountingWalk {
             refreshLocalSteps()
         }
         tickAPT()

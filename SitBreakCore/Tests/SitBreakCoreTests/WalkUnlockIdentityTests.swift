@@ -4,6 +4,16 @@ import Testing
 
 @Suite
 struct WalkUnlockIdentityTests {
+    @Test func droppedLinkKeepsTheUnlockBreakId() {
+        var walk = WalkUnlockIdentity()
+        walk.attach(macPhase: .sitting)
+        walk.noteStatus(breakID: 11, phase: .activeBreak)
+        #expect(walk.unlockBreakID == 11)
+        walk.noteStatus(breakID: 0, phase: .idle)
+        #expect(walk.unlockBreakID == 11)
+        #expect(walk.attached)
+    }
+
     @Test func detachClearsTheAttachedLock() {
         var walk = WalkUnlockIdentity()
         walk.noteStatus(breakID: 7, phase: .activeBreak)

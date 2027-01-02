@@ -12,6 +12,7 @@ struct WatchBreakContext: Sendable {
     var breakID: Int { envelope.breakID }
     var stepTarget: Int? { envelope.stepTarget }
     var dueAt: Double? { envelope.dueAt }
+    var walkOwner: WalkOwner? { envelope.walkOwner }
 
     nonisolated static func from(_ context: [String: Any]) -> WatchBreakContext {
         WatchBreakContext(
@@ -20,7 +21,8 @@ struct WatchBreakContext: Sendable {
                 sentAt: context["sentAt"] as? Double ?? 0,
                 breakID: context["breakID"] as? Int ?? 0,
                 stepTarget: context["stepTarget"] as? Int,
-                dueAt: context["dueAt"] as? Double
+                dueAt: context["dueAt"] as? Double,
+                walkOwner: WalkOwner(rawValue: context["walkOwner"] as? String ?? "")
             )
         )
     }

@@ -204,6 +204,10 @@ struct BreakIdentityTests {
         #expect(ended == .end)
         let duplicateEnd = routing.receive(event: "endBreak", count: 0, breakID: 11)
         #expect(duplicateEnd == nil)
+        var cancelRouting = CompanionBreakRouting(lastIssuedID: 10, closedPeerID: 10)
+        let cancelled = cancelRouting.receive(event: "cancelBreak", count: 0, breakID: 11)
+        #expect(cancelled == .cancel)
+        #expect(cancelRouting.receive(event: "cancelBreak", count: 0, breakID: 11) == nil)
         routing.markEnded(id: 0)
         #expect(routing.closedPeerID == 11)
     }

@@ -9,6 +9,7 @@ public struct CompanionWireMessage: Equatable, Sendable {
     public var count: Int?
     public var dueAt: Double?
     public var stepTarget: Int?
+    public var walkOwner: WalkOwner?
 
     public init(
         event: String,
@@ -16,7 +17,8 @@ public struct CompanionWireMessage: Equatable, Sendable {
         sentAt: Double = Date().timeIntervalSince1970,
         count: Int? = nil,
         dueAt: Double? = nil,
-        stepTarget: Int? = nil
+        stepTarget: Int? = nil,
+        walkOwner: WalkOwner? = nil
     ) {
         self.event = event
         self.breakID = breakID
@@ -24,5 +26,6 @@ public struct CompanionWireMessage: Equatable, Sendable {
         self.count = count
         self.dueAt = dueAt
         self.stepTarget = stepTarget
+        self.walkOwner = walkOwner
     }
 }

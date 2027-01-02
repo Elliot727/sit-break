@@ -4,6 +4,7 @@ import Foundation
 public enum CompanionLinkAction: Equatable, Sendable {
     case start
     case end
+    case cancel
     case steps(Int)
 }
 
@@ -119,6 +120,12 @@ public struct CompanionBreakRouting: Codable, Equatable, Sendable {
             if openPeerID > 0, breakID < openPeerID { return nil }
             markEnded(id: breakID)
             return .end
+        }
+        if event == "cancelBreak" {
+            if breakID <= closedPeerID { return nil }
+            if openPeerID > 0, breakID < openPeerID { return nil }
+            markEnded(id: breakID)
+            return .cancel
         }
         if breakID <= closedPeerID {
             return nil

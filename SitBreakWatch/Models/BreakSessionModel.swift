@@ -38,7 +38,15 @@ final class BreakSessionModel {
     var countedBreak = false
     var hapticPlayed = false
     var sawMacBreak = false
+    var walkReachability = WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: true)
+    var walkDecision = WalkOwnerDecision(owner: .watch)
+    var lastPeerOwner: WalkOwner?
+    var lastPeerProgressAt: Date?
+    var handoverTask: Task<Void, Never>?
     var alertPlan = BreakAlertPlanner()
+
+    var walkOwner: WalkOwner { walkDecision.owner }
+    var isCountingWalk: Bool { walkDecision.isCounting(on: .watch) }
     /// Steps that arrived before this watch entered the walk, usually from the phone.
     var carriedSteps = 0
     /// Remote total at the moment this watch's pedometer started. New steps add to it.
@@ -104,10 +112,12 @@ final class BreakSessionModel {
             Task { @MainActor in
                 guard let self else { return }
                 let alreadyWalking = self.phase == .walking || self.phase == .aptReset || self.phase == .sending
-                self.startBreak(fromRemote: true)
+                self.startBreak(
+                    fromRemote: true,
+                    declaredOwner: alreadyWalking ? self.lastPeerOwner : nil
+                )
                 guard !alreadyWalking else { return }
                 self.performAlert(self.alertPlan.breakStarted(stepTarget: self.settings.stepTarget))
-                self.companion?.pingStartBreak()
             }
         }
         ble.onUnlocked = { [weak self] in
@@ -157,7 +167,7 @@ final class BreakSessionModel {
 
     func foregrounded() {
         keepRuntimeAlive()
-        if phase == .walking {
+        if phase == .walking, isCountingWalk {
             refreshLocalSteps()
         }
         tickAPT()
@@ -175,7 +185,9 @@ final class BreakSessionModel {
         }
         phase = .complete
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
+        lastPeerOwner = nil
         playSuccessHapticOnce()
         guard !already else { return }
         notifier.clear()

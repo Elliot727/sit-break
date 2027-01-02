@@ -8,8 +8,13 @@ final class WatchBreakNotifier: BreakNotifying {
     static let dueIdentifier = "sitbreak.watch.break-due"
 
     func requestPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(
+            options: [.alert, .sound],
+            completionHandler: Self.ignoreAuthorization
+        )
     }
+
+    nonisolated private static func ignoreAuthorization(_ granted: Bool, error: (any Error)?) {}
 
     func scheduleBreakDue(at date: Date?, stepTarget: Int, breakID: Int) {
         let center = UNUserNotificationCenter.current()

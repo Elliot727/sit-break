@@ -3,6 +3,9 @@ import SitBreakCore
 extension BreakSessionModel {
     func finishAndSleep() {
         stopMotionAndTimers()
+        walkDecision = WalkOwnerDecision(owner: .phone)
+        lastWatchProgressAt = nil
+        watchHasSignaledThisBreak = false
         backgroundHold.end()
         ble.sleep()
         phase = .idle
@@ -36,8 +39,11 @@ extension BreakSessionModel {
         aptSecondsRemaining = 0
         aptDeadline = nil
         sawMacBreak = false
+        walkDecision = WalkOwnerDecision(owner: .phone)
+        lastWatchProgressAt = nil
+        watchHasSignaledThisBreak = false
         notifier.clear()
-        companion?.pingEndBreak()
+        companion?.pingCancelBreak()
         refreshLiveActivity()
     }
 
@@ -48,6 +54,8 @@ extension BreakSessionModel {
     }
 
     func stopMotionAndTimers() {
+        handoverTask?.cancel()
+        handoverTask = nil
         stepTask?.cancel()
         stepTask = nil
         stepPoll?.cancel()

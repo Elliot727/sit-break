@@ -35,23 +35,50 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
 
     func pingStartBreak() {
         let id = routingStore.update { $0.markStarted() }
-        mailbox.send(event: "startBreak", breakID: id)
+        let owner = session.walkOwner
+        mailbox.send(event: "startBreak", breakID: id, walkOwner: owner)
         // Replaces a due context. The watch treats this as the break starting now.
-        mailbox.storeContext(event: "startBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: id)
+        mailbox.storeContext(
+            event: "startBreak",
+            dueAt: nil,
+            stepTarget: session.settings.stepTarget,
+            breakID: id,
+            walkOwner: owner
+        )
     }
 
     func pingEndBreak() {
         let id = routingStore.routing.currentBreakID
         guard id > 0 else { return }
         routingStore.update { $0.markEnded(id: id) }
-        mailbox.send(event: "endBreak", breakID: id)
-        mailbox.storeContext(event: "endBreak", dueAt: nil, stepTarget: session.settings.stepTarget, breakID: id)
+        mailbox.send(event: "endBreak", breakID: id, walkOwner: session.walkOwner)
+        mailbox.storeContext(
+            event: "endBreak",
+            dueAt: nil,
+            stepTarget: session.settings.stepTarget,
+            breakID: id,
+            walkOwner: session.walkOwner
+        )
+    }
+
+    func pingCancelBreak() {
+        let id = routingStore.routing.currentBreakID
+        guard id > 0 else { return }
+        routingStore.update { $0.markEnded(id: id) }
+        mailbox.send(event: "cancelBreak", breakID: id, walkOwner: session.walkOwner)
+        mailbox.storeContext(
+            event: "cancelBreak",
+            dueAt: nil,
+            stepTarget: session.settings.stepTarget,
+            breakID: id,
+            walkOwner: session.walkOwner
+        )
     }
 
     func pingSteps(_ count: Int) {
         let id = routingStore.routing.currentBreakID
         guard id > 0 else { return }
-        mailbox.send(event: "steps", count: count, breakID: id)
+        mailbox.send(event: "steps", count: count, breakID: id, walkOwner: session.walkOwner)
     }
 
     func pingBreakDue(_ date: Date?, stepTarget: Int) {
@@ -80,12 +107,17 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, UNUserNotificationCent
         }
     }
 
-    func handle(event: String?, count: Int, breakID: Int) {
+    func handle(event: String?, count: Int, breakID: Int, walkOwner: WalkOwner? = nil) {
+        if let walkOwner {
+            session.notePeerOwner(walkOwner)
+        }
         let action = routingStore.update { $0.receive(event: event, count: count, breakID: breakID) }
         switch action {
         case .start:
-            session.startBreak(fromRemote: true, relayToMac: true)
+            session.startBreak(fromRemote: true, declaredOwner: walkOwner)
         case .end:
+            session.completeFromPeer()
+        case .cancel:
             session.cancelBreak(fromRemote: true)
         case .steps(let count):
             session.adoptSteps(count)

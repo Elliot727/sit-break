@@ -30,6 +30,10 @@
 	<string>com.madebyelliot.SitBreak.ios</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>physical-therapy</string>
