@@ -74,6 +74,19 @@ final class OverlayController: NSObject, OverlayPresenting {
         }
     }
 
+    func reassertPresentation() {
+        guard breakActive else { return }
+        didPresentBreak = true
+        rebuildWindowsIfNeeded()
+        for window in windows.values {
+            window.ignoresMouseEvents = false
+            window.acceptsMouseMovedEvents = true
+            window.orderFrontRegardless()
+            window.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     private func rebuildWindowsIfNeeded() {
         guard breakActive else { return }
         let screens = NSScreen.screens

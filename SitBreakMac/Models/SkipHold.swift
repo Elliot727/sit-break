@@ -15,6 +15,7 @@ struct SkipHold {
     mutating func cancel(engine: SitBreakEngine) {
         engine.cancelSkipHold()
         wallStart = nil
+        progress = 0
     }
 
     mutating func complete(engine: SitBreakEngine) {
