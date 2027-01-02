@@ -50,8 +50,8 @@ struct SitClock {
             let inSession = phaseNow == .sitting || phaseNow == .approachingLock
             let readyForBreak = phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin
             if !readyForBreak && (idle < 0.25 || inSession) {
-                // Keep counting through reading. The engine still resets after
-                // `settings.idleCreditThreshold` of HID idle (lunch).
+                // Keep counting through reading. Long HID idle is not a 5s desk
+                // pause: the engine waits for idle credit instead of locking.
                 engine.notePresent(idle: idle < 0.25 ? 0 : idle, at: clock.now)
             } else {
                 engine.noteIdle(seconds: idle, at: clock.now)

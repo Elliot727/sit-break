@@ -54,17 +54,21 @@ public final class SitBreakEngine {
     /// True if this tick would enter `activeBreak`: the idle gap in the
     /// approaching window, grace lock, or sitting that crosses into approaching
     /// while already idle. Used by the Mac microphone hold.
+    ///
+    /// Lunch-length HID idle is not a desk pause: it waits for idle credit
+    /// instead of locking, so a call hold is not armed over a reset.
     public func wouldStartBreak(adding dt: TimeInterval, idle: TimeInterval) -> Bool {
         guard phase == .sitting || phase == .approachingLock else { return false }
-        if phase == .approachingLock && idle >= timing.idleTriggerMin {
+        if applyIdleCreditWouldReset(idle: idle) { return false }
+        if phase == .approachingLock && idleShouldStartBreak(idle) {
             return true
         }
         let next = accumulatedActiveSit + dt
         if next >= settings.sitDuration + timing.graceCap {
-            return true
+            return !lunchIdleInProgress(idle)
         }
         let approachingAt = settings.sitDuration - timing.approachingLead
-        return phase == .sitting && next >= approachingAt && idle >= timing.idleTriggerMin
+        return phase == .sitting && next >= approachingAt && idleShouldStartBreak(idle)
     }
 
     public func noteActivity(at date: Date? = nil) {
@@ -100,7 +104,6 @@ public final class SitBreakEngine {
         case .sitting, .approachingLock, .activeBreak:
             break
         }
-        if applyIdleCredit() { return }
         applyRules()
     }
 
@@ -110,7 +113,6 @@ public final class SitBreakEngine {
         isActivelySitting = false
         settle(upTo: now)
         currentIdle = max(0, seconds)
-        if applyIdleCredit() { return }
         applyRules()
     }
 
@@ -183,9 +185,7 @@ public final class SitBreakEngine {
     /// An active overlay is left alone so unlock / skip keep working.
     @discardableResult
     private func applyIdleCredit() -> Bool {
-        guard phase == .sitting || phase == .approachingLock else { return false }
-        let decision = IdleCreditPolicy(settings: settings).decision(idleSeconds: currentIdle)
-        guard decision == .reset else { return false }
+        guard applyIdleCreditWouldReset(idle: currentIdle) else { return false }
         lastOutcome = nil
         skipHoldStartedAt = nil
         isActivelySitting = false
@@ -193,6 +193,26 @@ public final class SitBreakEngine {
         currentIdle = 0
         enter(.idle)
         return true
+    }
+
+    private func applyIdleCreditWouldReset(idle: TimeInterval) -> Bool {
+        guard phase == .sitting || phase == .approachingLock else { return false }
+        IdleCreditPolicy(settings: settings).decision(idleSeconds: idle) == .reset
+    }
+
+    /// Five idle seconds at the desk starts a break. Minutes of no input is lunch
+    /// in progress: do not treat it as that pause (it would lock before credit).
+    private func idleShouldStartBreak(_ idle: TimeInterval) -> Bool {
+        guard idle >= timing.idleTriggerMin else { return false }
+        if max(0, settings.idleCreditThreshold) > 0 && idle > timing.idleTriggerMax {
+            return false
+        }
+        return true
+    }
+
+    private func lunchIdleInProgress(_ idle: TimeInterval) -> Bool {
+        let threshold = max(0, settings.idleCreditThreshold)
+        threshold > 0 && idle > timing.idleTriggerMax && idle < threshold
     }
 
     private func beginSitting() {
@@ -222,7 +242,10 @@ public final class SitBreakEngine {
         case .idle, .skipped:
             break
         case .sitting, .approachingLock:
-            if accumulatedActiveSit >= settings.sitDuration + timing.graceCap {
+            if applyIdleCredit() { return }
+
+            if accumulatedActiveSit >= settings.sitDuration + timing.graceCap
+                && !lunchIdleInProgress(currentIdle) {
                 startBreak()
                 return
             }
@@ -232,7 +255,7 @@ public final class SitBreakEngine {
                 if phase != .approachingLock {
                     enter(.approachingLock)
                 }
-                if currentIdle >= timing.idleTriggerMin {
+                if idleShouldStartBreak(currentIdle) {
                     startBreak()
                 }
             }
