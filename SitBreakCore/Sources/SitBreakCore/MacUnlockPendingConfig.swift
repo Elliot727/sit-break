@@ -1,7 +1,7 @@
 import Foundation
 
 /// Echo-suppression for a config write that has not come back in status yet.
-/// A dropped link clears sit/hold echoes only; step and APT echoes stay until the Mac confirms.
+/// A dropped link clears sit/hold/Live Activity echoes; step and APT echoes stay until the Mac confirms.
 public struct MacUnlockPendingConfig: Equatable, Sendable {
     public var stepTarget: Int?
     public var aptResetEnabled: Bool?

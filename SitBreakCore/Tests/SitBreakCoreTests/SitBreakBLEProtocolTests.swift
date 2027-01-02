@@ -229,6 +229,26 @@ struct SitBreakBLEProtocolTests {
         #expect(hideBytes.count == 5)
         #expect(hideBytes[3] & 0x04 == 0x04)
         #expect(try SitBreakBLEProtocol.decodeConfig(hideBytes) == hideConfig)
+
+        let shownConfig = SitBreakBLEProtocol.ConfigPayload(
+            stepTarget: 150,
+            aptResetEnabled: true,
+            sitDurationMinutes: 30,
+            holdForMicrophone: true,
+            showLiveActivity: true
+        )
+        let shownBytes = SitBreakBLEProtocol.encodeConfig(shownConfig)
+        #expect(shownBytes.count == 5)
+        #expect(shownBytes[3] & 0x04 == 0)
+        #expect(shownBytes[3] & 0x02 == 0x02)
+        #expect(try SitBreakBLEProtocol.decodeConfig(shownBytes) == shownConfig)
+
+        // Watch-sized CONFIG must not publish the hide bit even if 0x04 is set.
+        let watchSized = Data([SitBreakBLEProtocol.Kind.config.rawValue, 150, 0, 0x01 | 0x04])
+        let watchDecoded = try SitBreakBLEProtocol.decodeConfig(watchSized)
+        #expect(watchDecoded.showLiveActivity == nil)
+        #expect(watchDecoded.holdForMicrophone == nil)
+        #expect(watchDecoded.sitDurationMinutes == nil)
     }
 
     @Test func holdForMicrophoneFlagRoundTrips() throws {

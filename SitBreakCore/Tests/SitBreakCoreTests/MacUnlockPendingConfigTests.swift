@@ -22,6 +22,8 @@ struct MacUnlockPendingConfigTests {
         echo.apply(StatusPayload(phase: .sitting, stepTarget: 150, aptResetEnabled: true, sitDuration: 30 * 60))
         #expect(echo.stepTarget == 200)
         #expect(echo.aptResetEnabled == false)
+        #expect(!echo.shouldPublishHoldForMicrophone)
+        #expect(!echo.shouldPublishShowLiveActivity)
 
         echo.apply(
             StatusPayload(

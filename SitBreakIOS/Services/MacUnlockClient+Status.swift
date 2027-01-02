@@ -15,9 +15,13 @@ extension MacUnlockClient {
         }
         if configEcho.shouldPublishHoldForMicrophone {
             remoteHoldForMicrophone = payload.holdForMicrophone
+        } else {
+            remoteHoldForMicrophone = nil
         }
         if configEcho.shouldPublishShowLiveActivity {
             remoteShowLiveActivity = payload.showLiveActivity
+        } else {
+            remoteShowLiveActivity = nil
         }
         remoteLiveSteps = payload.liveSteps
         remotePhase = SitBreakPhase(rawValue: payload.state) ?? .idle
