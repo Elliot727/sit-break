@@ -15,6 +15,8 @@ struct MenuBarView: View {
             hairline
             MenuBarSettings(model: model)
             hairline
+            MenuBarPairing(model: model)
+            hairline
             Text("\(model.tally.hits) unlocked · \(model.tally.skipped) skipped")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(SitBreakStyle.secondaryInk)

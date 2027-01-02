@@ -37,6 +37,9 @@ public protocol BreakAdvertising: AnyObject {
     /// Latest unlock gate for the BLE radio. Used to answer ATT writes on the
     /// CoreBluetooth queue without sending `CBATTRequest` across isolation.
     func noteWritePolicy(_ policy: MacBLEWritePolicy)
+    func beginPairing()
+    func forgetPairedDevices()
+    func pairingPresentation(now: Date) -> MacPairingPresentation
 }
 
 /// Local break-started alerts (Mac menu bar app or iOS companion).
@@ -60,6 +63,7 @@ public protocol CompanionLinking: AnyObject {
     func pingSteps(_ count: Int)
     /// Tells the other device when the sit countdown hits zero. `nil` means not counting.
     func pingBreakDue(_ date: Date?, stepTarget: Int)
+    func pingPairing(_ credential: PairedMacCredential?)
     /// Token stamped on the local “time to stand” banner.
     func ensureAlertBreakID() -> Int
     /// True when tapping that banner should start a walk.
@@ -90,6 +94,11 @@ public protocol MacUnlockTransport: AnyObject {
     var onBreakStarted: ((String) -> Void)? { get set }
     var onUnlocked: (() -> Void)? { get set }
     var onStateChanged: (() -> Void)? { get set }
+    var onPaired: ((PairedMacCredential) -> Void)? { get set }
+    var onPairingFailed: ((String) -> Void)? { get set }
+    func applyPairedCredential(_ credential: PairedMacCredential?)
+    func beginPairing(with code: PairingCode)
+    func cancelPairing()
     func keepAlive()
     func peekStatusWhileOpen()
     func prepareForBreak()
@@ -127,6 +136,19 @@ public protocol ExtendedRuntimeRunning: AnyObject {
 
 extension BreakAdvertising {
     public func noteWritePolicy(_ policy: MacBLEWritePolicy) {}
+    public func beginPairing() {}
+    public func forgetPairedDevices() {}
+    public func pairingPresentation(now: Date) -> MacPairingPresentation { MacPairingPresentation() }
+}
+
+extension CompanionLinking {
+    public func pingPairing(_ credential: PairedMacCredential?) {}
+}
+
+extension MacUnlockTransport {
+    public func applyPairedCredential(_ credential: PairedMacCredential?) {}
+    public func beginPairing(with code: PairingCode) {}
+    public func cancelPairing() {}
 }
 
 /// Companion walking / APT / unlock flow.

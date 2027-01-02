@@ -130,8 +130,9 @@ extension SitBreakBLEProtocol {
         return Int(u16(data, 1))
     }
 
-    public enum CodecError: Error {
+    public enum CodecError: Error, Equatable {
         case malformed
+        case replayed
     }
 
     private static func wire(_ phase: SitBreakPhase) -> UInt8 {

@@ -63,8 +63,19 @@ extension MacUnlockClient {
             }
             return
         }
+        guard credential != nil else { return }
+        guard challengeNonce != nil else {
+            if let challengeCharacteristic {
+                peripheral.readValue(for: challengeCharacteristic)
+            }
+            return
+        }
         guard let next = writes.beginNext() else { return }
-        peripheral.writeValue(next.payload, for: unlockCharacteristic, type: .withResponse)
+        guard let sealed = sealedCommand(next.payload) else {
+            writes.abandonInFlight()
+            return
+        }
+        peripheral.writeValue(sealed, for: unlockCharacteristic, type: .withResponse)
         startWriteTimeout()
     }
 

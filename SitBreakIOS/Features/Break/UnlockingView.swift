@@ -37,6 +37,8 @@ struct UnlockingView: View {
         case .bluetoothOff: "Bluetooth is off. Still counting."
         case .bluetoothDenied: "Bluetooth is blocked. Still counting."
         case .offline: "Mac disconnected. Still counting."
+        case .unpaired: CompanionPairingCopy.unpaired
+        case .needsUpdate: CompanionPairingCopy.updateAll
         case .online, .searching: "The unlock will send when you’re close."
         }
     }

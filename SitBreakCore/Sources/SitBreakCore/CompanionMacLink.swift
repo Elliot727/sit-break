@@ -5,7 +5,8 @@ public enum CompanionMacLink {
         let inBreak = phase == .walking || phase == .aptReset || phase == .sending
         guard inBreak else { return connectionLabel }
         switch connectionLabel {
-        case "Mac connected", "Unlock sent", "Connecting…", "Bluetooth off", "Bluetooth access denied", "Unlock not sent":
+        case "Mac connected", "Unlock sent", "Connecting…", "Bluetooth off", "Bluetooth access denied", "Unlock not sent",
+             CompanionPairingCopy.unpaired, CompanionPairingCopy.updateAll:
             return connectionLabel
         default:
             return "Mac disconnected. Still counting."

@@ -63,6 +63,15 @@ enum WatchConnectivityClient {
         if let walkOwner = message.walkOwner {
             payload["walkOwner"] = walkOwner.rawValue
         }
+        if let pairedMacID = message.pairedMacID {
+            payload["pairedMacID"] = pairedMacID
+        }
+        if let pairedSecret = message.pairedSecret {
+            payload["pairedSecret"] = pairedSecret
+        }
+        if let pairedEpoch = message.pairedEpoch {
+            payload["pairedEpoch"] = pairedEpoch
+        }
         return payload
     }
 
@@ -125,14 +134,20 @@ enum WatchConnectivityPayload {
         count: Int,
         breakID: Int,
         sentAt: Double,
-        walkOwner: WalkOwner?
+        walkOwner: WalkOwner?,
+        pairedMacID: String?,
+        pairedSecret: String?,
+        pairedEpoch: Int?
     ) {
         (
             raw["event"] as? String,
             raw["count"] as? Int ?? 0,
             raw["breakID"] as? Int ?? 0,
             raw["sentAt"] as? Double ?? 0,
-            WalkOwner(rawValue: raw["walkOwner"] as? String ?? "")
+            WalkOwner(rawValue: raw["walkOwner"] as? String ?? ""),
+            raw["pairedMacID"] as? String,
+            raw["pairedSecret"] as? String,
+            raw["pairedEpoch"] as? Int
         )
     }
 }

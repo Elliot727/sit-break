@@ -66,8 +66,8 @@ extension MacUnlockClient: CBCentralManagerDelegate {
                 self.sleep()
                 return
             }
-            if self.state != .unlocked {
-                self.state = .outOfRange
+            if self.state != .unlocked, self.state != .versionMismatch {
+                self.state = self.wantsMacLink ? .outOfRange : .unpaired
             }
             if self.keepAliveEnabled || self.writes.hasPending {
                 self.startCentralAndScan(timeout: 10)

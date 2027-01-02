@@ -32,6 +32,9 @@ final class AppModel {
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
+    /// Six-digit code while pairing mode is open. Nil otherwise.
+    private(set) var pairingCode: String?
+    private(set) var pairingSecondsRemaining = 0
     /// True after the centered intro is dismissed. Linking a device does not set this.
     private(set) var introDismissed = false
     var menuSymbol: String { menuBar.symbol }
@@ -65,6 +68,8 @@ final class AppModel {
     var isBreakActive: Bool {
         phase == .activeBreak
     }
+
+    var isPairing: Bool { pairingCode != nil }
 
     var formattedCountdown: String { countdownText }
 
@@ -166,6 +171,16 @@ final class AppModel {
         startClock()
     }
 
+    func pairADevice() {
+        peripheral.beginPairing()
+        refreshPairing()
+    }
+
+    func forgetPairedDevices() {
+        peripheral.forgetPairedDevices()
+        refreshPairing()
+    }
+
     func dismissCompanionIntro() {
         introDismissed = true
         UserDefaults.standard.set(true, forKey: Self.introDismissedKey)
@@ -232,6 +247,7 @@ final class AppModel {
     }
 
     private func tick() {
+        refreshPairing()
         sitClock.advance(
             manualPaused: manualPaused,
             settings: settings,
@@ -289,6 +305,12 @@ final class AppModel {
         guard let next = broadcast.applying(payload, to: settings) else { return }
         settings = next
         publish()
+    }
+
+    private func refreshPairing() {
+        let presentation = peripheral.pairingPresentation(now: Date())
+        pairingCode = presentation.codeDisplay
+        pairingSecondsRemaining = presentation.remainingSeconds
     }
 
     private func recordOutcomeIfNeeded() {

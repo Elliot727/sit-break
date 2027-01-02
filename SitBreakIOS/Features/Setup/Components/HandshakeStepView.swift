@@ -9,7 +9,7 @@ struct HandshakeStepView: View {
         OnboardingPage(
             title: "Open the app\non your Mac",
             unit: unit,
-            hint: "The two will find each other.",
+            hint: "Pair in Settings with the code from your Mac.",
             buttonTitle: "Done",
             hero: {
                 HandshakeMark(linked: session.isConnected)
@@ -30,6 +30,8 @@ struct HandshakeStepView: View {
         case .online: return "Mac linked"
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
+        case .unpaired: return CompanionPairingCopy.unpaired
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .searching, .offline: return "Looking for your Mac"
         }
     }

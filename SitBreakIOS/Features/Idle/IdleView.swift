@@ -73,6 +73,8 @@ struct IdleView: View {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
+        case .unpaired: return CompanionPairingCopy.unpaired
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Waiting for your Mac"
         }
     }
@@ -84,6 +86,8 @@ struct IdleView: View {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
+        case .unpaired: return CompanionPairingCopy.unpaired
+        case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Mac disconnected"
         }
     }
@@ -97,6 +101,8 @@ struct IdleView: View {
         case .bluetoothOff: return "Turn it on to reach your Mac."
         case .bluetoothDenied: return "Allow Bluetooth in Settings."
         case .searching: return "Keep your iPhone nearby."
+        case .unpaired: return "Enter the code from your Mac in Settings."
+        case .needsUpdate: return "Install the same version on Mac, iPhone, and Watch."
         case .online, .offline: return "Steps still counting."
         }
     }

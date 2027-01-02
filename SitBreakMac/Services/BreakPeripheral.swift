@@ -19,18 +19,26 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     private var manager: CBPeripheralManager!
     private var unlockCharacteristic: CBMutableCharacteristic?
     private var statusCharacteristic: CBMutableCharacteristic?
+    private var identityCharacteristic: CBMutableCharacteristic?
+    private var challengeCharacteristic: CBMutableCharacteristic?
+    private var pairingCharacteristic: CBMutableCharacteristic?
     private var serviceReady = false
     private var lastStatus = Data()
     private var statusNeedsPush = false
     private let log = Logger(subsystem: "com.madebyelliot.SitBreak", category: "ble")
     /// CoreBluetooth write callbacks are `nonisolated`. The ATT response uses this
     /// snapshot so `CBATTRequest` never leaves the callback.
-    nonisolated private let writePolicy = OSAllocatedUnfairLock(initialState: MacBLEWritePolicy())
-    nonisolated private let statusBytes = OSAllocatedUnfairLock(initialState: Data())
+    nonisolated let writePolicy = OSAllocatedUnfairLock(initialState: MacBLEWritePolicy())
+    nonisolated let statusBytes = OSAllocatedUnfairLock(initialState: Data())
+    nonisolated let auth = OSAllocatedUnfairLock(
+        initialState: PeripheralAuthState(macID: UUID(), secret: Data(), secretEpoch: 1)
+    )
 
     @MainActor
     override init() {
         super.init()
+        let record = MacIdentityStore.loadOrCreate()
+        auth.withLock { $0.apply(record) }
         manager = CBPeripheralManager(delegate: self, queue: .main)
     }
 
@@ -46,6 +54,28 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
 
     func noteWritePolicy(_ policy: MacBLEWritePolicy) {
         writePolicy.withLock { $0 = policy }
+    }
+
+    func beginPairing() {
+        let code = PairingCode.random()
+        auth.withLock { state in
+            state.pairing.begin(code: code, now: Date())
+        }
+        log.info("Pairing window opened")
+    }
+
+    func forgetPairedDevices() {
+        let current = auth.withLock { MacIdentityRecord(macID: $0.macID, secret: $0.secret, secretEpoch: $0.secretEpoch) }
+        let rotated = MacIdentityStore.rotateSecret(current)
+        auth.withLock { $0.apply(rotated) }
+        log.info("Paired devices forgotten")
+    }
+
+    func pairingPresentation(now: Date) -> MacPairingPresentation {
+        auth.withLock { state in
+            state.pairing.refresh(now: now)
+            return state.presentation(now: now)
+        }
     }
 
     nonisolated func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
@@ -79,6 +109,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         didUnsubscribeFrom characteristic: CBCharacteristic
     ) {
         let id = central.identifier
+        auth.withLock { $0.drop(id) }
         Task { @MainActor in
             self.notePhoneLink(id, subscribed: false)
         }
@@ -95,68 +126,20 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         var events: [MacBLEWriteEvent] = []
         for request in requests {
-            guard request.characteristic.uuid == CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID) else {
-                peripheral.respond(to: request, withResult: .requestNotSupported)
-                continue
-            }
-            let data = request.value ?? Data()
-            guard let kind = data.first, let packet = SitBreakBLEProtocol.Kind(rawValue: kind) else {
-                peripheral.respond(to: request, withResult: .requestNotSupported)
-                continue
-            }
-            switch packet {
-            case .unlock:
-                if let payload = try? SitBreakBLEProtocol.decodeUnlock(data) {
-                    let accepted = writePolicy.withLock { $0.acceptsUnlock(payload) }
-                    peripheral.respond(to: request, withResult: accepted ? .success : .unlikelyError)
-                    events.append(.unlock(payload))
-                } else {
-                    peripheral.respond(to: request, withResult: .unlikelyError)
-                }
-            case .config:
-                if let payload = try? SitBreakBLEProtocol.decodeConfig(data) {
-                    peripheral.respond(to: request, withResult: .success)
-                    events.append(.config(payload))
-                } else {
-                    peripheral.respond(to: request, withResult: .unlikelyError)
-                }
-            case .start:
-                if (try? SitBreakBLEProtocol.decodeStart(data)) != nil {
-                    peripheral.respond(to: request, withResult: .success)
-                    events.append(.start)
-                } else {
-                    peripheral.respond(to: request, withResult: .unlikelyError)
-                }
-            case .end:
-                if (try? SitBreakBLEProtocol.decodeEnd(data)) != nil {
-                    peripheral.respond(to: request, withResult: .success)
-                    events.append(.end)
-                } else {
-                    peripheral.respond(to: request, withResult: .unlikelyError)
-                }
-            case .steps:
-                if let count = try? SitBreakBLEProtocol.decodeSteps(data) {
-                    peripheral.respond(to: request, withResult: .success)
-                    events.append(.steps(count))
-                } else {
-                    peripheral.respond(to: request, withResult: .unlikelyError)
-                }
-            case .status:
-                peripheral.respond(to: request, withResult: .requestNotSupported)
+            let result = handleWrite(request, on: peripheral)
+            if let event = result {
+                events.append(event)
             }
         }
-        Task { @MainActor in
-            self.dispatch(events)
+        if !events.isEmpty {
+            Task { @MainActor in
+                self.dispatch(events)
+            }
         }
     }
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
-        if request.characteristic.uuid == CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID) {
-            request.value = statusBytes.withLock { $0 }
-            peripheral.respond(to: request, withResult: .success)
-        } else {
-            peripheral.respond(to: request, withResult: .requestNotSupported)
-        }
+        handleRead(request, on: peripheral)
     }
 
     private func dispatch(_ events: [MacBLEWriteEvent]) {
@@ -239,19 +222,40 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             value: nil,
             permissions: [.readable]
         )
+        let identity = CBMutableCharacteristic(
+            type: CBUUID(nsuuid: SitBreakBLEProtocol.identityCharacteristicUUID),
+            properties: [.read],
+            value: nil,
+            permissions: [.readable]
+        )
+        let challenge = CBMutableCharacteristic(
+            type: CBUUID(nsuuid: SitBreakBLEProtocol.challengeCharacteristicUUID),
+            properties: [.read],
+            value: nil,
+            permissions: [.readable]
+        )
+        let pairing = CBMutableCharacteristic(
+            type: CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID),
+            properties: [.write, .read],
+            value: nil,
+            permissions: [.writeable, .readable]
+        )
         unlockCharacteristic = unlock
         statusCharacteristic = status
+        identityCharacteristic = identity
+        challengeCharacteristic = challenge
+        pairingCharacteristic = pairing
 
         let service = CBMutableService(
             type: CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID),
             primary: true
         )
-        service.characteristics = [unlock, status]
+        service.characteristics = [unlock, status, identity, challenge, pairing]
         manager.add(service)
     }
 
     /// Service UUID only. A local name plus a 128-bit UUID overflows the 31-byte advert
-    /// and iOS then never sees the service it is scanning for.
+    /// and iOS then never sees the service it is scanning for. Mac ID lives on identity.
     private func startAdvertisingIfReady() {
         guard serviceReady, manager.state == .poweredOn, !manager.isAdvertising else { return }
         manager.startAdvertising([
@@ -267,7 +271,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     }
 }
 
-private enum MacBLEWriteEvent: Sendable {
+enum MacBLEWriteEvent: Sendable {
     case unlock(SitBreakBLEProtocol.UnlockPayload)
     case config(SitBreakBLEProtocol.ConfigPayload)
     case start

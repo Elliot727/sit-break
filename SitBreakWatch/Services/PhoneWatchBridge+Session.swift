@@ -64,6 +64,11 @@ extension PhoneWatchBridge {
     /// Arms the watch's own notification from the phone's latest sit state.
     /// A start older than 20 minutes is ignored so a stale context does not alert late.
     func applyContext(_ context: WatchBreakContext) {
+        applyPairing(
+            pairedMacID: context.pairedMacID,
+            pairedSecret: context.pairedSecret,
+            pairedEpoch: context.pairedEpoch
+        )
         let event = context.event
         let breakID = context.breakID
         let stepTarget = context.stepTarget ?? session.settings.stepTarget
@@ -99,6 +104,12 @@ extension PhoneWatchBridge {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         let parsed = WatchConnectivityPayload.parsed(message)
         Task { @MainActor in
+            self.applyPairing(
+                pairedMacID: parsed.pairedMacID,
+                pairedSecret: parsed.pairedSecret,
+                pairedEpoch: parsed.pairedEpoch
+            )
+            if parsed.event == "pair" || parsed.event == "unpair" { return }
             guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
             self.handle(
                 event: parsed.event,
@@ -112,6 +123,12 @@ extension PhoneWatchBridge {
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         let parsed = WatchConnectivityPayload.parsed(userInfo)
         Task { @MainActor in
+            self.applyPairing(
+                pairedMacID: parsed.pairedMacID,
+                pairedSecret: parsed.pairedSecret,
+                pairedEpoch: parsed.pairedEpoch
+            )
+            if parsed.event == "pair" || parsed.event == "unpair" { return }
             guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
             self.handle(
                 event: parsed.event,
@@ -120,5 +137,21 @@ extension PhoneWatchBridge {
                 walkOwner: parsed.walkOwner
             )
         }
+    }
+
+    func applyPairing(pairedMacID: String?, pairedSecret: String?, pairedEpoch: Int?) {
+        guard let pairedMacID else { return }
+        if pairedMacID.isEmpty {
+            session.applyPairedCredentialFromPhone(nil, clears: true)
+            return
+        }
+        let message = CompanionWireMessage(
+            event: "pair",
+            breakID: 0,
+            pairedMacID: pairedMacID,
+            pairedSecret: pairedSecret,
+            pairedEpoch: pairedEpoch
+        )
+        session.applyPairedCredentialFromPhone(message.pairedCredential, clears: false)
     }
 }

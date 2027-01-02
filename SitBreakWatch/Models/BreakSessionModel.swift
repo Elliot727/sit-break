@@ -130,6 +130,16 @@ final class BreakSessionModel {
                 self?.syncBLE()
             }
         }
+        ble.onPaired = { [weak self] credential in
+            Task { @MainActor in
+                self?.storePairedCredential(credential)
+            }
+        }
+        if let stored = PairingCredentialStore.load() {
+            ble.applyPairedCredential(stored)
+        } else {
+            ble.applyPairedCredential(nil)
+        }
         notifier.requestPermission()
         syncBLE()
         let today = dayLog.today()
@@ -140,6 +150,21 @@ final class BreakSessionModel {
     func attachCompanion(_ link: any CompanionLinking) {
         companion = link
         link.activate()
+    }
+
+    func storePairedCredential(_ credential: PairedMacCredential?) {
+        PairingCredentialStore.save(credential)
+        ble.applyPairedCredential(credential)
+    }
+
+    func applyPairedCredentialFromPhone(_ credential: PairedMacCredential?, clears: Bool) {
+        if clears {
+            storePairedCredential(nil)
+            return
+        }
+        if let credential {
+            storePairedCredential(credential)
+        }
     }
 
     func setPostureResetEnabled(_ enabled: Bool) {
