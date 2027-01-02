@@ -64,7 +64,12 @@ struct IdleView: View {
         return min(1, max(0, Double(remaining) / Double(total)))
     }
 
+    private var livePairingNotice: String? {
+        CompanionPairingCopy.visibleNotice(session.pairingMessage)
+    }
+
     private var caption: String {
+        if let livePairingNotice { return livePairingNotice }
         if session.microphoneInUse { return "Paused" }
         if session.macStatus?.hasPrefix("Paused") == true { return "Paused" }
         if let remaining = remainingSeconds { return PhoneClock.breakAt(remaining: remaining) }
@@ -80,6 +85,7 @@ struct IdleView: View {
     }
 
     private var panelTitle: String {
+        if let livePairingNotice { return livePairingNotice }
         if session.microphoneInUse { return "Microphone in use" }
         if session.isConnected || remainingSeconds != nil { return "Next break" }
         switch presence {
@@ -93,6 +99,7 @@ struct IdleView: View {
     }
 
     private var panelSubtitle: String {
+        if livePairingNotice != nil { return "The number must match your Mac." }
         if session.microphoneInUse { return "Resumes when the mic is free." }
         if session.isConnected || remainingSeconds != nil {
             return "Steps to unlock: \(session.settings.stepTarget)"

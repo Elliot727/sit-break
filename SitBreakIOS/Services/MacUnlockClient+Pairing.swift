@@ -67,7 +67,7 @@ extension MacUnlockClient {
         case .wrongMac:
             rejectCurrentPeripheral(keepSkipping: true)
         case .notPairing:
-            rejectCurrentPeripheral(keepSkipping: false)
+            scheduleIdentityReread()
         case .unpaired:
             let hadCredential = credential != nil
             credential = nil
@@ -129,7 +129,6 @@ extension MacUnlockClient {
             return
         }
         if PairingProof.isPending(data) {
-            onPairingCheck?(CompanionPairingCopy.waitingForApproval)
             return
         }
         if let offer = try? PairingProof.decodeOffer(data) {
@@ -172,7 +171,7 @@ extension MacUnlockClient {
                 return
             }
             onPairingFailed?(CompanionPairingCopy.failed)
-            rejectCurrentPeripheral(keepSkipping: true)
+            rejectCurrentPeripheral(keepSkipping: false)
             return
         }
         pairingPollTask?.cancel()
@@ -197,7 +196,7 @@ extension MacUnlockClient {
         protectedReadAttempts += 1
         guard bonding, protectedReadAttempts <= 8 else {
             onPairingFailed?(CompanionPairingCopy.failed)
-            rejectCurrentPeripheral(keepSkipping: true)
+            rejectCurrentPeripheral(keepSkipping: false)
             return
         }
         Task { @MainActor in
@@ -265,7 +264,7 @@ extension MacUnlockClient {
             protectedReadAttempts += 1
             guard protectedReadAttempts <= 8 else {
                 onPairingFailed?(CompanionPairingCopy.failed)
-                rejectCurrentPeripheral(keepSkipping: true)
+                rejectCurrentPeripheral(keepSkipping: false)
                 return
             }
             Task { @MainActor in
@@ -365,7 +364,24 @@ extension MacUnlockClient {
         }
     }
 
+    func scheduleIdentityReread() {
+        identityRereadTask?.cancel()
+        identityRereadTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, self.wantsPairing, self.credential == nil, self.pairingStage == nil else { return }
+            guard let peripheral = self.peripheral, peripheral.state == .connected, let identityCharacteristic else {
+                if self.wantsMacLink {
+                    self.startCentralAndScan(timeout: 10)
+                }
+                return
+            }
+            peripheral.readValue(for: identityCharacteristic)
+        }
+    }
+
     private func clearHandshake() {
+        identityRereadTask?.cancel()
+        identityRereadTask = nil
         pairingPollTask?.cancel()
         pairingPollTask = nil
         pairingPrivateKeyRaw = nil

@@ -14,7 +14,11 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     var onSteps: ((Int) -> Void)?
     var onRadioChange: ((String?) -> Void)?
     var onPhoneLink: ((Bool) -> Void)?
-    private var linkedCentrals: Set<UUID> = []
+    /// Subscribed right now. A subscribe alone is not pairing.
+    private var subscribedCentrals: Set<UUID> = []
+    /// Centrals that received the key, or later proved they still have it.
+    private var provenCentrals: Set<UUID> = []
+    private static let provenCentralsKey = "sitbreak.mac.provenCentrals"
 
     private var manager: CBPeripheralManager!
     private var unlockCharacteristic: CBMutableCharacteristic?
@@ -25,7 +29,6 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     private var serviceReady = false
     private var lastStatus = Data()
     private var statusNeedsPush = false
-    private var pairingAlertPresented = false
     private let log = Logger(subsystem: "com.madebyelliot.SitBreak", category: "ble")
     /// CoreBluetooth write callbacks are `nonisolated`. The ATT response uses this
     /// snapshot so `CBATTRequest` never leaves the callback.
@@ -40,6 +43,8 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         super.init()
         let record = MacIdentityStore.loadOrCreate()
         auth.withLock { $0.apply(record) }
+        let stored = UserDefaults.standard.stringArray(forKey: Self.provenCentralsKey) ?? []
+        provenCentrals = Set(stored.compactMap(UUID.init(uuidString:)))
         manager = CBPeripheralManager(delegate: self, queue: .main)
     }
 
@@ -68,11 +73,39 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         let current = auth.withLock { MacIdentityRecord(macID: $0.macID, secret: $0.secret, secretEpoch: $0.secretEpoch) }
         let rotated = MacIdentityStore.rotateSecret(current)
         auth.withLock { $0.apply(rotated) }
+        provenCentrals.removeAll()
+        UserDefaults.standard.removeObject(forKey: Self.provenCentralsKey)
+        publishPhoneLink()
         log.info("Paired devices forgotten")
     }
 
     func pairingPresentation(now: Date) -> MacPairingPresentation {
         auth.withLock { $0.presentation(now: now) }
+    }
+
+    func decidePendingPairing(allowed: Bool) {
+        let proven = auth.withLock { state -> UUID? in
+            guard let central = state.pairing.pendingApproval?.central else { return nil }
+            if allowed {
+                state.allowPairing(central: central, now: Date())
+                return central
+            }
+            state.denyPairing(central: central, now: Date())
+            return nil
+        }
+        if let proven {
+            noteProven(proven)
+        }
+    }
+
+    func cancelPairingWindow() {
+        auth.withLock { state in
+            if let central = state.pairing.pendingApproval?.central {
+                state.denyPairing(central: central, now: Date())
+            }
+            state.pairing.cancel()
+        }
+        log.info("Pairing window closed")
     }
 
     func recoverAfterWake() {
@@ -105,7 +138,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     ) {
         let id = central.identifier
         Task { @MainActor in
-            self.notePhoneLink(id, subscribed: true)
+            self.noteSubscribed(id, on: true)
             self.pushStatus()
         }
     }
@@ -118,7 +151,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         let id = central.identifier
         auth.withLock { $0.drop(id) }
         Task { @MainActor in
-            self.notePhoneLink(id, subscribed: false)
+            self.noteSubscribed(id, on: false)
         }
     }
 
@@ -178,13 +211,27 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
         pushStatus()
     }
 
-    private func notePhoneLink(_ central: UUID, subscribed: Bool) {
-        if subscribed {
-            linkedCentrals.insert(central)
+    private func noteSubscribed(_ central: UUID, on: Bool) {
+        if on {
+            subscribedCentrals.insert(central)
         } else {
-            linkedCentrals.remove(central)
+            subscribedCentrals.remove(central)
         }
-        onPhoneLink?(!linkedCentrals.isEmpty)
+        publishPhoneLink()
+    }
+
+    /// The key was handed over, or a later command proved this device still has it.
+    func noteProven(_ central: UUID) {
+        guard provenCentrals.insert(central).inserted else {
+            publishPhoneLink()
+            return
+        }
+        UserDefaults.standard.set(provenCentrals.map(\.uuidString), forKey: Self.provenCentralsKey)
+        publishPhoneLink()
+    }
+
+    private func publishPhoneLink() {
+        onPhoneLink?(!subscribedCentrals.isDisjoint(with: provenCentrals))
     }
 
     private func handleManagerState() {
@@ -194,7 +241,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             rebuildService()
         } else {
             serviceReady = false
-            linkedCentrals.removeAll()
+            subscribedCentrals.removeAll()
             onPhoneLink?(false)
             if manager.isAdvertising {
                 manager.stopAdvertising()
@@ -245,7 +292,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             type: CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID),
             properties: [.write, .read],
             value: nil,
-            permissions: [.readable, .readEncryptionRequired, .writeable, .writeEncryptionRequired]
+            permissions: [.readable, .writeable]
         )
         unlockCharacteristic = unlock
         statusCharacteristic = status

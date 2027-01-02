@@ -73,6 +73,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var pairingMacNonce: Data?
     var pairingStage: PairingWriteStage?
     var pairingPollTask: Task<Void, Never>?
+    var identityRereadTask: Task<Void, Never>?
     var challengeNonce: Data?
     var writeCounter: UInt32 = 0
     var skippedPeripheralIDs: Set<UUID> = []

@@ -79,7 +79,8 @@ struct PairingSessionTests {
         #expect(!session.canSeal(phone))
         #expect(session.allow(central: phone, now: now) == .sealedAllowed)
         #expect(session.canSeal(phone))
-        #expect(session.takeApproval(phone))
+        let taken = session.takeApproval(phone)
+        #expect(taken)
         #expect(!session.canSeal(phone))
         #expect(session.isListening)
     }
@@ -205,7 +206,8 @@ struct PairingSessionTests {
                 now: late
             ) == .expired
         )
-        #expect(!session.refresh(now: late))
+        let stillOpen = session.refresh(now: late)
+        #expect(!stillOpen)
     }
 
     @Test func stillAcceptsJustBeforeExpiry() {
@@ -292,7 +294,8 @@ struct PairingSessionTests {
         let first = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
         let grind = PairingCommitment.make(publicKey: Data(repeating: 8, count: 32), nonce: phoneNonce)
         #expect(session.noteCommit(central: phone, commitment: first, now: now) == .committed)
-        #expect(session.noteMacOffered(central: phone, now: now))
+        let offered = session.noteMacOffered(central: phone, now: now)
+        #expect(offered)
         #expect(session.noteCommit(central: phone, commitment: grind, now: now) == .rejected)
         #expect(session.commitments[phone] == first)
         #expect(session.noteCommit(central: phone, commitment: first, now: now) == .committed)
@@ -310,7 +313,8 @@ struct PairingSessionTests {
     @Test func macDoesNotOfferBeforeCommit() {
         var session = PairingSession()
         session.begin(now: now)
-        #expect(!session.noteMacOffered(central: phone, now: now))
+        let offered = session.noteMacOffered(central: phone, now: now)
+        #expect(!offered)
         #expect(session.offered.isEmpty)
     }
 
@@ -319,7 +323,8 @@ struct PairingSessionTests {
         session.begin(now: now)
         let commitment = PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce)
         _ = session.noteCommit(central: phone, commitment: commitment, now: now)
-        #expect(session.noteMacOffered(central: phone, now: now))
+        let offered = session.noteMacOffered(central: phone, now: now)
+        #expect(offered)
         #expect(
             session.noteReveal(
                 central: phone,

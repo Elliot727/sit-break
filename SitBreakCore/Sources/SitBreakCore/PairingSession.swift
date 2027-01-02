@@ -236,10 +236,13 @@ public struct PairingSession: Equatable, Sendable {
 public struct MacPairingPresentation: Equatable, Sendable {
     public var remainingSeconds: Int
     public var isPairing: Bool
+    /// Six-digit check the Mac is showing. Nil until a phone or Watch is waiting for Allow.
+    public var checkCode: String?
 
-    public init(remainingSeconds: Int = 0, isPairing: Bool = false) {
+    public init(remainingSeconds: Int = 0, isPairing: Bool = false, checkCode: String? = nil) {
         self.remainingSeconds = remainingSeconds
         self.isPairing = isPairing
+        self.checkCode = checkCode
     }
 
     public static func from(_ session: PairingSession, now: Date) -> MacPairingPresentation {
@@ -247,7 +250,8 @@ public struct MacPairingPresentation: Equatable, Sendable {
         let pairing = session.refresh(now: now)
         return MacPairingPresentation(
             remainingSeconds: session.remainingSeconds(now: now),
-            isPairing: pairing
+            isPairing: pairing,
+            checkCode: session.pendingApproval?.sas.display
         )
     }
 }

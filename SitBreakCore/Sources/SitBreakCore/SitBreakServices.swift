@@ -42,6 +42,10 @@ public protocol BreakAdvertising: AnyObject {
     func beginPairing()
     func forgetPairedDevices()
     func pairingPresentation(now: Date) -> MacPairingPresentation
+    /// Allow or deny the device currently showing a check number.
+    func decidePendingPairing(allowed: Bool)
+    /// Close the pairing window and reject a device that is waiting.
+    func cancelPairingWindow()
     /// Restart advertising after system or display wake. GATT often looks up while dead.
     func recoverAfterWake()
 }
@@ -149,6 +153,8 @@ extension BreakAdvertising {
     public func beginPairing() {}
     public func forgetPairedDevices() {}
     public func pairingPresentation(now: Date) -> MacPairingPresentation { MacPairingPresentation() }
+    public func decidePendingPairing(allowed: Bool) {}
+    public func cancelPairingWindow() {}
     public func recoverAfterWake() {}
 }
 

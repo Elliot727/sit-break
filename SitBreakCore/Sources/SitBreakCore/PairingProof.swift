@@ -23,7 +23,7 @@ public enum PairingProof {
         guard data.count == commitLength, data[0] == commitPrefix else {
             throw SitBreakBLEProtocol.CodecError.malformed
         }
-        return data.dropFirst()
+        return Data(data.dropFirst())
     }
 
     public static func encodeReveal(publicKey: Data, nonce: Data) -> Data {
@@ -72,7 +72,7 @@ public enum PairingProof {
         guard data.count > 1, data[0] == sealedPrefix else {
             throw SitBreakBLEProtocol.CodecError.malformed
         }
-        return data.dropFirst()
+        return Data(data.dropFirst())
     }
 
     public static func encodeDenied() -> Data {

@@ -36,6 +36,9 @@ struct IdleView: View {
     }
 
     private var caption: String {
+        if let notice = CompanionPairingCopy.visibleNotice(session.pairingMessage) {
+            return notice
+        }
         if session.microphoneInUse || session.macStatus?.hasPrefix("Paused") == true { return "Paused" }
         if remainingSeconds != nil { return WatchClock.breakAt(remaining: remainingSeconds ?? 0) }
         if session.isConnected { return "Not sitting yet" }

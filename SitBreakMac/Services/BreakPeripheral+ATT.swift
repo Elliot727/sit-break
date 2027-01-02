@@ -12,11 +12,6 @@ extension BreakPeripheral {
             let now = Date()
             let result = auth.withLock { $0.handlePairingWrite(data, central: central, now: now) }
             peripheral.respond(to: request, withResult: result.code)
-            if let sas = result.sas {
-                Task { @MainActor in
-                    self.presentPairingApproval(central: central, sas: sas)
-                }
-            }
             return nil
         }
         guard uuid == CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID) else {
@@ -28,6 +23,9 @@ extension BreakPeripheral {
         }) else {
             peripheral.respond(to: request, withResult: .insufficientAuthentication)
             return nil
+        }
+        Task { @MainActor in
+            self.noteProven(central)
         }
         return dispatchCommand(payload, request: request, peripheral: peripheral)
     }
@@ -66,42 +64,6 @@ extension BreakPeripheral {
             return
         }
         peripheral.respond(to: request, withResult: .requestNotSupported)
-    }
-
-    func presentPairingApproval(central: UUID, sas: ShortAuthString) {
-        guard !pairingAlertPresented else { return }
-        let snapshot = auth.withLock { state -> (deadline: Date, pending: Bool)? in
-            guard let pending = state.pairing.pendingApproval,
-                  pending.central == central,
-                  pending.sas == sas,
-                  let deadline = state.pairing.windowEnd
-            else {
-                return nil
-            }
-            return (deadline, true)
-        }
-        guard let snapshot else { return }
-        pairingAlertPresented = true
-        defer { pairingAlertPresented = false }
-        let auth = self.auth
-        let allowed = MacPairingApprovalAlert.run(
-            deviceName: "Unknown device",
-            sas: sas,
-            deadline: snapshot.deadline,
-            isCancelled: { @Sendable in
-                auth.withLock { state in
-                    state.pairing.pendingApproval?.central != central
-                }
-            }
-        )
-        auth.withLock { state in
-            guard state.pairing.pendingApproval?.central == central else { return }
-            if allowed {
-                state.allowPairing(central: central, now: Date())
-            } else {
-                state.denyPairing(central: central, now: Date())
-            }
-        }
     }
 
     nonisolated private func dispatchCommand(

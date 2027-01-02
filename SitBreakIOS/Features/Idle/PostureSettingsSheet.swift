@@ -31,11 +31,15 @@ struct PostureSettingsSheet: View {
                     }
                     SettingsSectionTitle(title: "Devices")
                     SettingsCard {
-                        SettingsValueRow(title: "Mac", value: macValue)
+                        SettingsValueRow(title: "Mac", value: macValue, leadingDetail: true)
                         SettingsDivider()
                         SettingsPairingRow(session: session)
                         SettingsDivider()
-                        SettingsValueRow(title: "Apple Watch", value: session.watchCompanionStatus.settingsLabel)
+                        SettingsValueRow(
+                            title: "Apple Watch",
+                            value: session.watchCompanionStatus.settingsLabel,
+                            leadingDetail: true
+                        )
                     }
                 }
                 .padding(.horizontal, SitBreakSpace.xl)

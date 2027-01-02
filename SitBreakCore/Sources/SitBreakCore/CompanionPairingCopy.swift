@@ -16,4 +16,15 @@ public enum CompanionPairingCopy {
     public static func checkNumber(_ sas: ShortAuthString) -> String {
         "Check your Mac shows \(sas.display)"
     }
+
+    /// Copy that must be on screen while a handshake is in progress. Idle status stays put.
+    public static func visibleNotice(_ message: String) -> String? {
+        if message == waitingForApproval || message == denied || message == failed || message == expired || message == lockedOut {
+            return message
+        }
+        if message.hasPrefix("Check your Mac shows ") {
+            return message
+        }
+        return nil
+    }
 }

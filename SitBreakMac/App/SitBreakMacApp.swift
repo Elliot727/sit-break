@@ -53,6 +53,9 @@ final class MenuBarController: NSObject {
         model.onInterfaceChange = { [weak self] in
             self?.render()
         }
+        model.onOpenPairing = { [weak self] in
+            self?.presentPairingWindow()
+        }
 
         if let button = statusItem.button {
             button.target = self
@@ -73,7 +76,16 @@ final class MenuBarController: NSObject {
     }
 
     private func presentIntroIfNeeded() {
-        guard let model, model.showsCompanionIntro, introPanel == nil else { return }
+        guard let model, model.showsCompanionIntro else { return }
+        presentPairingWindow()
+    }
+
+    private func presentPairingWindow() {
+        guard let model else { return }
+        if let introPanel {
+            introPanel.makeKeyAndOrderFront(nil)
+            return
+        }
         let panel = CompanionIntroPanel(model: model) { [weak self] in
             self?.closeIntro()
         }

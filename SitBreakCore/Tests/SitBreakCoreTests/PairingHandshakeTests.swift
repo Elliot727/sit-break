@@ -152,7 +152,13 @@ struct PairingHandshakeTests {
         #expect(opened == secret)
         let commit = PairingProof.encodeCommit(PairingCommitment.make(publicKey: PairingHandshake.publicKey(phone), nonce: phoneNonce))
         #expect(commit.count == PairingProof.commitLength)
-        #expect(try PairingProof.decodeCommit(commit).count == PairingCommitment.length)
+        let decodedCommit = try PairingProof.decodeCommit(commit)
+        #expect(decodedCommit.count == PairingCommitment.length)
+        #expect(PairingCommitment.verify(
+            decodedCommit,
+            publicKey: PairingHandshake.publicKey(phone),
+            nonce: phoneNonce
+        ))
         let reveal = PairingProof.encodeReveal(publicKey: PairingHandshake.publicKey(phone), nonce: phoneNonce)
         let decodedReveal = try PairingProof.decodeReveal(reveal)
         #expect(decodedReveal.publicKey == PairingHandshake.publicKey(phone))

@@ -37,10 +37,14 @@ final class AppModel {
     /// True while a new phone or Watch may bond.
     private(set) var isPairing = false
     private(set) var pairingSecondsRemaining = 0
+    /// Check number for the device waiting on Allow. Nil while the window is only listening.
+    private(set) var pairingCode: String?
     /// True after the centered intro is dismissed. Linking a device does not set this.
     private(set) var introDismissed = false
     var menuSymbol: String { menuBar.symbol }
     var onInterfaceChange: (() -> Void)?
+    /// Opens the pairing window on a later turn. Calling it inside the menu click crashes AppKit.
+    var onOpenPairing: (() -> Void)?
     var settings: SitBreakSettings {
         didSet {
             settings.save()
@@ -171,12 +175,35 @@ final class AppModel {
     }
 
     func pairADevice() {
+        beginPairingWindow()
+        let open = onOpenPairing
+        Task { @MainActor in
+            open?()
+        }
+    }
+
+    func beginPairingWindow() {
         peripheral.beginPairing()
         refreshPairing()
     }
 
     func forgetPairedDevices() {
         peripheral.forgetPairedDevices()
+        refreshPairing()
+    }
+
+    func allowPendingPairing() {
+        peripheral.decidePendingPairing(allowed: true)
+        refreshPairing()
+    }
+
+    func denyPendingPairing() {
+        peripheral.decidePendingPairing(allowed: false)
+        refreshPairing()
+    }
+
+    func cancelPairingWindow() {
+        peripheral.cancelPairingWindow()
         refreshPairing()
     }
 
@@ -316,6 +343,7 @@ final class AppModel {
         let presentation = peripheral.pairingPresentation(now: Date())
         isPairing = presentation.isPairing
         pairingSecondsRemaining = presentation.remainingSeconds
+        pairingCode = presentation.checkCode
     }
 
     private func recordOutcomeIfNeeded() {

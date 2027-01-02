@@ -16,8 +16,9 @@ import Foundation
 /// Command writes are `payload || counter32 || HMAC-SHA256 tag[8]` and still
 /// fit the 20-byte default ATT payload (unlock is 18 bytes sealed).
 /// Pairing is commit-then-reveal plus a 6-digit SAS, then X25519 + AES-GCM
-/// after Allow, over a system Bluetooth bond (encryption required on the
-/// pairing characteristic only). Pairing records need the negotiated MTU.
+/// after Allow. The pairing characteristic is open so the check number can
+/// appear on both screens. A menu-bar Mac does not present the system bond
+/// sheet. Pairing records need the negotiated MTU.
 /// Pairing writes use kind 7. Status stays 19 bytes and never carries the secret.
 ///
 /// Every packet starts with a kind byte: status 1, start 2, unlock 3, config 4, end 5, steps 6, pair 7.
