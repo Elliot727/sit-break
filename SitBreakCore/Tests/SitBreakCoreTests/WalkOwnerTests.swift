@@ -44,11 +44,35 @@ struct WalkOwnerTests {
             WalkOwnerPolicy.considerHandover(
                 current: .watch,
                 watchCanOwn: true,
+                watchHasSignaled: true,
                 silentFor: 30,
                 macLocked: true,
                 lastKnownSteps: 40
             ) == nil
         )
+    }
+
+    @Test func installedWatchThatNeverClaimsHandsPhone() {
+        #expect(
+            WalkOwnerPolicy.considerHandover(
+                current: .watch,
+                watchCanOwn: true,
+                watchHasSignaled: false,
+                silentFor: 9,
+                macLocked: true,
+                lastKnownSteps: 0
+            ) == nil
+        )
+        let taken = WalkOwnerPolicy.considerHandover(
+            current: .watch,
+            watchCanOwn: true,
+            watchHasSignaled: false,
+            silentFor: 10,
+            macLocked: true,
+            lastKnownSteps: 12
+        )
+        #expect(taken?.owner == .phone)
+        #expect(taken?.carriedSteps == 12)
     }
 
     @Test func watchUninstalledSilenceHandsPhoneCarriedSteps() {

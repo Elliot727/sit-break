@@ -2,8 +2,7 @@ import Foundation
 import SitBreakCore
 import WatchKit
 
-/// Physical-therapy session. `start()` needs a user action; `start(at:)` can be
-/// scheduled from a BLE / WatchConnectivity walk so the wrist-down clock still runs.
+/// Physical-therapy session. It keeps running for up to an hour with the wrist down.
 @MainActor
 final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegate, ExtendedRuntimeRunning {
     private var session: WKExtendedRuntimeSession?
@@ -19,28 +18,16 @@ final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegat
     }
 
     func startFromUserAction() {
-        launch(immediate: true)
-    }
-
-    func startInBackground() {
-        launch(immediate: false)
+        invalidate()
+        let session = WKExtendedRuntimeSession()
+        session.delegate = self
+        self.session = session
+        session.start()
     }
 
     func invalidate() {
         session?.invalidate()
         session = nil
-    }
-
-    private func launch(immediate: Bool) {
-        invalidate()
-        let session = WKExtendedRuntimeSession()
-        session.delegate = self
-        self.session = session
-        if immediate {
-            session.start()
-        } else {
-            session.start(at: Date().addingTimeInterval(1))
-        }
     }
 
     nonisolated func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
@@ -61,7 +48,6 @@ final class ExtendedRuntimeController: NSObject, WKExtendedRuntimeSessionDelegat
             // A late callback from the session we just replaced must not drop the new one.
             guard let session = self.session, ObjectIdentifier(session) == invalidated else { return }
             self.session = nil
-            self.onExpired?()
         }
     }
 }

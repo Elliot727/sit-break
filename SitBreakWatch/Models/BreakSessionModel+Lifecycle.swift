@@ -8,7 +8,7 @@ extension BreakSessionModel {
             self?.keepRuntimeAlive()
         }
         guard !runtime.isRunning else { return }
-        runtime.startInBackground()
+        runtime.startFromUserAction()
     }
 
     func retryUnlock() {

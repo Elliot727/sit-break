@@ -103,19 +103,24 @@ public enum WalkOwnerPolicy {
         WalkOwnerDecision(owner: .watch, carriedSteps: max(0, lastKnownSteps))
     }
 
-    /// Phone takes over after the Watch is silent while the Mac is still locked,
-    /// but only when there is no paired installed Watch. Wrist-down walks are
-    /// unreachable over WCSession; stealing would freeze the Watch mid-count.
+    /// Phone takes over while the Mac is still locked when:
+    /// - a paired installed Watch never claimed or sent progress within the
+    ///   silence window (Watch off, dead, or app not running), or
+    /// - there is no paired installed Watch and the Watch owner went silent.
+    /// After a Watch claim or progress, later WatchConnectivity silence does
+    /// not steal — the Watch still owns even if the phone is locked in a pocket.
     public static func considerHandover(
         current: WalkOwner,
         watchCanOwn: Bool = false,
+        watchHasSignaled: Bool = false,
         silentFor: TimeInterval,
         macLocked: Bool,
         lastKnownSteps: Int,
         silenceLimit: TimeInterval = handoverSilence
     ) -> WalkOwnerDecision? {
-        guard current == .watch, !watchCanOwn else { return nil }
+        guard current == .watch else { return nil }
         guard macLocked, silentFor >= silenceLimit else { return nil }
+        if watchCanOwn, watchHasSignaled { return nil }
         return WalkOwnerDecision(owner: .phone, carriedSteps: max(0, lastKnownSteps))
     }
 

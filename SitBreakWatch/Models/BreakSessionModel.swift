@@ -102,7 +102,7 @@ final class BreakSessionModel {
     ) {
         let ble = ble ?? MacUnlockClient()
         let stepCounter = stepCounter ?? PedometerStepCounter()
-        let runtime = runtime ?? WatchWalkRuntime()
+        let runtime = runtime ?? ExtendedRuntimeController()
         let notifier = notifier ?? WatchBreakNotifier()
         self.ble = ble
         self.stepCounter = stepCounter

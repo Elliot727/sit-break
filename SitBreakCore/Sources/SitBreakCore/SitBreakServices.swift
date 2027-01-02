@@ -114,15 +114,7 @@ public protocol ExtendedRuntimeRunning: AnyObject {
     var onExpired: (() -> Void)? { get set }
     var isRunning: Bool { get }
     func startFromUserAction()
-    /// Starts (or schedules) a session without a button tap — BLE / WC remote walk.
-    func startInBackground()
     func invalidate()
-}
-
-extension ExtendedRuntimeRunning {
-    public func startInBackground() {
-        startFromUserAction()
-    }
 }
 
 extension BreakAdvertising {

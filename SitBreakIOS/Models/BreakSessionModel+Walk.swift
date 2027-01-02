@@ -19,6 +19,7 @@ extension BreakSessionModel {
         guard canStartBreak else { return }
         hapticPlayed = false
         aptResetCompleted = false
+        watchHasSignaledThisBreak = declaredOwner == .watch
         walkDecision = WalkOwnerDecision(
             owner: WalkOwnerPolicy.startFromPeer(
                 device: .phone,
@@ -73,6 +74,7 @@ extension BreakSessionModel {
         let adopted = BreakWalkMerge.adopt(carried: carriedSteps, liveSteps: liveSteps)
         carriedSteps = adopted.carried
         lastWatchProgressAt = Date()
+        watchHasSignaledThisBreak = true
         guard phase == .walking else { return }
         applyTotal(adopted.remote, broadcast: false)
     }
@@ -135,6 +137,10 @@ extension BreakSessionModel {
     }
 
     func notePeerOwner(_ owner: WalkOwner) {
+        if owner == .watch {
+            watchHasSignaledThisBreak = true
+            lastWatchProgressAt = Date()
+        }
         let next = WalkOwnerPolicy.applyPeerOwner(current: walkOwner, declared: owner)
         guard next != walkOwner else { return }
         applyOwner(next, carried: steps)
@@ -158,6 +164,7 @@ extension BreakSessionModel {
         guard let taken = WalkOwnerPolicy.considerHandover(
             current: walkOwner,
             watchCanOwn: walkReachability.watchCanOwn,
+            watchHasSignaled: watchHasSignaledThisBreak,
             silentFor: silentFor,
             macLocked: ble.remotePhase == .activeBreak,
             lastKnownSteps: max(steps, ble.remoteLiveSteps)

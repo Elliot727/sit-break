@@ -46,7 +46,7 @@ extension BreakSessionModel {
         if !fromRemote { companion?.pingStartBreak() }
         if stepBaseline > 0 { applyTotal(stepBaseline, broadcast: false) }
         if isCountingWalk {
-            beginCounting(fromUserAction: !fromRemote)
+            beginCounting()
         } else {
             startPhoneSilenceWatch()
         }
@@ -155,10 +155,10 @@ extension BreakSessionModel {
         guard !wasCounting, isCountingWalk, phase == .walking || phase == .aptReset || phase == .sending else {
             return
         }
-        beginCounting(fromUserAction: false)
+        beginCounting()
     }
 
-    func beginCounting(fromUserAction: Bool) {
+    func beginCounting() {
         handoverTask?.cancel()
         handoverTask = nil
         let seeded = BreakWalkMerge.baseline(
@@ -177,11 +177,7 @@ extension BreakSessionModel {
         runtime.onExpired = { [weak self] in
             self?.keepRuntimeAlive()
         }
-        if fromUserAction {
-            runtime.startFromUserAction()
-        } else {
-            runtime.startInBackground()
-        }
+        runtime.startFromUserAction()
         if phase == .walking, isCountingWalk, steps >= settings.stepTarget {
             if settings.aptResetEnabled {
                 if #available(watchOS 11.0, *) {
