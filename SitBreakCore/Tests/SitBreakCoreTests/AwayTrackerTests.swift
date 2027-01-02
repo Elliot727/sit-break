@@ -101,4 +101,49 @@ struct AwayTrackerTests {
                 == .resetSitTimer
         )
     }
+
+    @Test func duplicateBeginKeepsEarliestTimestamp() {
+        var tracker = AwayTracker()
+        #expect(tracker.began(.screenLock, at: t0) == .stopAccruing)
+        #expect(tracker.began(.screenLock, at: t0.addingTimeInterval(30)) == .none)
+        #expect(tracker.awaySince == t0)
+        #expect(tracker.reasons == [.screenLock])
+    }
+
+    @Test func duplicateEndAfterClearIsNone() {
+        var tracker = AwayTracker()
+        _ = tracker.began(.systemSleep, at: t0)
+        #expect(tracker.ended(.systemSleep, at: t0.addingTimeInterval(5), breakActive: false) == .resumeSit)
+        #expect(tracker.ended(.systemSleep, at: t0.addingTimeInterval(10), breakActive: false) == .none)
+        #expect(!tracker.isAway)
+    }
+
+    @Test func wakeWithoutUnlockStaysAwayUntilUnlock() {
+        var tracker = AwayTracker()
+        _ = tracker.began(.screenLock, at: t0)
+        _ = tracker.began(.systemSleep, at: t0.addingTimeInterval(1))
+        #expect(
+            tracker.ended(.systemSleep, at: t0.addingTimeInterval(2 * 60), breakActive: false) == .none
+        )
+        #expect(tracker.isAway)
+        #expect(tracker.awaySince == t0)
+        #expect(
+            tracker.ended(.screenLock, at: t0.addingTimeInterval(3 * 60), breakActive: false)
+                == .resumeSit
+        )
+        #expect(!tracker.isAway)
+    }
+
+    @Test func longNestedAwayCreditsBreakOnlyWhenLastReasonClears() {
+        var tracker = AwayTracker()
+        _ = tracker.began(.screenLock, at: t0)
+        _ = tracker.began(.systemSleep, at: t0)
+        #expect(
+            tracker.ended(.systemSleep, at: t0.addingTimeInterval(15 * 60), breakActive: true) == .none
+        )
+        #expect(
+            tracker.ended(.screenLock, at: t0.addingTimeInterval(15 * 60), breakActive: true)
+                == .creditBreak
+        )
+    }
 }

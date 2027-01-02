@@ -246,8 +246,8 @@ final class AppModel {
                 idleMonitor: idleMonitor,
                 microphone: microphone
             )
+            updateSkipHoldProgress()
         }
-        updateSkipHoldProgress()
         recordOutcomeIfNeeded()
         publish()
     }
@@ -374,10 +374,10 @@ final class AppModel {
 
     private func startAwayMonitor() {
         awayMonitor = AwayEventMonitor(
-            onBegan: { [weak self] reason, date in
+            onBegan: { @MainActor [weak self] reason, date in
                 self?.handleAwayBegan(reason, at: date)
             },
-            onEnded: { [weak self] reason, date in
+            onEnded: { @MainActor [weak self] reason, date in
                 self?.handleAwayEnded(reason, at: date)
             }
         )
@@ -388,10 +388,12 @@ final class AppModel {
     }
 
     private func handleAwayEnded(_ reason: AwayReason, at date: Date) {
+        applyAwayAction(away.ended(reason, at: date, breakActive: engine.phase == .activeBreak))
         if reason == .systemSleep || reason == .displaySleep {
+            // Rebuild after the sit/break decision so GATT is not left on a stale
+            // break-phase status or a credited-break overlay.
             peripheral.recoverAfterWake()
         }
-        applyAwayAction(away.ended(reason, at: date, breakActive: engine.phase == .activeBreak))
     }
 
     private func applyAwayAction(_ action: AwaySitAction) {
@@ -400,7 +402,7 @@ final class AppModel {
         case .none:
             return
         case .stopAccruing:
-            engine.cancelSkipHold()
+            skipHold.cancel(engine: engine)
             sessionStore.endOpenSession(at: Date())
             sitHeatmap = sessionStore.heatmap()
             sitClock.markFrameStart()
@@ -412,7 +414,9 @@ final class AppModel {
         case .resetSitTimer:
             prepareClockAfterAway()
             engine.resetSitTimer(at: clock.now)
-            engine.noteActivity(at: clock.now)
+            if engine.phase == .sitting || engine.phase == .approachingLock {
+                engine.noteActivity(at: clock.now)
+            }
         case .restoreBreak:
             prepareClockAfterAway()
             overlay.reassertPresentation()

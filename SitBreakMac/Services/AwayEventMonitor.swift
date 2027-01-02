@@ -4,25 +4,39 @@ import SitBreakCore
 
 /// Observes sleep, display sleep, screen lock, and session switch.
 /// Sit-timer decisions live in `AwayTracker`; this type only forwards events.
-@MainActor
+///
+/// Not `@MainActor`: `queue: nil` delivers on the posting thread, and
+/// `DistributedNotificationCenter` often posts off the main queue. Handlers are
+/// formed here as nonisolated `@Sendable` closures and hop to the main actor.
 final class AwayEventMonitor {
-    private let observers: [NSObjectProtocol]
+    private let registrations: [Registration]
 
     init(
         onBegan: @escaping @MainActor @Sendable (AwayReason, Date) -> Void,
         onEnded: @escaping @MainActor @Sendable (AwayReason, Date) -> Void
     ) {
-        observers = Self.makeObservers(onBegan: onBegan, onEnded: onEnded)
-        // Tokens must stay retained; dropping them unregisters the notifications.
-        precondition(observers.count == 8)
+        registrations = Self.makeRegistrations(onBegan: onBegan, onEnded: onEnded)
+        // Tokens must stay retained until `deinit` unregisters them.
+        precondition(registrations.count == 8)
     }
 
-    private static func makeObservers(
+    deinit {
+        for item in registrations {
+            item.center.removeObserver(item.token)
+        }
+    }
+
+    private struct Registration {
+        let center: NotificationCenter
+        let token: NSObjectProtocol
+    }
+
+    private static func makeRegistrations(
         onBegan: @escaping @MainActor @Sendable (AwayReason, Date) -> Void,
         onEnded: @escaping @MainActor @Sendable (AwayReason, Date) -> Void
-    ) -> [NSObjectProtocol] {
+    ) -> [Registration] {
         let workspace = NSWorkspace.shared.notificationCenter
-        var tokens: [NSObjectProtocol] = [
+        var items: [Registration] = [
             observe(workspace, NSWorkspace.willSleepNotification, begin: .systemSleep, onBegan: onBegan),
             observe(workspace, NSWorkspace.didWakeNotification, end: .systemSleep, onEnded: onEnded),
             observe(workspace, NSWorkspace.screensDidSleepNotification, begin: .displaySleep, onBegan: onBegan),
@@ -41,7 +55,7 @@ final class AwayEventMonitor {
             ),
         ]
         let distributed = DistributedNotificationCenter.default()
-        tokens.append(
+        items.append(
             observe(
                 distributed,
                 NSNotification.Name("com.apple.screenIsLocked"),
@@ -49,7 +63,7 @@ final class AwayEventMonitor {
                 onBegan: onBegan
             )
         )
-        tokens.append(
+        items.append(
             observe(
                 distributed,
                 NSNotification.Name("com.apple.screenIsUnlocked"),
@@ -57,7 +71,7 @@ final class AwayEventMonitor {
                 onEnded: onEnded
             )
         )
-        return tokens
+        return items
     }
 
     private static func observe(
@@ -65,14 +79,15 @@ final class AwayEventMonitor {
         _ name: NSNotification.Name,
         begin reason: AwayReason,
         onBegan: @escaping @MainActor @Sendable (AwayReason, Date) -> Void
-    ) -> NSObjectProtocol {
+    ) -> Registration {
         let handler: @Sendable (Notification) -> Void = { _ in
             let now = Date()
             Task { @MainActor in
                 onBegan(reason, now)
             }
         }
-        return center.addObserver(forName: name, object: nil, queue: nil, using: handler)
+        let token = center.addObserver(forName: name, object: nil, queue: nil, using: handler)
+        return Registration(center: center, token: token)
     }
 
     private static func observe(
@@ -80,13 +95,14 @@ final class AwayEventMonitor {
         _ name: NSNotification.Name,
         end reason: AwayReason,
         onEnded: @escaping @MainActor @Sendable (AwayReason, Date) -> Void
-    ) -> NSObjectProtocol {
+    ) -> Registration {
         let handler: @Sendable (Notification) -> Void = { _ in
             let now = Date()
             Task { @MainActor in
                 onEnded(reason, now)
             }
         }
-        return center.addObserver(forName: name, object: nil, queue: nil, using: handler)
+        let token = center.addObserver(forName: name, object: nil, queue: nil, using: handler)
+        return Registration(center: center, token: token)
     }
 }
