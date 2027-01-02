@@ -59,7 +59,7 @@ struct SitBreakEngineTests {
         #expect(harness.engine.phase == .sitting)
     }
 
-    @Test func longIdleDoesNotResetTheSit() {
+    @Test func readingPauseBelowIdleCreditKeepsTheSit() {
         let harness = EngineHarness()
         harness.engine.noteActivity(at: harness.clock.now)
         harness.clock.advance(10 * 60)
