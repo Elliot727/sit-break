@@ -144,6 +144,7 @@ extension BreakSessionModel {
         if wasCounting, !isCountingWalk {
             stopPedometerOnly()
             stopTimers()
+            runtime.onExpired = nil
             runtime.invalidate()
             if phase == .aptReset || phase == .sending {
                 phase = .walking

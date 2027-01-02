@@ -20,6 +20,7 @@ extension BreakSessionModel {
 
     func finishAndSleep() {
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
         ble.sleep()
         phase = .idle
@@ -34,6 +35,7 @@ extension BreakSessionModel {
 
     func abandonWalk() {
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
         phase = .idle
         steps = 0

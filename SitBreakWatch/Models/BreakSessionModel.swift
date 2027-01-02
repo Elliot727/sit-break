@@ -118,9 +118,6 @@ final class BreakSessionModel {
                 )
                 guard !alreadyWalking else { return }
                 self.performAlert(self.alertPlan.breakStarted(stepTarget: self.settings.stepTarget))
-                if self.isCountingWalk {
-                    self.companion?.pingStartBreak()
-                }
             }
         }
         ble.onUnlocked = { [weak self] in
@@ -188,6 +185,7 @@ final class BreakSessionModel {
         }
         phase = .complete
         stopMotionAndTimers()
+        runtime.onExpired = nil
         runtime.invalidate()
         lastPeerOwner = nil
         playSuccessHapticOnce()

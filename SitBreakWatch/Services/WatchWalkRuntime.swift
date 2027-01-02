@@ -58,10 +58,8 @@ final class WatchWalkRuntime: NSObject, ExtendedRuntimeRunning, HKWorkoutSession
             toShare: [type],
             read: [type],
             completion: Self.authHandler { [weak self] allowed in
-                Task { @MainActor in
-                    guard allowed else { return }
-                    self?.beginWorkout()
-                }
+                guard allowed else { return }
+                self?.beginWorkout()
             }
         )
     }
@@ -100,10 +98,12 @@ final class WatchWalkRuntime: NSObject, ExtendedRuntimeRunning, HKWorkoutSession
     }
 
     nonisolated private static func authHandler(
-        _ onResult: @escaping @Sendable (Bool) -> Void
+        _ onResult: @escaping @MainActor @Sendable (Bool) -> Void
     ) -> @Sendable (Bool, (any Error)?) -> Void {
         { allowed, _ in
-            onResult(allowed)
+            Task { @MainActor in
+                onResult(allowed)
+            }
         }
     }
 
@@ -120,7 +120,8 @@ final class WatchWalkRuntime: NSObject, ExtendedRuntimeRunning, HKWorkoutSession
             if let workout = self.workout, ObjectIdentifier(workout) == token {
                 self.workout = nil
             }
-            self.onExpired?()
+            // Therapy `onExpired` already restarts a live walk. A workout we just
+            // stopped (or that failed) must not immediately start another session.
         }
     }
 
@@ -130,7 +131,6 @@ final class WatchWalkRuntime: NSObject, ExtendedRuntimeRunning, HKWorkoutSession
             if let workout = self.workout, ObjectIdentifier(workout) == token {
                 self.workout = nil
             }
-            self.onExpired?()
         }
     }
 }
