@@ -44,6 +44,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var microphoneInUse = false
     var pendingConfig = MacUnlockPendingConfig()
     var writes = SitBreakBLEWriteQueue()
+    var pendingUnlocks = PendingUnlockQueue()
     var writeTimeoutTask: Task<Void, Never>?
     var remoteStatus: SitBreakBLEProtocol.StatusPayload?
     var walkUnlock = WalkUnlockIdentity()
@@ -88,6 +89,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     }
     var peekOnly = false
     var keepAliveEnabled = false
+    var shouldRetryMacLink: Bool {
+        keepAliveEnabled || writes.hasPending || pendingUnlocks.isQueued
+    }
     var scanTask: Task<Void, Never>?
     var didWriteUnlock = false
 

@@ -28,6 +28,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var microphoneInUse = false
     var configEcho = MacUnlockPendingConfig()
     var writes = SitBreakBLEWriteQueue()
+    var pendingUnlocks = PendingUnlockQueue()
     let writeTimeout = BLEWriteTimeout()
     var remoteStatus: SitBreakBLEProtocol.StatusPayload?
     var walkUnlock = WalkUnlockIdentity()
@@ -76,5 +77,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     @MainActor
     override init() {
         super.init()
+        rehydrateQueuedUnlock()
+        resumeRadioIfUnlockQueued()
     }
 }

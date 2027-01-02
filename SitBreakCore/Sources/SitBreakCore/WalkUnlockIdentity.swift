@@ -35,4 +35,13 @@ public struct WalkUnlockIdentity: Equatable, Sendable {
         attached = false
         walkBreakID = 0
     }
+
+    /// Reloads a frozen lock after a bluetooth-central relaunch so retry writes
+    /// still name the walk that queued the UNLOCK.
+    public mutating func restoreAttached(breakID: UInt32) {
+        attached = true
+        guard breakID != 0 else { return }
+        latestStatusID = breakID
+        walkBreakID = breakID
+    }
 }

@@ -9,25 +9,31 @@ extension MacUnlockClient {
     }
 
     func peekStatusWhileOpen() {
-        peekOnly = !keepAliveEnabled
+        if keepAliveEnabled {
+            keepAlive()
+            return
+        }
+        peekOnly = true
         didWriteUnlock = false
-        pendingUnlock = nil
+        clearQueuedUnlock()
         startCentralAndScan(timeout: 6)
     }
 
     func prepareForBreak() {
         peekOnly = false
+        keepAliveEnabled = true
         didWriteUnlock = false
-        pendingUnlock = nil
+        pendingUnlocks.prepareForNewBreak(currentBreakID: currentMacBreakID)
+        applyQueuedUnlockToWrites()
+        persistQueuedUnlock()
         walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }
 
     func sendUnlock(steps: Int, aptResetCompleted: Bool) {
-        pendingUnlock = SitBreakBLEProtocol.encodeUnlock(
-            .unlock(steps: steps, aptResetCompleted: aptResetCompleted, breakID: walkUnlock.unlockBreakID)
-        )
+        queueUnlock(steps: steps, aptResetCompleted: aptResetCompleted)
         peekOnly = false
+        keepAliveEnabled = true
         flushPendingWrites()
     }
 
@@ -91,6 +97,7 @@ extension MacUnlockClient {
     }
 
     func sleep() {
+        clearQueuedUnlock()
         writes.clearAll()
         writeTimeout.cancel()
         peekOnly = false

@@ -103,7 +103,7 @@ extension MacUnlockClient {
         if state != .unlocked {
             state = .outOfRange
         }
-        if keepAliveEnabled || writes.hasPending {
+        if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
         }
     }
@@ -119,14 +119,22 @@ extension MacUnlockClient {
     }
 
     func applyRestoredIdentifiers(_ ids: [UUID]) {
-        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else { return }
+        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
+            if shouldRetryMacLink {
+                startCentralAndScan(timeout: 10)
+            }
+            return
+        }
         adopt(first)
+        if first.state != .connected {
+            central?.connect(first, options: nil)
+        }
     }
 
     func handleDiscovered(_ id: UUID) {
         stopScan()
         guard let found = central?.retrievePeripherals(withIdentifiers: [id]).first else {
-            if keepAliveEnabled || writes.hasPending {
+            if shouldRetryMacLink {
                 startCentralAndScan(timeout: 10)
             }
             return
