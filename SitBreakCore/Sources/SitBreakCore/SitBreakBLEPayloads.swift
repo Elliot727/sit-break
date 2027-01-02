@@ -33,18 +33,22 @@ extension SitBreakBLEProtocol {
         public var sitDurationMinutes: Int?
         /// Nil in a 4-byte config. The Mac leaves the microphone hold alone.
         public var holdForMicrophone: Bool?
+        /// Nil in a 4-byte config. The Mac leaves the Live Activity switch alone.
+        public var showLiveActivity: Bool?
 
         public init(
             stepTarget: Int,
             aptResetEnabled: Bool,
             sitDurationMinutes: Int? = nil,
-            holdForMicrophone: Bool? = nil
+            holdForMicrophone: Bool? = nil,
+            showLiveActivity: Bool? = nil
         ) {
             self.command = SitBreakBLEProtocol.configCommand
             self.stepTarget = stepTarget
             self.aptResetEnabled = aptResetEnabled
             self.sitDurationMinutes = sitDurationMinutes
             self.holdForMicrophone = holdForMicrophone
+            self.showLiveActivity = showLiveActivity
         }
     }
 
@@ -67,6 +71,8 @@ extension SitBreakBLEProtocol {
         public var microphoneInUse: Bool
         /// The Mac menu switch. Separate from `microphoneInUse`, which is only the live hold.
         public var holdForMicrophone: Bool
+        /// Shared Live Activity switch. Default on. Wire as status flags `0x10` hide bit.
+        public var showLiveActivity: Bool
         public var stepTarget: Int
         public var aptResetEnabled: Bool
         /// Steps the walker has reported. The other companion shows this count.
@@ -84,6 +90,7 @@ extension SitBreakBLEProtocol {
             paused: Bool = false,
             microphoneInUse: Bool = false,
             holdForMicrophone: Bool = true,
+            showLiveActivity: Bool = true,
             stepTarget: Int = 150,
             aptResetEnabled: Bool = true,
             liveSteps: Int = 0,
@@ -96,6 +103,7 @@ extension SitBreakBLEProtocol {
             self.paused = paused
             self.microphoneInUse = microphoneInUse
             self.holdForMicrophone = holdForMicrophone
+            self.showLiveActivity = showLiveActivity
             self.stepTarget = stepTarget
             self.aptResetEnabled = aptResetEnabled
             self.liveSteps = liveSteps
@@ -110,6 +118,7 @@ extension SitBreakBLEProtocol {
             paused: Bool = false,
             microphoneInUse: Bool = false,
             holdForMicrophone: Bool = true,
+            showLiveActivity: Bool = true,
             stepTarget: Int = 150,
             aptResetEnabled: Bool = true,
             liveSteps: Int = 0,
@@ -123,6 +132,7 @@ extension SitBreakBLEProtocol {
                 paused: paused,
                 microphoneInUse: microphoneInUse,
                 holdForMicrophone: holdForMicrophone,
+                showLiveActivity: showLiveActivity,
                 stepTarget: stepTarget,
                 aptResetEnabled: aptResetEnabled,
                 liveSteps: liveSteps,

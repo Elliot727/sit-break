@@ -30,6 +30,8 @@ extension SitBreakBLEProtocol {
         if payload.aptResetEnabled { flags |= 0x02 }
         if payload.microphoneInUse { flags |= 0x04 }
         if payload.holdForMicrophone { flags |= 0x08 }
+        // Hide bit. Unset keeps today's default (show) for packets from older Macs.
+        if !payload.showLiveActivity { flags |= 0x10 }
         let started = Int((payload.startedAt ?? 0).rounded())
         var data = Data(capacity: 19)
         data.append(Kind.status.rawValue)
@@ -57,6 +59,7 @@ extension SitBreakBLEProtocol {
             paused: flags & 0x01 != 0,
             microphoneInUse: flags & 0x04 != 0,
             holdForMicrophone: flags & 0x08 != 0,
+            showLiveActivity: flags & 0x10 == 0,
             stepTarget: Int(u16(data, 5)),
             aptResetEnabled: flags & 0x02 != 0,
             liveSteps: Int(u16(data, 7)),
@@ -69,6 +72,7 @@ extension SitBreakBLEProtocol {
     public static func encodeConfig(_ payload: ConfigPayload) -> Data {
         var flags: UInt8 = payload.aptResetEnabled ? 0x01 : 0
         if payload.holdForMicrophone == true { flags |= 0x02 }
+        if payload.showLiveActivity == false { flags |= 0x04 }
         var data = Data([
             Kind.config.rawValue,
             UInt8(clamping: payload.stepTarget & 0xFF),
@@ -91,7 +95,8 @@ extension SitBreakBLEProtocol {
             stepTarget: Int(u16(data, 1)),
             aptResetEnabled: full ? flags & 0x01 != 0 : flags == 1,
             sitDurationMinutes: full ? Int(data[4]) : nil,
-            holdForMicrophone: full ? flags & 0x02 != 0 : nil
+            holdForMicrophone: full ? flags & 0x02 != 0 : nil,
+            showLiveActivity: full ? flags & 0x04 == 0 : nil
         )
     }
 

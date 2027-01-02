@@ -31,19 +31,27 @@ extension MacUnlockClient {
         flushPendingWrites()
     }
 
-    func sendConfig(stepTarget: Int, aptResetEnabled: Bool, sitDurationMinutes: Int?, holdForMicrophone: Bool?) {
+    func sendConfig(
+        stepTarget: Int,
+        aptResetEnabled: Bool,
+        sitDurationMinutes: Int?,
+        holdForMicrophone: Bool?,
+        showLiveActivity: Bool?
+    ) {
         configEcho.noteSent(
             stepTarget: stepTarget,
             aptResetEnabled: aptResetEnabled,
             sitDurationMinutes: sitDurationMinutes,
-            holdForMicrophone: holdForMicrophone
+            holdForMicrophone: holdForMicrophone,
+            showLiveActivity: showLiveActivity
         )
         pendingConfig = SitBreakBLEProtocol.encodeConfig(
             .init(
                 stepTarget: stepTarget,
                 aptResetEnabled: aptResetEnabled,
                 sitDurationMinutes: sitDurationMinutes,
-                holdForMicrophone: holdForMicrophone
+                holdForMicrophone: holdForMicrophone,
+                showLiveActivity: showLiveActivity
             )
         )
         flushPendingWrites()

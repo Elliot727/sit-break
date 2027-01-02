@@ -3,6 +3,7 @@ import Foundation
 /// Sit / walk / posture / done copy for the iPhone Live Activity.
 public enum LiveActivityMapper {
     public static func command(from snapshot: LiveActivitySnapshot, now: Date = Date()) -> LiveActivityCommand {
+        guard snapshot.showLiveActivity else { return .end }
         switch snapshot.phase {
         case .walking:
             return .show(walking(snapshot))

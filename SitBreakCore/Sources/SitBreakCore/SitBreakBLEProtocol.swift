@@ -13,6 +13,8 @@ import Foundation
 /// Status is 19 bytes (17 plus a little-endian `UInt16 breakID`). While the sit clock is running
 /// it carries `startedAt` (unix seconds). Companions compute the countdown from that anchor.
 /// `liveSteps` is the walking progress the other companion should show.
+/// Status flags: pause `0x01`, APT `0x02`, mic in use `0x04`, hold-for-mic `0x08`,
+/// hide Live Activity `0x10` (unset means show, so older packets keep today's default).
 /// Unlock is 6 bytes (4 plus `UInt16 breakID`). A delayed unlock must name the Mac's current break.
 ///
 /// Payload types live in `SitBreakBLEPayloads.swift`; encode/decode in `SitBreakBLECodec.swift`.

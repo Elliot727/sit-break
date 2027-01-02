@@ -8,7 +8,8 @@ extension BreakSessionModel {
             stepTarget: settings.stepTarget,
             aptResetEnabled: settings.aptResetEnabled,
             sitDurationMinutes: settings.sitDurationMinutes,
-            holdForMicrophone: settings.holdForMicrophone
+            holdForMicrophone: settings.holdForMicrophone,
+            showLiveActivity: settings.showLiveActivity
         )
     }
 
@@ -32,6 +33,10 @@ extension BreakSessionModel {
         }
         if let hold = ble.remoteHoldForMicrophone, hold != settings.holdForMicrophone {
             settings.holdForMicrophone = hold
+        }
+        if let show = ble.remoteShowLiveActivity, show != settings.showLiveActivity {
+            settings.showLiveActivity = show
+            settings.save()
         }
         if phase == .walking, ble.remoteLiveSteps > steps {
             lastWatchProgressAt = Date()

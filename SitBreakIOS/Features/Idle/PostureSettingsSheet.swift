@@ -26,6 +26,8 @@ struct PostureSettingsSheet: View {
                         SettingsToggleRow(title: "Posture Reset", isOn: posture)
                         SettingsDivider()
                         SettingsToggleRow(title: "Hold if mic in use", isOn: microphoneHold)
+                        SettingsDivider()
+                        SettingsToggleRow(title: "Show Live Activity", isOn: liveActivity)
                     }
                     SettingsSectionTitle(title: "Devices")
                     SettingsCard {
@@ -77,6 +79,13 @@ struct PostureSettingsSheet: View {
         Binding(
             get: { session.settings.holdForMicrophone },
             set: { session.setHoldForMicrophone($0) }
+        )
+    }
+
+    private var liveActivity: Binding<Bool> {
+        Binding(
+            get: { session.settings.showLiveActivity },
+            set: { session.setShowLiveActivity($0) }
         )
     }
 

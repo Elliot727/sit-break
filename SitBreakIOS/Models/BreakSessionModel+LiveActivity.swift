@@ -19,7 +19,8 @@ extension BreakSessionModel {
             sitDuration: ble.remoteSitDuration,
             sitMinutes: settings.sitDurationMinutes,
             countdownText: countdownText,
-            macLinkKnown: isConnected || macStatus != nil
+            macLinkKnown: isConnected || macStatus != nil,
+            showLiveActivity: settings.showLiveActivity
         )
     }
 }

@@ -95,6 +95,7 @@ struct CompanionBroadcast {
             paused: isPaused,
             microphoneInUse: microphoneHold,
             holdForMicrophone: settings.holdForMicrophone,
+            showLiveActivity: settings.showLiveActivity,
             stepTarget: settings.stepTarget,
             aptResetEnabled: settings.aptResetEnabled,
             liveSteps: companionSteps,
