@@ -19,6 +19,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var onStateChanged: (() -> Void)?
     var onPaired: ((PairedMacCredential) -> Void)?
     var onPairingFailed: ((String) -> Void)?
+    var onPairingCheck: ((String) -> Void)?
     var onCredentialInvalidated: (() -> Void)?
 
     var remoteStepTarget: Int?
@@ -68,6 +69,10 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var protectedReadAttempts = 0
     var pairingPrivateKeyRaw: Data?
     var pairingPeerPublic: Data?
+    var pairingPhoneNonce: Data?
+    var pairingMacNonce: Data?
+    var pairingStage: PairingWriteStage?
+    var pairingPollTask: Task<Void, Never>?
     var challengeNonce: Data?
     var writeCounter: UInt32 = 0
     var skippedPeripheralIDs: Set<UUID> = []

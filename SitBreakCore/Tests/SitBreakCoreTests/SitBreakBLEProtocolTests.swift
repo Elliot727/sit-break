@@ -284,7 +284,7 @@ struct SitBreakBLEProtocolTests {
         #expect(SitBreakBLEProtocol.serviceUUID.uuidString == SitBreakBLEProtocol.serviceUUIDString)
         #expect(SitBreakBLEProtocol.unlockCharacteristicUUID.uuidString == SitBreakBLEProtocol.unlockCharacteristicUUIDString)
         #expect(SitBreakBLEProtocol.statusCharacteristicUUID.uuidString == SitBreakBLEProtocol.statusCharacteristicUUIDString)
-        #expect(SitBreakBLEProtocol.protocolVersion == 2)
+        #expect(SitBreakBLEProtocol.protocolVersion == 3)
         #expect(SitBreakBLEProtocol.identityCharacteristicUUIDString == "A15B1704-5B17-4AE0-9A4E-53495442524B")
         #expect(SitBreakBLEProtocol.challengeCharacteristicUUIDString == "A15B1705-5B17-4AE0-9A4E-53495442524B")
         #expect(SitBreakBLEProtocol.pairingCharacteristicUUIDString == "A15B1706-5B17-4AE0-9A4E-53495442524B")

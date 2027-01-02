@@ -12,6 +12,7 @@ final class BreakSessionModel {
     var settings: SitBreakSettings = .load()
     var aptResetCompleted: Bool = false
     var connectionLabel: String = "Mac idle"
+    var pairingMessage = CompanionPairingCopy.waiting
     var macStatus: String?
     var isConnected = false
     var microphoneInUse = false
@@ -135,6 +136,16 @@ final class BreakSessionModel {
                 self?.storePairedCredential(credential)
             }
         }
+        ble.onPairingFailed = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
+        ble.onPairingCheck = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
         ble.onCredentialInvalidated = { [weak self] in
             Task { @MainActor in
                 self?.storePairedCredential(nil)
@@ -142,9 +153,11 @@ final class BreakSessionModel {
         }
         if let stored = PairingCredentialStore.load() {
             ble.applyPairedCredential(stored)
+            pairingMessage = CompanionPairingCopy.paired
         } else {
             ble.applyPairedCredential(nil)
             ble.beginAutoPairing()
+            pairingMessage = CompanionPairingCopy.waiting
         }
         notifier.requestPermission()
         syncBLE()
@@ -161,9 +174,12 @@ final class BreakSessionModel {
     func storePairedCredential(_ credential: PairedMacCredential?) {
         PairingCredentialStore.save(credential)
         ble.applyPairedCredential(credential)
-        if credential == nil {
-            ble.beginAutoPairing()
+        if credential != nil {
+            pairingMessage = CompanionPairingCopy.paired
+            return
         }
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
     }
 
     func applyPairedCredentialFromPhone(_ credential: PairedMacCredential?, clears: Bool) {

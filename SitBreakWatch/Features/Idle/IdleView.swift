@@ -43,7 +43,7 @@ struct IdleView: View {
         case .bluetoothOff: return "Bluetooth is off"
         case .bluetoothDenied: return "Bluetooth is blocked"
         case .searching: return "Looking for your Mac"
-        case .unpaired: return CompanionPairingCopy.unpaired
+        case .unpaired: return session.pairingMessage
         case .needsUpdate: return CompanionPairingCopy.updateAll
         case .online, .offline: return "Waiting for your Mac"
         }

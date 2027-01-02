@@ -10,4 +10,10 @@ public enum CompanionPairingCopy {
     public static let lockedOut = "Too many tries. Start pairing on the Mac again."
     public static let looking = "Connecting…"
     public static let paired = "Paired"
+    public static let waitingForApproval = "Waiting for the Mac to Allow"
+    public static let denied = "Pairing denied on the Mac"
+
+    public static func checkNumber(_ sas: ShortAuthString) -> String {
+        "Check your Mac shows \(sas.display)"
+    }
 }

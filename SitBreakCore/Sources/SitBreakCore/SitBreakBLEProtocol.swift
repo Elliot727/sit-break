@@ -11,12 +11,13 @@ import Foundation
 /// - Challenge nonce (read): `A15B1705-5B17-4AE0-9A4E-53495442524B`
 /// - Pairing (write/read): `A15B1706-5B17-4AE0-9A4E-53495442524B`
 ///
-/// Protocol version 2. Companions that cannot read identity must show
+/// Protocol version 3. Companions that cannot read identity must show
 /// `CompanionPairingCopy.updateAll` instead of talking to the Mac.
 /// Command writes are `payload || counter32 || HMAC-SHA256 tag[8]` and still
 /// fit the 20-byte default ATT payload (unlock is 18 bytes sealed).
-/// Pairing uses X25519 + AES-GCM over a system Bluetooth bond (encryption
-/// required on the pairing characteristic only) and needs the negotiated MTU.
+/// Pairing is commit-then-reveal plus a 6-digit SAS, then X25519 + AES-GCM
+/// after Allow, over a system Bluetooth bond (encryption required on the
+/// pairing characteristic only). Pairing records need the negotiated MTU.
 /// Pairing writes use kind 7. Status stays 19 bytes and never carries the secret.
 ///
 /// Every packet starts with a kind byte: status 1, start 2, unlock 3, config 4, end 5, steps 6, pair 7.
@@ -30,7 +31,7 @@ import Foundation
 ///
 /// Payload types live in `SitBreakBLEPayloads.swift`; encode/decode in `SitBreakBLECodec.swift`.
 public enum SitBreakBLEProtocol {
-    public static let protocolVersion: UInt8 = 2
+    public static let protocolVersion: UInt8 = 3
     public static let challengeLength = 16
 
     public static let serviceUUIDString = "A15B1701-5B17-4AE0-9A4E-53495442524B"

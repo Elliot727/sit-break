@@ -5,52 +5,257 @@ import Testing
 @Suite
 struct PairingSessionTests {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
+    private let phone = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+    private let other = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+    private let macID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    private let macPublic = Data(repeating: 1, count: 32)
+    private let phonePublic = Data(repeating: 2, count: 32)
+    private let macNonce = Data(repeating: 3, count: 16)
+    private let phoneNonce = Data(repeating: 4, count: 16)
 
-    @Test func acceptsAValidProofInsideTheWindow() {
+    private var sas: ShortAuthString {
+        ShortAuthString.make(
+            macID: macID,
+            macPublic: macPublic,
+            phonePublic: phonePublic,
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+    }
+
+    @Test func revealBeforeCommitIsRejected() {
         var session = PairingSession()
         session.begin(now: now)
-        #expect(session.submit(valid: true, now: now) == .accepted)
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .rejected
+        )
+        #expect(!session.canSeal(phone))
+    }
+
+    @Test func commitmentMismatchIsRejected() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: Data(repeating: 9, count: 32),
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .rejected
+        )
+        #expect(session.pendingApproval == nil)
+        #expect(!session.canSeal(phone))
+    }
+
+    @Test func noSecretBeforeAllow() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .awaitingApproval(sas)
+        )
+        #expect(!session.canSeal(phone))
+        #expect(session.allow(central: phone, now: now) == .sealedAllowed)
+        #expect(session.canSeal(phone))
+        #expect(session.takeApproval(phone))
+        #expect(!session.canSeal(phone))
         #expect(session.isListening)
+    }
+
+    @Test func denyEndsTheSession() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        _ = session.noteReveal(
+            central: phone,
+            publicKey: phonePublic,
+            nonce: phoneNonce,
+            sas: sas,
+            now: now
+        )
+        #expect(session.deny(central: phone, now: now) == .denied)
+        #expect(session.pendingApproval == nil)
+        #expect(!session.canSeal(phone))
+        #expect(session.isListening)
+    }
+
+    @Test func approvalTimesOutWithTheWindow() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        _ = session.noteReveal(
+            central: phone,
+            publicKey: phonePublic,
+            nonce: phoneNonce,
+            sas: sas,
+            now: now
+        )
+        let late = now.addingTimeInterval(PairingSession.window)
+        #expect(session.allow(central: phone, now: late) == .expired)
+        #expect(!session.isListening)
+        #expect(!session.canSeal(phone))
+    }
+
+    @Test func secondConcurrentRequestIsRejected() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        _ = session.noteReveal(
+            central: phone,
+            publicKey: phonePublic,
+            nonce: phoneNonce,
+            sas: sas,
+            now: now
+        )
+        #expect(
+            session.noteCommit(
+                central: other,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: now
+            ) == .busy
+        )
+        #expect(
+            session.noteReveal(
+                central: other,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .busy
+        )
+        #expect(session.pendingApproval?.central == phone)
+    }
+
+    @Test func windowStaysOpenForASecondDeviceAfterAllow() {
+        var session = PairingSession()
+        session.begin(now: now)
+        _ = session.noteCommit(
+            central: phone,
+            commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+            now: now
+        )
+        _ = session.noteReveal(
+            central: phone,
+            publicKey: phonePublic,
+            nonce: phoneNonce,
+            sas: sas,
+            now: now
+        )
+        #expect(session.allow(central: phone, now: now) == .sealedAllowed)
+        #expect(
+            session.noteCommit(
+                central: other,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: now
+            ) == .committed
+        )
+        #expect(
+            session.noteReveal(
+                central: other,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now.addingTimeInterval(5)
+            ) == .awaitingApproval(sas)
+        )
     }
 
     @Test func expiresAfterTwoMinutes() {
         var session = PairingSession()
         session.begin(now: now)
         let late = now.addingTimeInterval(PairingSession.window)
-        #expect(session.submit(valid: true, now: late) == .expired)
-        let refreshed = session.refresh(now: late)
-        #expect(!refreshed)
+        #expect(
+            session.noteCommit(
+                central: phone,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: late
+            ) == .expired
+        )
+        #expect(!session.refresh(now: late))
     }
 
     @Test func stillAcceptsJustBeforeExpiry() {
         var session = PairingSession()
         session.begin(now: now)
         let almost = now.addingTimeInterval(PairingSession.window - 0.01)
-        #expect(session.submit(valid: true, now: almost) == .accepted)
-    }
-
-    @Test func keepsTheWindowOpenForASecondDevice() {
-        var session = PairingSession()
-        session.begin(now: now)
-        #expect(session.submit(valid: true, now: now) == .accepted)
-        #expect(session.submit(valid: true, now: now.addingTimeInterval(5)) == .accepted)
-        #expect(session.isListening)
+        #expect(
+            session.noteCommit(
+                central: phone,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: almost
+            ) == .committed
+        )
     }
 
     @Test func rateLimitsWrongAttempts() {
         var session = PairingSession()
         session.begin(now: now)
         for _ in 1..<PairingSession.maxAttempts {
-            #expect(session.submit(valid: false, now: now) == .rejected)
+            #expect(
+                session.noteReveal(
+                    central: phone,
+                    publicKey: phonePublic,
+                    nonce: phoneNonce,
+                    sas: sas,
+                    now: now
+                ) == .rejected
+            )
         }
-        #expect(session.submit(valid: false, now: now) == .lockedOut)
+        #expect(
+            session.noteReveal(
+                central: phone,
+                publicKey: phonePublic,
+                nonce: phoneNonce,
+                sas: sas,
+                now: now
+            ) == .lockedOut
+        )
         #expect(!session.isListening)
-        #expect(session.submit(valid: true, now: now) == .expired)
     }
 
     @Test func idleSubmitIsExpired() {
         var session = PairingSession()
-        #expect(session.submit(valid: true, now: now) == .expired)
+        #expect(
+            session.noteCommit(
+                central: phone,
+                commitment: PairingCommitment.make(publicKey: phonePublic, nonce: phoneNonce),
+                now: now
+            ) == .expired
+        )
     }
 
     @Test func beginReplacesTheWindow() {
@@ -58,5 +263,6 @@ struct PairingSessionTests {
         session.begin(now: now)
         session.begin(now: now.addingTimeInterval(10))
         #expect(session.remainingSeconds(now: now.addingTimeInterval(10)) == 120)
+        #expect(session.commitments.isEmpty)
     }
 }

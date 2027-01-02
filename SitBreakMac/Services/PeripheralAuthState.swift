@@ -6,7 +6,11 @@ struct CentralAuthSession: Sendable {
     var nonce: Data
     var replay: ReplayGuard
     var handshakePrivateRaw: Data?
+    var pairingNonce: Data?
+    var phonePublic: Data?
+    var phoneNonce: Data?
     var sealedSecret: Data?
+    var pairingDenied = false
 }
 
 struct PeripheralAuthState: Sendable {
@@ -30,11 +34,16 @@ struct PeripheralAuthState: Sendable {
     mutating func rotateNonce(for central: UUID) -> Data {
         let nonce = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
         let handshake = centrals[central]?.handshakePrivateRaw
+        let existing = centrals[central]
         centrals[central] = CentralAuthSession(
             nonce: nonce,
             replay: ReplayGuard(),
             handshakePrivateRaw: handshake,
-            sealedSecret: nil
+            pairingNonce: existing?.pairingNonce,
+            phonePublic: existing?.phonePublic,
+            phoneNonce: existing?.phoneNonce,
+            sealedSecret: existing?.sealedSecret,
+            pairingDenied: existing?.pairingDenied ?? false
         )
         return nonce
     }

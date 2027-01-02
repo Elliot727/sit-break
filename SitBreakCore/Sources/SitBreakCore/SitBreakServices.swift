@@ -100,6 +100,7 @@ public protocol MacUnlockTransport: AnyObject {
     var onStateChanged: (() -> Void)? { get set }
     var onPaired: ((PairedMacCredential) -> Void)? { get set }
     var onPairingFailed: ((String) -> Void)? { get set }
+    var onPairingCheck: ((String) -> Void)? { get set }
     var onCredentialInvalidated: (() -> Void)? { get set }
     func applyPairedCredential(_ credential: PairedMacCredential?)
     func beginAutoPairing()

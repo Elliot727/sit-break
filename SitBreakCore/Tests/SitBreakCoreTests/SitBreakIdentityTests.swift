@@ -22,6 +22,7 @@ struct SitBreakIdentityTests {
     @Test func versionMismatchWhenMissingOrOld() {
         #expect(ProtocolCompatibility.check(found: nil) == .mismatch)
         #expect(ProtocolCompatibility.check(found: 1) == .mismatch)
+        #expect(ProtocolCompatibility.check(found: 2) == .mismatch)
         #expect(ProtocolCompatibility.check(found: SitBreakBLEProtocol.protocolVersion) == .compatible)
     }
 

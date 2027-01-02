@@ -114,6 +114,11 @@ final class BreakSessionModel {
                 self?.pairingMessage = message
             }
         }
+        ble.onPairingCheck = { [weak self] message in
+            Task { @MainActor in
+                self?.pairingMessage = message
+            }
+        }
         ble.onCredentialInvalidated = { [weak self] in
             Task { @MainActor in
                 self?.storePairedCredential(nil)

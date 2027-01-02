@@ -9,8 +9,14 @@ extension BreakPeripheral {
         let data = request.value ?? Data()
         let central = request.central.identifier
         if uuid == CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID) {
-            let result = auth.withLock { $0.handlePairingWrite(data, central: central, now: Date()) }
-            peripheral.respond(to: request, withResult: result)
+            let now = Date()
+            let result = auth.withLock { $0.handlePairingWrite(data, central: central, now: now) }
+            peripheral.respond(to: request, withResult: result.code)
+            if let sas = result.sas {
+                Task { @MainActor in
+                    self.presentPairingApproval(central: central, sas: sas)
+                }
+            }
             return nil
         }
         guard uuid == CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID) else {
@@ -54,6 +60,17 @@ extension BreakPeripheral {
             return
         }
         peripheral.respond(to: request, withResult: .requestNotSupported)
+    }
+
+    func presentPairingApproval(central: UUID, sas: ShortAuthString) {
+        let allowed = MacPairingApprovalAlert.run(deviceName: "Unknown device", sas: sas)
+        auth.withLock { state in
+            if allowed {
+                state.allowPairing(central: central, now: Date())
+            } else {
+                state.denyPairing(central: central, now: Date())
+            }
+        }
     }
 
     nonisolated private func dispatchCommand(
@@ -109,50 +126,85 @@ extension BreakPeripheral {
     }
 }
 
+struct PairingWriteATTResult {
+    var code: CBATTError.Code
+    var sas: ShortAuthString?
+}
+
 extension PeripheralAuthState {
-    mutating func handlePairingWrite(_ data: Data, central: UUID, now: Date) -> CBATTError.Code {
+    mutating func handlePairingWrite(_ data: Data, central: UUID, now: Date) -> PairingWriteATTResult {
         guard pairing.refresh(now: now) else {
-            return .insufficientAuthorization
+            return PairingWriteATTResult(code: .insufficientAuthorization, sas: nil)
         }
-        guard let session = centrals[central] else {
-            return .insufficientAuthentication
+        if let commitment = try? PairingProof.decodeCommit(data) {
+            return att(pairing.noteCommit(central: central, commitment: commitment, now: now))
         }
-        guard let decoded = try? PairingProof.decodeWrite(data) else {
-            _ = pairing.submit(valid: false, now: now)
-            return .unlikelyError
+        guard let reveal = try? PairingProof.decodeReveal(data) else {
+            _ = pairing.noteReveal(
+                central: central,
+                publicKey: Data(),
+                nonce: Data(),
+                sas: ShortAuthString(digits: "000000")!,
+                now: now
+            )
+            return PairingWriteATTResult(code: .unlikelyError, sas: nil)
         }
-        guard let handshakeRaw = session.handshakePrivateRaw,
-              let privateKey = try? PairingHandshake.privateKey(raw: handshakeRaw) else {
-            _ = pairing.submit(valid: false, now: now)
-            return .unlikelyError
+        guard pairing.commitments[central] != nil else {
+            return att(
+                pairing.noteReveal(
+                    central: central,
+                    publicKey: reveal.publicKey,
+                    nonce: reveal.nonce,
+                    sas: ShortAuthString(digits: "000000")!,
+                    now: now
+                )
+            )
         }
-        let valid = PairingHandshake.verifyConfirm(
-            privateKey: privateKey,
-            peerPublic: decoded.phonePublicKey,
-            confirm: decoded.confirm,
+        guard var session = centrals[central],
+              let handshakeRaw = session.handshakePrivateRaw,
+              let macNonce = session.pairingNonce,
+              let privateKey = try? PairingHandshake.privateKey(raw: handshakeRaw)
+        else {
+            return PairingWriteATTResult(code: .unlikelyError, sas: nil)
+        }
+        let macPublic = PairingHandshake.publicKey(privateKey)
+        let sas = ShortAuthString.make(
             macID: macID,
-            nonce: session.nonce
+            macPublic: macPublic,
+            phonePublic: reveal.publicKey,
+            macNonce: macNonce,
+            phoneNonce: reveal.nonce
         )
-        switch pairing.submit(valid: valid, now: now) {
-        case .accepted:
-            guard let sealed = try? PairingHandshake.sealSecret(
-                secret,
-                privateKey: privateKey,
-                peerPublic: decoded.phonePublicKey,
-                macID: macID,
-                nonce: session.nonce
-            ) else {
-                return .unlikelyError
-            }
-            var next = session
-            next.sealedSecret = sealed
-            centrals[central] = next
-            return .success
-        case .rejected:
-            return .insufficientAuthentication
-        case .lockedOut, .expired, .idle:
-            return .insufficientAuthorization
+        let outcome = pairing.noteReveal(
+            central: central,
+            publicKey: reveal.publicKey,
+            nonce: reveal.nonce,
+            sas: sas,
+            now: now
+        )
+        if case .awaitingApproval = outcome {
+            session.phonePublic = reveal.publicKey
+            session.phoneNonce = reveal.nonce
+            session.pairingDenied = false
+            session.sealedSecret = nil
+            centrals[central] = session
+            return PairingWriteATTResult(code: .success, sas: sas)
         }
+        return att(outcome)
+    }
+
+    mutating func allowPairing(central: UUID, now: Date) {
+        switch pairing.allow(central: central, now: now) {
+        case .sealedAllowed:
+            sealApproved(central)
+        default:
+            markDenied(central)
+        }
+    }
+
+    mutating func denyPairing(central: UUID, now: Date) {
+        _ = pairing.deny(central: central, now: now)
+        markDenied(central)
     }
 
     mutating func openCommand(_ data: Data, central: UUID) -> Data? {
@@ -173,28 +225,91 @@ extension PeripheralAuthState {
     }
 
     mutating func pairingRead(for central: UUID, now: Date) -> Data {
+        pairing.refresh(now: now)
         if var session = centrals[central], let sealed = session.sealedSecret {
             session.sealedSecret = nil
             centrals[central] = session
             return PairingProof.encodeSealed(sealed)
         }
-        pairing.refresh(now: now)
+        if let session = centrals[central], session.pairingDenied {
+            var next = session
+            next.pairingDenied = false
+            centrals[central] = next
+            return PairingProof.encodeDenied()
+        }
+        if let pending = pairing.pendingApproval {
+            if pending.central == central {
+                return PairingProof.encodePending()
+            }
+            return PairingProof.encodeFailure()
+        }
         guard pairing.isListening else {
+            return PairingProof.encodeFailure()
+        }
+        guard pairing.commitments[central] != nil else {
             return PairingProof.encodeFailure()
         }
         var session = centrals[central] ?? CentralAuthSession(
             nonce: SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) },
-            replay: ReplayGuard(),
-            handshakePrivateRaw: nil,
-            sealedSecret: nil
+            replay: ReplayGuard()
         )
         if session.handshakePrivateRaw == nil {
             session.handshakePrivateRaw = PairingHandshake.makePrivateKey().rawRepresentation
+            session.pairingNonce = PairingHandshake.makeNonce()
         }
         centrals[central] = session
-        guard let privateKey = try? PairingHandshake.privateKey(raw: session.handshakePrivateRaw ?? Data()) else {
+        guard let privateKey = try? PairingHandshake.privateKey(raw: session.handshakePrivateRaw ?? Data()),
+              let macNonce = session.pairingNonce
+        else {
             return PairingProof.encodeFailure()
         }
-        return PairingProof.encodeOffer(publicKey: PairingHandshake.publicKey(privateKey))
+        return PairingProof.encodeOffer(publicKey: PairingHandshake.publicKey(privateKey), nonce: macNonce)
+    }
+
+    private mutating func sealApproved(_ central: UUID) {
+        guard pairing.takeApproval(central) else { return }
+        guard var session = centrals[central],
+              let handshakeRaw = session.handshakePrivateRaw,
+              let macNonce = session.pairingNonce,
+              let phonePublic = session.phonePublic,
+              let phoneNonce = session.phoneNonce,
+              let privateKey = try? PairingHandshake.privateKey(raw: handshakeRaw),
+              let sealed = try? PairingHandshake.sealSecret(
+                secret,
+                privateKey: privateKey,
+                peerPublic: phonePublic,
+                macID: macID,
+                macNonce: macNonce,
+                phoneNonce: phoneNonce
+              )
+        else {
+            markDenied(central)
+            return
+        }
+        session.sealedSecret = sealed
+        session.pairingDenied = false
+        centrals[central] = session
+    }
+
+    private mutating func markDenied(_ central: UUID) {
+        guard var session = centrals[central] else { return }
+        session.sealedSecret = nil
+        session.phonePublic = nil
+        session.phoneNonce = nil
+        session.pairingDenied = true
+        centrals[central] = session
+    }
+
+    private func att(_ outcome: PairingSession.Outcome) -> PairingWriteATTResult {
+        switch outcome {
+        case .committed, .sealedAllowed, .awaitingApproval:
+            return PairingWriteATTResult(code: .success, sas: nil)
+        case .busy:
+            return PairingWriteATTResult(code: .insufficientAuthorization, sas: nil)
+        case .rejected, .denied:
+            return PairingWriteATTResult(code: .insufficientAuthentication, sas: nil)
+        case .expired, .lockedOut, .idle:
+            return PairingWriteATTResult(code: .insufficientAuthorization, sas: nil)
+        }
     }
 }

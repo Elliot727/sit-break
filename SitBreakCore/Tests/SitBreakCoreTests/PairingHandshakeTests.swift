@@ -6,34 +6,75 @@ import Testing
 @Suite
 struct PairingHandshakeTests {
     private let macID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
-    private let nonce = Data(repeating: 3, count: 16)
+    private let macNonce = Data(repeating: 3, count: 16)
+    private let phoneNonce = Data(repeating: 4, count: 16)
+
+    @Test func sasMatchesOnBothSides() {
+        let mac = PairingHandshake.makePrivateKey()
+        let phone = PairingHandshake.makePrivateKey()
+        let macPublic = PairingHandshake.publicKey(mac)
+        let phonePublic = PairingHandshake.publicKey(phone)
+        let macSAS = ShortAuthString.make(
+            macID: macID,
+            macPublic: macPublic,
+            phonePublic: phonePublic,
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+        let phoneSAS = ShortAuthString.make(
+            macID: macID,
+            macPublic: macPublic,
+            phonePublic: phonePublic,
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+        #expect(macSAS == phoneSAS)
+        #expect(macSAS.digits.count == 6)
+        #expect(macSAS.display.count == 7)
+        #expect(macSAS.display.contains(" "))
+    }
+
+    @Test func differentKeyGivesDifferentSAS() {
+        let mac = PairingHandshake.makePrivateKey()
+        let phone = PairingHandshake.makePrivateKey()
+        let stranger = PairingHandshake.makePrivateKey()
+        let honest = ShortAuthString.make(
+            macID: macID,
+            macPublic: PairingHandshake.publicKey(mac),
+            phonePublic: PairingHandshake.publicKey(phone),
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+        let swapped = ShortAuthString.make(
+            macID: macID,
+            macPublic: PairingHandshake.publicKey(mac),
+            phonePublic: PairingHandshake.publicKey(stranger),
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
+        )
+        #expect(honest != swapped)
+    }
+
+    @Test func commitmentRoundTrip() {
+        let publicKey = Data(repeating: 7, count: 32)
+        let nonce = PairingHandshake.makeNonce()
+        let commitment = PairingCommitment.make(publicKey: publicKey, nonce: nonce)
+        #expect(commitment.count == PairingCommitment.length)
+        #expect(PairingCommitment.verify(commitment, publicKey: publicKey, nonce: nonce))
+        #expect(!PairingCommitment.verify(commitment, publicKey: publicKey, nonce: Data(repeating: 1, count: 16)))
+    }
 
     @Test func sealedSecretRoundTrips() throws {
         let mac = PairingHandshake.makePrivateKey()
         let phone = PairingHandshake.makePrivateKey()
         let secret = Data((0..<16).map { UInt8($0) })
-        let confirm = try PairingHandshake.confirmTag(
-            privateKey: phone,
-            peerPublic: PairingHandshake.publicKey(mac),
-            macID: macID,
-            nonce: nonce
-        )
-        #expect(confirm.count == PairingHandshake.confirmLength)
-        #expect(
-            PairingHandshake.verifyConfirm(
-                privateKey: mac,
-                peerPublic: PairingHandshake.publicKey(phone),
-                confirm: confirm,
-                macID: macID,
-                nonce: nonce
-            )
-        )
         let sealed = try PairingHandshake.sealSecret(
             secret,
             privateKey: mac,
             peerPublic: PairingHandshake.publicKey(phone),
             macID: macID,
-            nonce: nonce
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
         )
         #expect(sealed != secret)
         let opened = try PairingHandshake.openSecret(
@@ -41,41 +82,27 @@ struct PairingHandshakeTests {
             privateKey: phone,
             peerPublic: PairingHandshake.publicKey(mac),
             macID: macID,
-            nonce: nonce
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
         )
         #expect(opened == secret)
-        let write = PairingProof.encodeWrite(
-            phonePublicKey: PairingHandshake.publicKey(phone),
-            confirm: confirm
+        let commit = PairingProof.encodeCommit(PairingCommitment.make(publicKey: PairingHandshake.publicKey(phone), nonce: phoneNonce))
+        #expect(commit.count == PairingProof.commitLength)
+        #expect(try PairingProof.decodeCommit(commit).count == PairingCommitment.length)
+        let reveal = PairingProof.encodeReveal(publicKey: PairingHandshake.publicKey(phone), nonce: phoneNonce)
+        let decodedReveal = try PairingProof.decodeReveal(reveal)
+        #expect(decodedReveal.publicKey == PairingHandshake.publicKey(phone))
+        #expect(decodedReveal.nonce == phoneNonce)
+        let offer = try PairingProof.decodeOffer(
+            PairingProof.encodeOffer(publicKey: PairingHandshake.publicKey(mac), nonce: macNonce)
         )
-        #expect(write.count == PairingProof.writeLength)
-        let decoded = try PairingProof.decodeWrite(write)
-        #expect(decoded.phonePublicKey == PairingHandshake.publicKey(phone))
-        #expect(try PairingProof.decodeOffer(PairingProof.encodeOffer(publicKey: PairingHandshake.publicKey(mac))) == PairingHandshake.publicKey(mac))
+        #expect(offer.publicKey == PairingHandshake.publicKey(mac))
         #expect(try PairingProof.decodeSealed(PairingProof.encodeSealed(sealed)) == sealed)
         #expect(throws: SitBreakBLEProtocol.CodecError.malformed) {
             try PairingProof.decodeSealed(PairingProof.encodeFailure())
         }
-    }
-
-    @Test func confirmDoesNotMatchAnotherNonce() throws {
-        let mac = PairingHandshake.makePrivateKey()
-        let phone = PairingHandshake.makePrivateKey()
-        let confirm = try PairingHandshake.confirmTag(
-            privateKey: phone,
-            peerPublic: PairingHandshake.publicKey(mac),
-            macID: macID,
-            nonce: nonce
-        )
-        #expect(
-            !PairingHandshake.verifyConfirm(
-                privateKey: mac,
-                peerPublic: PairingHandshake.publicKey(phone),
-                confirm: confirm,
-                macID: macID,
-                nonce: Data(repeating: 9, count: 16)
-            )
-        )
+        #expect(PairingProof.isPending(PairingProof.encodePending()))
+        #expect(PairingProof.isDenied(PairingProof.encodeDenied()))
     }
 
     @Test func sniffedPublicValuesCannotOpenTheSecret() throws {
@@ -87,7 +114,8 @@ struct PairingHandshakeTests {
             privateKey: mac,
             peerPublic: PairingHandshake.publicKey(phone),
             macID: macID,
-            nonce: nonce
+            macNonce: macNonce,
+            phoneNonce: phoneNonce
         )
         let stranger = PairingHandshake.makePrivateKey()
         var opened = false
@@ -97,7 +125,8 @@ struct PairingHandshakeTests {
                 privateKey: stranger,
                 peerPublic: PairingHandshake.publicKey(mac),
                 macID: macID,
-                nonce: nonce
+                macNonce: macNonce,
+                phoneNonce: phoneNonce
             )
             opened = true
         } catch {

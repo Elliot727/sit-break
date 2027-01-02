@@ -1,6 +1,6 @@
 import Foundation
 
-/// Mac-side window during which a bonded companion may take the secret.
+/// Mac-side pairing window: commit/reveal, one Allow/Deny at a time.
 public struct PairingSession: Equatable, Sendable {
     public static let window: TimeInterval = 120
     public static let maxAttempts = 5
@@ -8,31 +8,53 @@ public struct PairingSession: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         case idle
         case listening(expiresAt: Date, failures: Int)
+        case awaitingApproval(expiresAt: Date, failures: Int, central: UUID, sas: ShortAuthString)
     }
 
-    public enum Verdict: Equatable, Sendable {
-        case accepted
+    public enum Outcome: Equatable, Sendable {
+        case committed
+        case awaitingApproval(ShortAuthString)
+        case sealedAllowed
         case rejected
+        case busy
         case expired
         case lockedOut
         case idle
+        case denied
     }
 
     public var phase: Phase = .idle
+    public private(set) var commitments: [UUID: Data] = [:]
+    public private(set) var approvedCentral: UUID?
 
     public init() {}
 
     public var isListening: Bool {
-        if case .listening = phase { return true }
-        return false
+        switch phase {
+        case .idle:
+            return false
+        case .listening, .awaitingApproval:
+            return true
+        }
+    }
+
+    public var pendingApproval: (central: UUID, sas: ShortAuthString)? {
+        if case .awaitingApproval(_, _, let central, let sas) = phase {
+            return (central, sas)
+        }
+        return nil
     }
 
     public mutating func begin(now: Date) {
         phase = .listening(expiresAt: now.addingTimeInterval(Self.window), failures: 0)
+        commitments.removeAll()
+        approvedCentral = nil
     }
 
     public mutating func cancel() {
         phase = .idle
+        commitments.removeAll()
+        approvedCentral = nil
     }
 
     /// Drop an expired window. Returns true when pairing mode is still open.
@@ -41,9 +63,11 @@ public struct PairingSession: Equatable, Sendable {
         switch phase {
         case .idle:
             return false
-        case .listening(let expiresAt, _):
+        case .listening(let expiresAt, _), .awaitingApproval(let expiresAt, _, _, _):
             if now >= expiresAt {
                 phase = .idle
+                commitments.removeAll()
+                approvedCentral = nil
                 return false
             }
             return true
@@ -54,26 +78,99 @@ public struct PairingSession: Equatable, Sendable {
         switch phase {
         case .idle:
             return 0
-        case .listening(let expiresAt, _):
+        case .listening(let expiresAt, _), .awaitingApproval(let expiresAt, _, _, _):
             return max(0, Int(expiresAt.timeIntervalSince(now).rounded(.down)))
         }
     }
 
-    public mutating func submit(valid: Bool, now: Date) -> Verdict {
+    public mutating func noteCommit(central: UUID, commitment: Data, now: Date) -> Outcome {
         guard refresh(now: now) else { return .expired }
-        guard case .listening(let expiresAt, let failures) = phase else {
+        switch phase {
+        case .idle:
             return .idle
+        case .awaitingApproval:
+            return .busy
+        case .listening:
+            commitments[central] = commitment
+            approvedCentral = nil
+            return .committed
         }
-        if failures >= Self.maxAttempts {
-            phase = .idle
-            return .lockedOut
+    }
+
+    public mutating func noteReveal(
+        central: UUID,
+        publicKey: Data,
+        nonce: Data,
+        sas: ShortAuthString,
+        now: Date
+    ) -> Outcome {
+        guard refresh(now: now) else { return .expired }
+        switch phase {
+        case .idle:
+            return .idle
+        case .awaitingApproval:
+            return .busy
+        case .listening(let expiresAt, let failures):
+            if failures >= Self.maxAttempts {
+                phase = .idle
+                return .lockedOut
+            }
+            guard let commitment = commitments[central] else {
+                return fail(expiresAt: expiresAt, failures: failures)
+            }
+            guard PairingCommitment.verify(commitment, publicKey: publicKey, nonce: nonce) else {
+                return fail(expiresAt: expiresAt, failures: failures)
+            }
+            phase = .awaitingApproval(
+                expiresAt: expiresAt,
+                failures: failures,
+                central: central,
+                sas: sas
+            )
+            return .awaitingApproval(sas)
         }
-        if valid {
-            return .accepted
+    }
+
+    public mutating func allow(central: UUID, now: Date) -> Outcome {
+        guard refresh(now: now) else { return .expired }
+        guard case .awaitingApproval(let expiresAt, let failures, let pending, _) = phase else {
+            return .rejected
         }
+        guard pending == central else { return .busy }
+        approvedCentral = central
+        commitments.removeValue(forKey: central)
+        phase = .listening(expiresAt: expiresAt, failures: failures)
+        return .sealedAllowed
+    }
+
+    public mutating func deny(central: UUID, now: Date) -> Outcome {
+        guard refresh(now: now) else { return .expired }
+        guard case .awaitingApproval(let expiresAt, let failures, let pending, _) = phase else {
+            return .rejected
+        }
+        guard pending == central else { return .busy }
+        approvedCentral = nil
+        commitments.removeValue(forKey: central)
+        _ = fail(expiresAt: expiresAt, failures: failures)
+        return .denied
+    }
+
+    public func canSeal(_ central: UUID) -> Bool {
+        approvedCentral == central
+    }
+
+    public mutating func takeApproval(_ central: UUID) -> Bool {
+        guard approvedCentral == central else { return false }
+        approvedCentral = nil
+        return true
+    }
+
+    private mutating func fail(expiresAt: Date, failures: Int) -> Outcome {
         let nextFailures = failures + 1
+        approvedCentral = nil
         if nextFailures >= Self.maxAttempts {
             phase = .idle
+            commitments.removeAll()
             return .lockedOut
         }
         phase = .listening(expiresAt: expiresAt, failures: nextFailures)
