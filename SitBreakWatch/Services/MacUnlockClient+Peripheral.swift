@@ -18,7 +18,12 @@ extension MacUnlockClient: CBPeripheralDelegate {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         let uuid = characteristic.uuid.uuidString
         let data = characteristic.value
+        let readError = error
         Task { @MainActor in
+            if let readError {
+                self.handleProtectedReadFailed(uuid, error: readError)
+                return
+            }
             guard let data else { return }
             switch uuid {
             case SitBreakBLEProtocol.statusCharacteristicUUIDString:

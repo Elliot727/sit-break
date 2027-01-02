@@ -84,7 +84,7 @@ struct SitBreakSettingsTests {
         #expect(next?.sitDurationMinutes == 15)
         #expect(next?.holdForMicrophone == false)
         #expect(next?.showLiveActivity == false)
-        #expect(next?.idleCreditThreshold == 10 * 60)
+        #expect(next?.idleCreditThreshold == 10 * 60.0)
         var invalid = SitBreakBLEProtocol.ConfigPayload(stepTarget: 150, aptResetEnabled: true)
         invalid.command = "NOPE"
         #expect(settings.applying(invalid) == nil)

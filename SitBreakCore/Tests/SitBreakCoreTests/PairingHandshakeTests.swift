@@ -7,7 +7,6 @@ import Testing
 struct PairingHandshakeTests {
     private let macID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
     private let nonce = Data(repeating: 3, count: 16)
-    private let code = PairingCode(digits: "424242")!
 
     @Test func sealedSecretRoundTrips() throws {
         let mac = PairingHandshake.makePrivateKey()
@@ -16,7 +15,6 @@ struct PairingHandshakeTests {
         let confirm = try PairingHandshake.confirmTag(
             privateKey: phone,
             peerPublic: PairingHandshake.publicKey(mac),
-            code: code,
             macID: macID,
             nonce: nonce
         )
@@ -26,7 +24,6 @@ struct PairingHandshakeTests {
                 privateKey: mac,
                 peerPublic: PairingHandshake.publicKey(phone),
                 confirm: confirm,
-                code: code,
                 macID: macID,
                 nonce: nonce
             )
@@ -61,13 +58,12 @@ struct PairingHandshakeTests {
         }
     }
 
-    @Test func wrongCodeFailsConfirm() throws {
+    @Test func confirmDoesNotMatchAnotherNonce() throws {
         let mac = PairingHandshake.makePrivateKey()
         let phone = PairingHandshake.makePrivateKey()
         let confirm = try PairingHandshake.confirmTag(
             privateKey: phone,
             peerPublic: PairingHandshake.publicKey(mac),
-            code: code,
             macID: macID,
             nonce: nonce
         )
@@ -76,9 +72,8 @@ struct PairingHandshakeTests {
                 privateKey: mac,
                 peerPublic: PairingHandshake.publicKey(phone),
                 confirm: confirm,
-                code: PairingCode(digits: "111111")!,
                 macID: macID,
-                nonce: nonce
+                nonce: Data(repeating: 9, count: 16)
             )
         )
     }

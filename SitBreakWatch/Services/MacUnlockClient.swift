@@ -88,7 +88,9 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var challengeCharacteristic: CBCharacteristic?
     var pairingCharacteristic: CBCharacteristic?
     var credential: PairedMacCredential?
-    var pairingCode: PairingCode?
+    /// Unpaired, and willing to bond when the Mac opens its window.
+    var wantsPairing = false
+    var protectedReadAttempts = 0
     var pairingPrivateKeyRaw: Data?
     var pairingPeerPublic: Data?
     var challengeNonce: Data?

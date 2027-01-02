@@ -24,8 +24,7 @@ final class BreakSessionModel {
     var watchHasSignaledThisBreak = false
     var handoverTask: Task<Void, Never>?
     var successHapticTick = 0
-    var pairingDigits = ""
-    var pairingMessage = CompanionPairingCopy.unpaired
+    var pairingMessage = CompanionPairingCopy.waiting
 
     /// Observable walk owner. Views and Live Activity read this when it changes.
     var walkOwner: WalkOwner { walkDecision.owner }
@@ -125,6 +124,8 @@ final class BreakSessionModel {
             pairingMessage = CompanionPairingCopy.paired
         } else {
             ble.applyPairedCredential(nil)
+            ble.beginAutoPairing()
+            pairingMessage = CompanionPairingCopy.waiting
         }
         if let fired = (notifier as? IOSBreakNotifier)?.rearmStoredAlert() {
             alertPlan.suppressDuplicates(since: fired)
@@ -169,27 +170,22 @@ final class BreakSessionModel {
         refreshLiveActivity()
     }
 
-    func pairWithMac() {
-        guard let code = PairingCode(digits: pairingDigits) else {
-            pairingMessage = "Enter the 6-digit code"
-            return
-        }
-        pairingMessage = CompanionPairingCopy.looking
-        ble.beginPairing(with: code)
-    }
-
     func forgetMac() {
         storePairedCredential(nil)
-        pairingDigits = ""
-        pairingMessage = CompanionPairingCopy.unpaired
-        ble.cancelPairing()
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
     }
 
     func storePairedCredential(_ credential: PairedMacCredential?) {
         PairingCredentialStore.save(credential)
         ble.applyPairedCredential(credential)
         companion?.pingPairing(credential)
-        pairingMessage = credential == nil ? CompanionPairingCopy.unpaired : CompanionPairingCopy.paired
+        if credential != nil {
+            pairingMessage = CompanionPairingCopy.paired
+            return
+        }
+        pairingMessage = CompanionPairingCopy.waiting
+        ble.beginAutoPairing()
     }
 
     func attachCompanion(_ link: any CompanionLinking) {

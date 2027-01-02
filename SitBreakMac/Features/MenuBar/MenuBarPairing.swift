@@ -1,3 +1,4 @@
+import SitBreakCore
 import SwiftUI
 
 struct MenuBarPairing: View {
@@ -5,11 +6,8 @@ struct MenuBarPairing: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SitBreakSpace.sm) {
-            if let pairingCode = model.pairingCode {
-                Text(pairingCode)
-                    .font(.title2.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(SitBreakStyle.ink)
-                Text("Enter this on iPhone. \(model.pairingSecondsRemaining)s left.")
+            if model.isPairing {
+                Text("iPhone and Watch can connect. \(model.pairingSecondsRemaining)s left.")
                     .font(.caption)
                     .foregroundStyle(SitBreakStyle.secondaryInk)
             }

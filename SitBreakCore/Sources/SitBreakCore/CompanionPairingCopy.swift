@@ -2,11 +2,12 @@ import Foundation
 
 /// Companion copy for pairing and protocol mismatch.
 public enum CompanionPairingCopy {
-    public static let unpaired = "Pair with your Mac"
+    public static let unpaired = "Not paired"
+    public static let waiting = "Waiting for the Mac to allow a new device"
     public static let updateAll = "Update Sit Break on all devices"
-    public static let wrongCode = "Wrong code"
-    public static let expired = "Code expired"
+    public static let failed = "Could not pair. Start again on the Mac."
+    public static let expired = "Start pairing on the Mac again."
     public static let lockedOut = "Too many tries. Start pairing on the Mac again."
-    public static let looking = "Looking for your Mac…"
+    public static let looking = "Connecting…"
     public static let paired = "Paired"
 }

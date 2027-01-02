@@ -1,13 +1,11 @@
 import CryptoKit
 import Foundation
 
-/// X25519 pairing so the 6-digit code is not a BLE-visible verifier.
+/// Wraps the Mac secret for a companion that has already bonded.
 ///
-/// A sniffer that only has the public keys, confirm tag, and sealed secret
-/// cannot try codes offline: the tag and wrap key come from the DH shared
-/// secret. CryptoKit has no SPAKE2; an active GATT proxy that splits the
-/// handshake can still brute-force the code against its own DH. Residual
-/// risk is proximity, the 2-minute window, and five tries.
+/// The bond is the system Bluetooth pairing triggered by encryption-required
+/// characteristics. There is no app code. The confirm tag only checks that the
+/// public key in the write matches the private key that can open the secret.
 public enum PairingHandshake {
     public static let publicKeyLength = 32
     public static let confirmLength = 16
@@ -27,7 +25,6 @@ public enum PairingHandshake {
     public static func confirmTag(
         privateKey: Curve25519.KeyAgreement.PrivateKey,
         peerPublic: Data,
-        code: PairingCode,
         macID: UUID,
         nonce: Data
     ) throws -> Data {
@@ -35,12 +32,9 @@ public enum PairingHandshake {
             privateKey: privateKey,
             peerPublic: peerPublic,
             macID: macID,
-            info: "sitbreak-confirm-v2"
+            info: "sitbreak-confirm-v3"
         )
-        let mac = HMAC<SHA256>.authenticationCode(
-            for: confirmMessage(code: code, nonce: nonce),
-            using: key
-        )
+        let mac = HMAC<SHA256>.authenticationCode(for: nonce, using: key)
         return Data(mac.prefix(confirmLength))
     }
 
@@ -48,14 +42,12 @@ public enum PairingHandshake {
         privateKey: Curve25519.KeyAgreement.PrivateKey,
         peerPublic: Data,
         confirm: Data,
-        code: PairingCode,
         macID: UUID,
         nonce: Data
     ) -> Bool {
         guard let expected = try? confirmTag(
             privateKey: privateKey,
             peerPublic: peerPublic,
-            code: code,
             macID: macID,
             nonce: nonce
         ) else {
@@ -128,11 +120,5 @@ public enum PairingHandshake {
             sharedInfo: Data(info.utf8),
             outputByteCount: 32
         )
-    }
-
-    private static func confirmMessage(code: PairingCode, nonce: Data) -> Data {
-        var data = nonce
-        data.append(contentsOf: Data(code.digits.utf8))
-        return data
     }
 }

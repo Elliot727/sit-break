@@ -144,6 +144,7 @@ final class BreakSessionModel {
             ble.applyPairedCredential(stored)
         } else {
             ble.applyPairedCredential(nil)
+            ble.beginAutoPairing()
         }
         notifier.requestPermission()
         syncBLE()
@@ -160,6 +161,9 @@ final class BreakSessionModel {
     func storePairedCredential(_ credential: PairedMacCredential?) {
         PairingCredentialStore.save(credential)
         ble.applyPairedCredential(credential)
+        if credential == nil {
+            ble.beginAutoPairing()
+        }
     }
 
     func applyPairedCredentialFromPhone(_ credential: PairedMacCredential?, clears: Bool) {

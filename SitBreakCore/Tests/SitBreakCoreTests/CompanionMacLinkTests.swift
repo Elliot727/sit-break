@@ -16,7 +16,7 @@ struct CompanionMacLinkTests {
         "Bluetooth off",
         "Bluetooth access denied",
         "Unlock not sent",
-        "Pair with your Mac",
+        "Not paired",
         "Update Sit Break on all devices",
     ])
     func walkKeepsKnownLinkCaptions(_ label: String) {

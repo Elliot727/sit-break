@@ -102,7 +102,7 @@ public protocol MacUnlockTransport: AnyObject {
     var onPairingFailed: ((String) -> Void)? { get set }
     var onCredentialInvalidated: (() -> Void)? { get set }
     func applyPairedCredential(_ credential: PairedMacCredential?)
-    func beginPairing(with code: PairingCode)
+    func beginAutoPairing()
     func cancelPairing()
     func keepAlive()
     func peekStatusWhileOpen()
@@ -157,7 +157,7 @@ extension CompanionLinking {
 
 extension MacUnlockTransport {
     public func applyPairedCredential(_ credential: PairedMacCredential?) {}
-    public func beginPairing(with code: PairingCode) {}
+    public func beginAutoPairing() {}
     public func cancelPairing() {}
 }
 

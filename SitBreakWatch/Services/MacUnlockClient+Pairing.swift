@@ -5,7 +5,7 @@ import SitBreakCore
 
 extension MacUnlockClient {
     var wantsMacLink: Bool {
-        credential != nil || pairingCode != nil
+        credential != nil || wantsPairing
     }
 
     func applyPairedCredential(_ credential: PairedMacCredential?) {
@@ -13,21 +13,24 @@ extension MacUnlockClient {
         pendingUnlocks.adopt(for: credential)
         pendingUnlock = pendingUnlocks.encoded
         if credential == nil {
-            pairingCode = nil
+            wantsPairing = false
             resetLinkSecrets()
             if state != .poweredOff, state != .unauthorized, state != .versionMismatch {
                 state = .unpaired
             }
             return
         }
+        wantsPairing = false
         skippedPeripheralIDs.removeAll()
         if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
         }
     }
 
-    func beginPairing(with code: PairingCode) {
-        pairingCode = code
+    func beginAutoPairing() {
+        guard credential == nil else { return }
+        wantsPairing = true
+        protectedReadAttempts = 0
         pairingPrivateKeyRaw = nil
         pairingPeerPublic = nil
         skippedPeripheralIDs.removeAll()
@@ -37,7 +40,7 @@ extension MacUnlockClient {
     }
 
     func cancelPairing() {
-        pairingCode = nil
+        wantsPairing = false
         pairingPrivateKeyRaw = nil
         pairingPeerPublic = nil
         if credential == nil {
@@ -52,7 +55,7 @@ extension MacUnlockClient {
         switch MacDiscoveryPolicy.decide(
             credential: credential,
             identity: identity,
-            pairingInProgress: pairingCode != nil
+            pairingInProgress: wantsPairing
         ) {
         case .versionMismatch:
             state = .versionMismatch
@@ -92,7 +95,7 @@ extension MacUnlockClient {
         guard data.count == SitBreakBLEProtocol.challengeLength else { return }
         challengeNonce = data
         writeCounter = 0
-        if pairingCode != nil {
+        if wantsPairing {
             if let pairingCharacteristic {
                 peripheral?.readValue(for: pairingCharacteristic)
             }
@@ -112,14 +115,14 @@ extension MacUnlockClient {
             submitPairingHandshake(macPublic: macPublic)
             return
         }
-        guard let pairingCode,
+        guard wantsPairing,
               let challengeNonce,
               let identity = scannedIdentity,
               let privateRaw = pairingPrivateKeyRaw,
               let peerPublic = pairingPeerPublic,
               let privateKey = try? PairingHandshake.privateKey(raw: privateRaw)
         else {
-            onPairingFailed?(CompanionPairingCopy.wrongCode)
+            onPairingFailed?(CompanionPairingCopy.failed)
             return
         }
         guard let sealed = try? PairingProof.decodeSealed(data),
@@ -132,13 +135,14 @@ extension MacUnlockClient {
               ),
               secret.count == PairedMacCredential.secretLength
         else {
-            onPairingFailed?(CompanionPairingCopy.wrongCode)
+            onPairingFailed?(CompanionPairingCopy.failed)
             rejectCurrentPeripheral(keepSkipping: true)
             return
         }
         let credential = PairedMacCredential(macID: identity.macID, secret: secret, secretEpoch: identity.secretEpoch)
         self.credential = credential
-        self.pairingCode = nil
+        wantsPairing = false
+        protectedReadAttempts = 0
         pairingPrivateKeyRaw = nil
         pairingPeerPublic = nil
         onPaired?(credential)
@@ -146,8 +150,33 @@ extension MacUnlockClient {
         flushPendingWrites()
     }
 
+    func handleProtectedReadFailed(_ uuid: String, error: Error) {
+        let protected = uuid == SitBreakBLEProtocol.pairingCharacteristicUUIDString
+            || uuid == SitBreakBLEProtocol.challengeCharacteristicUUIDString
+        guard wantsPairing, credential == nil, protected else { return }
+        let nsError = error as NSError
+        let bonding = nsError.domain == CBATTErrorDomain
+            && (nsError.code == CBATTError.insufficientAuthentication.rawValue
+                || nsError.code == CBATTError.insufficientEncryption.rawValue)
+        protectedReadAttempts += 1
+        guard bonding, protectedReadAttempts <= 8 else {
+            onPairingFailed?(CompanionPairingCopy.failed)
+            rejectCurrentPeripheral(keepSkipping: true)
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard self.wantsPairing, self.credential == nil else { return }
+            if uuid == SitBreakBLEProtocol.challengeCharacteristicUUIDString, let challengeCharacteristic {
+                self.peripheral?.readValue(for: challengeCharacteristic)
+            } else if let pairingCharacteristic {
+                self.peripheral?.readValue(for: pairingCharacteristic)
+            }
+        }
+    }
+
     func submitPairingHandshake(macPublic: Data) {
-        guard let pairingCode, let pairingCharacteristic, let peripheral else { return }
+        guard wantsPairing, let pairingCharacteristic, let peripheral else { return }
         guard let nonce = challengeNonce else {
             if let challengeCharacteristic {
                 peripheral.readValue(for: challengeCharacteristic)
@@ -164,11 +193,10 @@ extension MacUnlockClient {
         guard let confirm = try? PairingHandshake.confirmTag(
             privateKey: phoneKey,
             peerPublic: macPublic,
-            code: pairingCode,
             macID: identity.macID,
             nonce: nonce
         ) else {
-            onPairingFailed?(CompanionPairingCopy.wrongCode)
+            onPairingFailed?(CompanionPairingCopy.failed)
             return
         }
         pairingPrivateKeyRaw = phoneKey.rawRepresentation
@@ -182,7 +210,7 @@ extension MacUnlockClient {
 
     func finishPairingWrite(failed: Bool) {
         if failed {
-            onPairingFailed?(CompanionPairingCopy.wrongCode)
+            onPairingFailed?(CompanionPairingCopy.failed)
             rejectCurrentPeripheral(keepSkipping: true)
             return
         }

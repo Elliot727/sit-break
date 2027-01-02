@@ -57,9 +57,8 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
     }
 
     func beginPairing() {
-        let code = PairingCode.random()
         auth.withLock { state in
-            state.pairing.begin(code: code, now: Date())
+            state.pairing.begin(now: Date())
         }
         log.info("Pairing window opened")
     }
@@ -224,7 +223,7 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             type: CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID),
             properties: [.write],
             value: nil,
-            permissions: [.writeable]
+            permissions: [.writeable, .writeEncryptionRequired]
         )
         let status = CBMutableCharacteristic(
             type: CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID),
@@ -242,13 +241,13 @@ final class BreakPeripheral: NSObject, CBPeripheralManagerDelegate, BreakAdverti
             type: CBUUID(nsuuid: SitBreakBLEProtocol.challengeCharacteristicUUID),
             properties: [.read],
             value: nil,
-            permissions: [.readable]
+            permissions: [.readable, .readEncryptionRequired]
         )
         let pairing = CBMutableCharacteristic(
             type: CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID),
             properties: [.write, .read],
             value: nil,
-            permissions: [.writeable, .readable]
+            permissions: [.readable, .readEncryptionRequired, .writeable, .writeEncryptionRequired]
         )
         unlockCharacteristic = unlock
         statusCharacteristic = status

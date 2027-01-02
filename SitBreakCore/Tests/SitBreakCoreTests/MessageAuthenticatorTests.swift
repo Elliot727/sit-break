@@ -69,10 +69,14 @@ struct MessageAuthenticatorTests {
 
     @Test func replayGuardStartsEmptyThenRejectsDuplicates() {
         var replay = ReplayGuard()
-        #expect(replay.accept(1))
-        #expect(!replay.accept(1))
-        #expect(!replay.accept(0))
-        #expect(replay.accept(2))
+        let first = replay.accept(1)
+        let duplicate = replay.accept(1)
+        let zero = replay.accept(0)
+        let second = replay.accept(2)
+        #expect(first)
+        #expect(!duplicate)
+        #expect(!zero)
+        #expect(second)
     }
 
     @Test func sealedConfigAndStartStillFitATT() {

@@ -9,7 +9,7 @@ struct HandshakeStepView: View {
         OnboardingPage(
             title: "Open the app\non your Mac",
             unit: unit,
-            hint: "Pair in Settings with the code from your Mac.",
+            hint: "Choose Pair a device on the Mac. This iPhone connects on its own.",
             buttonTitle: "Done",
             hero: {
                 HandshakeMark(linked: session.isConnected)

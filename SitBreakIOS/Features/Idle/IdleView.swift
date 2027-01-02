@@ -101,7 +101,7 @@ struct IdleView: View {
         case .bluetoothOff: return "Turn it on to reach your Mac."
         case .bluetoothDenied: return "Allow Bluetooth in Settings."
         case .searching: return "Keep your iPhone nearby."
-        case .unpaired: return "Enter the code from your Mac in Settings."
+        case .unpaired: return "Choose Pair a device on the Mac."
         case .needsUpdate: return "Install the same version on Mac, iPhone, and Watch."
         case .online, .offline: return "Steps still counting."
         }

@@ -34,8 +34,8 @@ final class AppModel {
     private(set) var radioNote: String?
     /// True while the iPhone or Watch is connected over Bluetooth.
     private(set) var phoneLinked = false
-    /// Six-digit code while pairing mode is open. Nil otherwise.
-    private(set) var pairingCode: String?
+    /// True while a new phone or Watch may bond.
+    private(set) var isPairing = false
     private(set) var pairingSecondsRemaining = 0
     /// True after the centered intro is dismissed. Linking a device does not set this.
     private(set) var introDismissed = false
@@ -69,8 +69,6 @@ final class AppModel {
     var isBreakActive: Bool {
         phase == .activeBreak
     }
-
-    var isPairing: Bool { pairingCode != nil }
 
     var formattedCountdown: String { countdownText }
 
@@ -316,7 +314,7 @@ final class AppModel {
 
     private func refreshPairing() {
         let presentation = peripheral.pairingPresentation(now: Date())
-        pairingCode = presentation.codeDisplay
+        isPairing = presentation.isPairing
         pairingSecondsRemaining = presentation.remainingSeconds
     }
 

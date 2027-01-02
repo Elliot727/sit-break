@@ -1,13 +1,13 @@
 import Foundation
 
-/// Mac-side pairing window: a code, an expiry, and a wrong-attempt counter.
+/// Mac-side window during which a bonded companion may take the secret.
 public struct PairingSession: Equatable, Sendable {
     public static let window: TimeInterval = 120
     public static let maxAttempts = 5
 
     public enum Phase: Equatable, Sendable {
         case idle
-        case listening(code: PairingCode, expiresAt: Date, failures: Int)
+        case listening(expiresAt: Date, failures: Int)
     }
 
     public enum Verdict: Equatable, Sendable {
@@ -27,12 +27,8 @@ public struct PairingSession: Equatable, Sendable {
         return false
     }
 
-    public mutating func begin(code: PairingCode, now: Date) {
-        phase = .listening(
-            code: code,
-            expiresAt: now.addingTimeInterval(Self.window),
-            failures: 0
-        )
+    public mutating func begin(now: Date) {
+        phase = .listening(expiresAt: now.addingTimeInterval(Self.window), failures: 0)
     }
 
     public mutating func cancel() {
@@ -45,7 +41,7 @@ public struct PairingSession: Equatable, Sendable {
         switch phase {
         case .idle:
             return false
-        case .listening(_, let expiresAt, _):
+        case .listening(let expiresAt, _):
             if now >= expiresAt {
                 phase = .idle
                 return false
@@ -58,23 +54,14 @@ public struct PairingSession: Equatable, Sendable {
         switch phase {
         case .idle:
             return 0
-        case .listening(_, let expiresAt, _):
+        case .listening(let expiresAt, _):
             return max(0, Int(expiresAt.timeIntervalSince(now).rounded(.down)))
-        }
-    }
-
-    public var displayedCode: PairingCode? {
-        switch phase {
-        case .idle:
-            return nil
-        case .listening(let code, _, _):
-            return code
         }
     }
 
     public mutating func submit(valid: Bool, now: Date) -> Verdict {
         guard refresh(now: now) else { return .expired }
-        guard case .listening(let code, let expiresAt, let failures) = phase else {
+        guard case .listening(let expiresAt, let failures) = phase else {
             return .idle
         }
         if failures >= Self.maxAttempts {
@@ -90,18 +77,16 @@ public struct PairingSession: Equatable, Sendable {
             phase = .idle
             return .lockedOut
         }
-        phase = .listening(code: code, expiresAt: expiresAt, failures: nextFailures)
+        phase = .listening(expiresAt: expiresAt, failures: nextFailures)
         return .rejected
     }
 }
 
 public struct MacPairingPresentation: Equatable, Sendable {
-    public var codeDisplay: String?
     public var remainingSeconds: Int
     public var isPairing: Bool
 
-    public init(codeDisplay: String? = nil, remainingSeconds: Int = 0, isPairing: Bool = false) {
-        self.codeDisplay = codeDisplay
+    public init(remainingSeconds: Int = 0, isPairing: Bool = false) {
         self.remainingSeconds = remainingSeconds
         self.isPairing = isPairing
     }
@@ -110,7 +95,6 @@ public struct MacPairingPresentation: Equatable, Sendable {
         var session = session
         let pairing = session.refresh(now: now)
         return MacPairingPresentation(
-            codeDisplay: session.displayedCode?.display,
             remainingSeconds: session.remainingSeconds(now: now),
             isPairing: pairing
         )

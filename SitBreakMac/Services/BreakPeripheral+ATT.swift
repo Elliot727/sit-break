@@ -17,16 +17,13 @@ extension BreakPeripheral {
             peripheral.respond(to: request, withResult: .requestNotSupported)
             return nil
         }
-        let opened: Result<Data, CBATTError.Code> = auth.withLock { state in
+        guard let payload = auth.withLock({ state in
             state.openCommand(data, central: central)
-        }
-        switch opened {
-        case .failure(let code):
-            peripheral.respond(to: request, withResult: code)
+        }) else {
+            peripheral.respond(to: request, withResult: .insufficientAuthentication)
             return nil
-        case .success(let payload):
-            return dispatchCommand(payload, request: request, peripheral: peripheral)
         }
+        return dispatchCommand(payload, request: request, peripheral: peripheral)
     }
 
     nonisolated func handleRead(_ request: CBATTRequest, on peripheral: CBPeripheralManager) {
@@ -114,8 +111,7 @@ extension BreakPeripheral {
 
 extension PeripheralAuthState {
     mutating func handlePairingWrite(_ data: Data, central: UUID, now: Date) -> CBATTError.Code {
-        pairing.refresh(now: now)
-        guard case .listening(let code, _, _) = pairing.phase else {
+        guard pairing.refresh(now: now) else {
             return .insufficientAuthorization
         }
         guard let session = centrals[central] else {
@@ -134,7 +130,6 @@ extension PeripheralAuthState {
             privateKey: privateKey,
             peerPublic: decoded.phonePublicKey,
             confirm: decoded.confirm,
-            code: code,
             macID: macID,
             nonce: session.nonce
         )
@@ -160,10 +155,8 @@ extension PeripheralAuthState {
         }
     }
 
-    mutating func openCommand(_ data: Data, central: UUID) -> Result<Data, CBATTError.Code> {
-        guard let session = centrals[central] else {
-            return .failure(.insufficientAuthentication)
-        }
+    mutating func openCommand(_ data: Data, central: UUID) -> Data? {
+        guard let session = centrals[central] else { return nil }
         var replay = session.replay
         do {
             let payload = try AuthenticatedWrite.open(
@@ -173,11 +166,9 @@ extension PeripheralAuthState {
                 replay: &replay
             )
             centrals[central]?.replay = replay
-            return .success(payload)
-        } catch SitBreakBLEProtocol.CodecError.replayed {
-            return .failure(.insufficientAuthentication)
+            return payload
         } catch {
-            return .failure(.insufficientAuthentication)
+            return nil
         }
     }
 
