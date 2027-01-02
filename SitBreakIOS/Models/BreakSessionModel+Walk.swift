@@ -173,6 +173,8 @@ extension BreakSessionModel {
     }
 
     func applyOwner(_ owner: WalkOwner, carried: Int) {
+        // Ownership copy must land even when steps did not change.
+        defer { refreshLiveActivity() }
         let wasCounting = isCountingWalk
         walkDecision = WalkOwnerDecision(
             owner: owner,
@@ -187,13 +189,9 @@ extension BreakSessionModel {
                 phase = .walking
             }
             startHandoverWatch()
-            refreshLiveActivity()
             return
         }
-        guard counting, !wasCounting, phase == .walking else {
-            refreshLiveActivity()
-            return
-        }
+        guard counting, !wasCounting, phase == .walking else { return }
         let seeded = BreakWalkMerge.baseline(
             carried: carried,
             remoteLiveSteps: ble.remoteLiveSteps,
@@ -215,15 +213,10 @@ extension BreakSessionModel {
                 aptResetCompleted = false
                 finishResetAndUnlock()
             }
-            refreshLiveActivity()
             return
         }
-        guard phase == .walking, isCountingWalk else {
-            refreshLiveActivity()
-            return
-        }
+        guard phase == .walking, isCountingWalk else { return }
         startPedometer(from: stepOrigin)
-        refreshLiveActivity()
     }
 
     func startPedometer(from origin: Date) {

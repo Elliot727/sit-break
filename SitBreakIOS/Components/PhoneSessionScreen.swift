@@ -10,7 +10,7 @@ struct PhoneSessionScreen<Extra: View>: View {
     var ticker: Double? = nil
     var caption: String
     var handoff: WalkHandoffIndicator? = nil
-    var valueSize: CGFloat = 64,
+    var valueSize: CGFloat = 64
     var panelTitle: String
     var panelSubtitle: String
     var warning: String? = nil

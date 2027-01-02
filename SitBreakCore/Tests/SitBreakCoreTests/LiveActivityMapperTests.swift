@@ -176,12 +176,41 @@ struct LiveActivityMapperTests {
         #expect(unlock.title == "Unlocking")
         #expect(unlock.progress == 1)
         #expect(unlock.symbol == "lock.open")
+        #expect(unlock.handoff == nil)
 
-        let done = LiveActivitySnapshot(phase: .complete, steps: 150, macLinkKnown: true)
+        let done = LiveActivitySnapshot(
+            phase: .complete,
+            steps: 150,
+            macLinkKnown: true,
+            walkOwner: .watch
+        )
         let complete = try requireShow(done, "expected done content")
         #expect(complete.title == "Done")
         #expect(complete.caption == "steps walked")
         #expect(complete.symbol == "checkmark")
+        #expect(complete.handoff == nil)
+    }
+
+    @Test func nonWalkingPhasesIgnoreWalkOwner() throws {
+        let sending = LiveActivitySnapshot(
+            phase: .sending,
+            steps: 150,
+            macLinkKnown: true,
+            walkOwner: .watch
+        )
+        let unlock = try requireShow(sending, "expected unlocking without handoff")
+        #expect(unlock.handoff == nil)
+
+        let posture = LiveActivitySnapshot(
+            phase: .aptReset,
+            aptSecondsRemaining: 12,
+            aptDuration: 30,
+            aptDeadline: now.addingTimeInterval(12),
+            macLinkKnown: true,
+            walkOwner: .watch
+        )
+        let postureContent = try requireShow(posture, "expected posture without handoff")
+        #expect(postureContent.handoff == nil)
     }
 
     @Test func walkingWithZeroTargetHasNoProgress() throws {
@@ -207,7 +236,8 @@ struct LiveActivityMapperTests {
             steps: 40,
             stepTarget: 150,
             macLinkKnown: true,
-            showLiveActivity: false
+            showLiveActivity: false,
+            walkOwner: .watch
         )
         #expect(LiveActivityMapper.command(from: snapshot, now: now) == .end)
     }
