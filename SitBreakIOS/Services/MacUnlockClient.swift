@@ -19,6 +19,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var onStateChanged: (() -> Void)?
     var onPaired: ((PairedMacCredential) -> Void)?
     var onPairingFailed: ((String) -> Void)?
+    var onCredentialInvalidated: (() -> Void)?
 
     var remoteStepTarget: Int?
     var remoteAPTResetEnabled: Bool?
@@ -63,6 +64,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var pairingCharacteristic: CBCharacteristic?
     var credential: PairedMacCredential?
     var pairingCode: PairingCode?
+    var pairingPrivateKeyRaw: Data?
+    var pairingPeerPublic: Data?
     var challengeNonce: Data?
     var writeCounter: UInt32 = 0
     var skippedPeripheralIDs: Set<UUID> = []
@@ -91,6 +94,7 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     @MainActor
     override init() {
         super.init()
+        credential = PairingCredentialStore.load()
         rehydrateQueuedUnlock()
         resumeRadioIfUnlockQueued()
     }

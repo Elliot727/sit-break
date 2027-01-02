@@ -4,16 +4,13 @@ import Testing
 
 @Suite
 struct PairingSessionTests {
-    private let macID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
-    private let nonce = Data(repeating: 9, count: 16)
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
     @Test func acceptsAValidProofInsideTheWindow() {
         var session = PairingSession()
         let code = PairingCode(digits: "123456")!
         session.begin(code: code, now: now)
-        let proof = PairingProof.make(code: code, macID: macID, nonce: nonce)
-        #expect(session.submit(proof: proof, nonce: nonce, macID: macID, now: now) == .accepted)
+        #expect(session.submit(valid: true, now: now) == .accepted)
         #expect(!session.isListening)
     }
 
@@ -21,9 +18,8 @@ struct PairingSessionTests {
         var session = PairingSession()
         let code = PairingCode(digits: "123456")!
         session.begin(code: code, now: now)
-        let proof = PairingProof.make(code: code, macID: macID, nonce: nonce)
         let late = now.addingTimeInterval(PairingSession.window)
-        #expect(session.submit(proof: proof, nonce: nonce, macID: macID, now: late) == .expired)
+        #expect(session.submit(valid: true, now: late) == .expired)
         #expect(!session.refresh(now: late))
     }
 
@@ -31,28 +27,25 @@ struct PairingSessionTests {
         var session = PairingSession()
         let code = PairingCode(digits: "000001")!
         session.begin(code: code, now: now)
-        let proof = PairingProof.make(code: code, macID: macID, nonce: nonce)
         let almost = now.addingTimeInterval(PairingSession.window - 0.01)
-        #expect(session.submit(proof: proof, nonce: nonce, macID: macID, now: almost) == .accepted)
+        #expect(session.submit(valid: true, now: almost) == .accepted)
     }
 
     @Test func rateLimitsWrongAttempts() {
         var session = PairingSession()
         let code = PairingCode(digits: "654321")!
         session.begin(code: code, now: now)
-        let wrong = PairingProof.make(code: PairingCode(digits: "111111")!, macID: macID, nonce: nonce)
         for _ in 1..<PairingSession.maxAttempts {
-            #expect(session.submit(proof: wrong, nonce: nonce, macID: macID, now: now) == .rejected)
+            #expect(session.submit(valid: false, now: now) == .rejected)
         }
-        #expect(session.submit(proof: wrong, nonce: nonce, macID: macID, now: now) == .lockedOut)
-        let right = PairingProof.make(code: code, macID: macID, nonce: nonce)
-        #expect(session.submit(proof: right, nonce: nonce, macID: macID, now: now) == .lockedOut)
+        #expect(session.submit(valid: false, now: now) == .lockedOut)
+        #expect(!session.isListening)
+        #expect(session.submit(valid: true, now: now) == .expired)
     }
 
-    @Test func idleSubmitIsIdle() {
+    @Test func idleSubmitIsExpired() {
         var session = PairingSession()
-        let proof = PairingProof.make(code: PairingCode(digits: "123456")!, macID: macID, nonce: nonce)
-        #expect(session.submit(proof: proof, nonce: nonce, macID: macID, now: now) == .expired)
+        #expect(session.submit(valid: true, now: now) == .expired)
     }
 
     @Test func beginReplacesTheWindow() {

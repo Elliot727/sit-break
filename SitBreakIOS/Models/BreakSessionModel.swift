@@ -115,6 +115,11 @@ final class BreakSessionModel {
                 self?.pairingMessage = message
             }
         }
+        ble.onCredentialInvalidated = { [weak self] in
+            Task { @MainActor in
+                self?.storePairedCredential(nil)
+            }
+        }
         if let stored = PairingCredentialStore.load() {
             ble.applyPairedCredential(stored)
             pairingMessage = CompanionPairingCopy.paired

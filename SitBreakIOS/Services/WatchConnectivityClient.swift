@@ -45,6 +45,14 @@ enum WatchConnectivityClient {
         try? WCSession.default.updateApplicationContext(dictionary(from: message))
     }
 
+    /// WatchConnectivity only talks to this iPhone's paired Watch, and only
+    /// after activation. Skip the long-term secret until that Watch app exists.
+    static func shouldTransmitPairingSecret() -> Bool {
+        guard isActivated else { return false }
+        let session = WCSession.default
+        return session.isPaired && session.isWatchAppInstalled
+    }
+
     static func dictionary(from message: CompanionWireMessage) -> [String: Any] {
         var payload: [String: Any] = [
             "event": message.event,
@@ -66,7 +74,7 @@ enum WatchConnectivityClient {
         if let pairedMacID = message.pairedMacID {
             payload["pairedMacID"] = pairedMacID
         }
-        if let pairedSecret = message.pairedSecret {
+        if let pairedSecret = message.pairedSecret, shouldTransmitPairingSecret() {
             payload["pairedSecret"] = pairedSecret
         }
         if let pairedEpoch = message.pairedEpoch {

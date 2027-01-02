@@ -7,7 +7,8 @@ extension MacUnlockClient {
         pendingUnlocks.enqueue(
             steps: steps,
             aptResetCompleted: aptResetCompleted,
-            breakID: walkUnlock.unlockBreakID
+            breakID: walkUnlock.unlockBreakID,
+            macID: credential?.macID
         )
         pendingUnlock = pendingUnlocks.encoded
         peekOnly = false

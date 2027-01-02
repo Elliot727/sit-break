@@ -2,6 +2,8 @@ import CryptoKit
 import Foundation
 
 /// HMAC-SHA256 tags over payload + connection nonce + write counter.
+/// The 8-byte truncation keeps sealed commands inside the 20-byte default
+/// ATT payload. Forgery is 2^64 with the connection nonce; not a pairing key.
 public struct MessageAuthenticator: Sendable {
     public static let tagLength = 8
 

@@ -5,7 +5,8 @@ import SitBreakCore
 struct CentralAuthSession: Sendable {
     var nonce: Data
     var replay: ReplayGuard
-    var wrappedSecret: Data?
+    var handshakePrivateRaw: Data?
+    var sealedSecret: Data?
 }
 
 struct PeripheralAuthState: Sendable {
@@ -23,12 +24,18 @@ struct PeripheralAuthState: Sendable {
         centrals.removeAll()
     }
 
-    mutating func nonce(for central: UUID) -> Data {
-        if let existing = centrals[central]?.nonce {
-            return existing
-        }
+    /// Fresh nonce and empty replay window on every challenge read so a
+    /// reconnect cannot replay old counters and a client that re-reads the
+    /// challenge never reseals with a spent counter.
+    mutating func rotateNonce(for central: UUID) -> Data {
         let nonce = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
-        centrals[central] = CentralAuthSession(nonce: nonce, replay: ReplayGuard(), wrappedSecret: nil)
+        let handshake = centrals[central]?.handshakePrivateRaw
+        centrals[central] = CentralAuthSession(
+            nonce: nonce,
+            replay: ReplayGuard(),
+            handshakePrivateRaw: handshake,
+            sealedSecret: nil
+        )
         return nonce
     }
 

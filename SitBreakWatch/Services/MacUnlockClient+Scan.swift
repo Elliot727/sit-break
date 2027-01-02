@@ -52,9 +52,7 @@ extension MacUnlockClient {
         identityCharacteristic = nil
         challengeCharacteristic = nil
         pairingCharacteristic = nil
-        challengeNonce = nil
-        scannedIdentity = nil
-        writeCounter = 0
+        resetLinkSecrets()
         central?.delegate = nil
         central = nil
         clearRemoteStatus()

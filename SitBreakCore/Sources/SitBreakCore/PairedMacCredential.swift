@@ -13,4 +13,11 @@ public struct PairedMacCredential: Equatable, Sendable, Codable {
     }
 
     public static let secretLength = 16
+
+    /// After #34, persist this Mac ID with the offline unlock queue and drop
+    /// a snapshot that belongs to a different (or forgotten) Mac.
+    public func ownsQueuedUnlock(macID: UUID?) -> Bool {
+        guard let macID else { return false }
+        return self.macID == macID
+    }
 }

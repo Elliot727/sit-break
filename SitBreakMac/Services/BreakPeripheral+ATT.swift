@@ -1,4 +1,5 @@
 import CoreBluetooth
+import CryptoKit
 import Foundation
 import SitBreakCore
 
@@ -46,12 +47,12 @@ extension BreakPeripheral {
             return
         }
         if uuid == CBUUID(nsuuid: SitBreakBLEProtocol.challengeCharacteristicUUID) {
-            request.value = auth.withLock { $0.nonce(for: central) }
+            request.value = auth.withLock { $0.rotateNonce(for: central) }
             peripheral.respond(to: request, withResult: .success)
             return
         }
         if uuid == CBUUID(nsuuid: SitBreakBLEProtocol.pairingCharacteristicUUID) {
-            request.value = auth.withLock { $0.pairingResult(for: central) }
+            request.value = auth.withLock { $0.pairingRead(for: central, now: Date()) }
             peripheral.respond(to: request, withResult: .success)
             return
         }
@@ -117,15 +118,40 @@ extension PeripheralAuthState {
         guard case .listening(let code, _, _) = pairing.phase else {
             return .insufficientAuthorization
         }
-        guard let proof = try? PairingProof.decodeWrite(data) else {
+        guard let session = centrals[central] else {
+            return .insufficientAuthentication
+        }
+        guard let decoded = try? PairingProof.decodeWrite(data) else {
+            _ = pairing.submit(valid: false, now: now)
             return .unlikelyError
         }
-        let nonce = nonce(for: central)
-        switch pairing.submit(proof: proof, nonce: nonce, macID: macID, now: now) {
+        guard let handshakeRaw = session.handshakePrivateRaw,
+              let privateKey = try? PairingHandshake.privateKey(raw: handshakeRaw) else {
+            _ = pairing.submit(valid: false, now: now)
+            return .unlikelyError
+        }
+        let valid = PairingHandshake.verifyConfirm(
+            privateKey: privateKey,
+            peerPublic: decoded.phonePublicKey,
+            confirm: decoded.confirm,
+            code: code,
+            macID: macID,
+            nonce: session.nonce
+        )
+        switch pairing.submit(valid: valid, now: now) {
         case .accepted:
-            var session = centrals[central] ?? CentralAuthSession(nonce: nonce, replay: ReplayGuard(), wrappedSecret: nil)
-            session.wrappedSecret = PairingProof.wrapSecret(secret, code: code, macID: macID, nonce: nonce)
-            centrals[central] = session
+            guard let sealed = try? PairingHandshake.sealSecret(
+                secret,
+                privateKey: privateKey,
+                peerPublic: decoded.phonePublicKey,
+                macID: macID,
+                nonce: session.nonce
+            ) else {
+                return .unlikelyError
+            }
+            var next = session
+            next.sealedSecret = sealed
+            centrals[central] = next
             return .success
         case .rejected:
             return .insufficientAuthentication
@@ -155,12 +181,29 @@ extension PeripheralAuthState {
         }
     }
 
-    mutating func pairingResult(for central: UUID) -> Data {
-        guard var session = centrals[central], let wrapped = session.wrappedSecret else {
-            return PairingProof.encodeResult(success: false, wrappedSecret: Data())
+    mutating func pairingRead(for central: UUID, now: Date) -> Data {
+        if var session = centrals[central], let sealed = session.sealedSecret {
+            session.sealedSecret = nil
+            centrals[central] = session
+            return PairingProof.encodeSealed(sealed)
         }
-        session.wrappedSecret = nil
+        pairing.refresh(now: now)
+        guard pairing.isListening else {
+            return PairingProof.encodeFailure()
+        }
+        var session = centrals[central] ?? CentralAuthSession(
+            nonce: SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) },
+            replay: ReplayGuard(),
+            handshakePrivateRaw: nil,
+            sealedSecret: nil
+        )
+        if session.handshakePrivateRaw == nil {
+            session.handshakePrivateRaw = PairingHandshake.makePrivateKey().rawRepresentation
+        }
         centrals[central] = session
-        return PairingProof.encodeResult(success: true, wrappedSecret: wrapped)
+        guard let privateKey = try? PairingHandshake.privateKey(raw: session.handshakePrivateRaw ?? Data()) else {
+            return PairingProof.encodeFailure()
+        }
+        return PairingProof.encodeOffer(publicKey: PairingHandshake.publicKey(privateKey))
     }
 }

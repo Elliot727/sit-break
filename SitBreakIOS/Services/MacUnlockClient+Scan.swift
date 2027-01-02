@@ -18,9 +18,7 @@ extension MacUnlockClient {
         identityCharacteristic = nil
         challengeCharacteristic = nil
         pairingCharacteristic = nil
-        challengeNonce = nil
-        scannedIdentity = nil
-        writeCounter = 0
+        resetLinkSecrets()
         central?.delegate = nil
         central = nil
     }
@@ -145,6 +143,8 @@ extension MacUnlockClient {
             }
             return
         }
+        // Identity is checked after GATT discovery. Wrong Mac IDs are skipped;
+        // a queued unlock is only sealed once that identity is adopted.
         adopt(first)
         if first.state != .connected {
             central?.connect(first, options: nil)

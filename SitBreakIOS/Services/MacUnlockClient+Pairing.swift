@@ -1,4 +1,5 @@
 import CoreBluetooth
+import CryptoKit
 import Foundation
 import SitBreakCore
 
@@ -9,23 +10,27 @@ extension MacUnlockClient {
 
     func applyPairedCredential(_ credential: PairedMacCredential?) {
         self.credential = credential
+        pendingUnlocks.adopt(for: credential)
+        persistQueuedUnlock()
+        applyQueuedUnlockToWrites()
         if credential == nil {
             pairingCode = nil
-            challengeNonce = nil
-            writeCounter = 0
+            resetLinkSecrets()
             if state != .poweredOff, state != .unauthorized, state != .versionMismatch {
                 state = .unpaired
             }
             return
         }
         skippedPeripheralIDs.removeAll()
-        if keepAliveEnabled || writes.hasPending {
+        if shouldRetryMacLink {
             startCentralAndScan(timeout: 30)
         }
     }
 
     func beginPairing(with code: PairingCode) {
         pairingCode = code
+        pairingPrivateKeyRaw = nil
+        pairingPeerPublic = nil
         skippedPeripheralIDs.removeAll()
         peekOnly = false
         keepAliveEnabled = true
@@ -34,6 +39,8 @@ extension MacUnlockClient {
 
     func cancelPairing() {
         pairingCode = nil
+        pairingPrivateKeyRaw = nil
+        pairingPeerPublic = nil
         if credential == nil {
             state = .unpaired
             stopScan()
@@ -56,9 +63,13 @@ extension MacUnlockClient {
         case .notPairing:
             rejectCurrentPeripheral(keepSkipping: false)
         case .unpaired:
+            let hadCredential = credential != nil
             credential = nil
-            challengeNonce = nil
+            resetLinkSecrets()
             state = .unpaired
+            if hadCredential {
+                onCredentialInvalidated?()
+            }
             rejectCurrentPeripheral(keepSkipping: false)
         case .submitPairing:
             if let challengeCharacteristic {
@@ -68,6 +79,7 @@ extension MacUnlockClient {
             if let identity, credential?.secretEpoch != identity.secretEpoch {
                 credential = nil
                 state = .unpaired
+                onCredentialInvalidated?()
                 rejectCurrentPeripheral(keepSkipping: false)
                 return
             }
@@ -82,7 +94,9 @@ extension MacUnlockClient {
         challengeNonce = data
         writeCounter = 0
         if pairingCode != nil {
-            submitPairingProof()
+            if let pairingCharacteristic {
+                peripheral?.readValue(for: pairingCharacteristic)
+            }
             return
         }
         if unlockCharacteristic != nil || statusCharacteristic != nil {
@@ -95,25 +109,45 @@ extension MacUnlockClient {
     }
 
     func handlePairingResult(_ data: Data) {
-        guard let pairingCode, let challengeNonce, let identity = scannedIdentity else {
+        if let macPublic = try? PairingProof.decodeOffer(data) {
+            submitPairingHandshake(macPublic: macPublic)
+            return
+        }
+        guard let pairingCode,
+              let challengeNonce,
+              let identity = scannedIdentity,
+              let privateRaw = pairingPrivateKeyRaw,
+              let peerPublic = pairingPeerPublic,
+              let privateKey = try? PairingHandshake.privateKey(raw: privateRaw)
+        else {
             onPairingFailed?(CompanionPairingCopy.wrongCode)
             return
         }
-        guard let wrapped = try? PairingProof.decodeResult(data) else {
+        guard let sealed = try? PairingProof.decodeSealed(data),
+              let secret = try? PairingHandshake.openSecret(
+                sealed,
+                privateKey: privateKey,
+                peerPublic: peerPublic,
+                macID: identity.macID,
+                nonce: challengeNonce
+              ),
+              secret.count == PairedMacCredential.secretLength
+        else {
             onPairingFailed?(CompanionPairingCopy.wrongCode)
             rejectCurrentPeripheral(keepSkipping: true)
             return
         }
-        let secret = PairingProof.unwrapSecret(wrapped, code: pairingCode, macID: identity.macID, nonce: challengeNonce)
         let credential = PairedMacCredential(macID: identity.macID, secret: secret, secretEpoch: identity.secretEpoch)
         self.credential = credential
         self.pairingCode = nil
+        pairingPrivateKeyRaw = nil
+        pairingPeerPublic = nil
         onPaired?(credential)
         state = .connected
         flushPendingWrites()
     }
 
-    func submitPairingProof() {
+    func submitPairingHandshake(macPublic: Data) {
         guard let pairingCode, let pairingCharacteristic, let peripheral else { return }
         guard let nonce = challengeNonce else {
             if let challengeCharacteristic {
@@ -127,8 +161,24 @@ extension MacUnlockClient {
             }
             return
         }
-        let proof = PairingProof.make(code: pairingCode, macID: identity.macID, nonce: nonce)
-        peripheral.writeValue(PairingProof.encodeWrite(proof: proof), for: pairingCharacteristic, type: .withResponse)
+        let phoneKey = PairingHandshake.makePrivateKey()
+        guard let confirm = try? PairingHandshake.confirmTag(
+            privateKey: phoneKey,
+            peerPublic: macPublic,
+            code: pairingCode,
+            macID: identity.macID,
+            nonce: nonce
+        ) else {
+            onPairingFailed?(CompanionPairingCopy.wrongCode)
+            return
+        }
+        pairingPrivateKeyRaw = phoneKey.rawRepresentation
+        pairingPeerPublic = macPublic
+        peripheral.writeValue(
+            PairingProof.encodeWrite(phonePublicKey: PairingHandshake.publicKey(phoneKey), confirm: confirm),
+            for: pairingCharacteristic,
+            type: .withResponse
+        )
     }
 
     func finishPairingWrite(failed: Bool) {
@@ -153,13 +203,19 @@ extension MacUnlockClient {
         )
     }
 
+    func resetLinkSecrets() {
+        challengeNonce = nil
+        scannedIdentity = nil
+        writeCounter = 0
+        pairingPrivateKeyRaw = nil
+        pairingPeerPublic = nil
+    }
+
     func rejectCurrentPeripheral(keepSkipping: Bool) {
         if keepSkipping, let id = peripheral?.identifier {
             skippedPeripheralIDs.insert(id)
         }
-        challengeNonce = nil
-        scannedIdentity = nil
-        writeCounter = 0
+        resetLinkSecrets()
         identityCharacteristic = nil
         challengeCharacteristic = nil
         pairingCharacteristic = nil
@@ -173,5 +229,4 @@ extension MacUnlockClient {
             startCentralAndScan(timeout: 10)
         }
     }
-
 }

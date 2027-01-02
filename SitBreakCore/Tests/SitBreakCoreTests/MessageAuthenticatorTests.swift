@@ -67,19 +67,26 @@ struct MessageAuthenticatorTests {
         }
     }
 
-    @Test func wrapAndUnwrapSecret() throws {
-        let code = PairingCode(digits: "424242")!
-        let macID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
-        let secret = Data((0..<16).map { UInt8($0) })
-        let wrapped = PairingProof.wrapSecret(secret, code: code, macID: macID, nonce: nonce)
-        #expect(wrapped != secret)
-        #expect(PairingProof.unwrapSecret(wrapped, code: code, macID: macID, nonce: nonce) == secret)
-        let write = PairingProof.encodeWrite(proof: PairingProof.make(code: code, macID: macID, nonce: nonce))
-        #expect(try PairingProof.decodeWrite(write).count == 16)
-        let result = PairingProof.encodeResult(success: true, wrappedSecret: wrapped)
-        #expect(try PairingProof.decodeResult(result) == wrapped)
-        #expect(throws: SitBreakBLEProtocol.CodecError.malformed) {
-            try PairingProof.decodeResult(PairingProof.encodeResult(success: false, wrappedSecret: Data()))
-        }
+    @Test func replayGuardStartsEmptyThenRejectsDuplicates() {
+        var replay = ReplayGuard()
+        #expect(replay.accept(1))
+        #expect(!replay.accept(1))
+        #expect(!replay.accept(0))
+        #expect(replay.accept(2))
+    }
+
+    @Test func sealedConfigAndStartStillFitATT() {
+        let config = SitBreakBLEProtocol.encodeConfig(
+            .init(stepTarget: 150, aptResetEnabled: true, sitDurationMinutes: 45, holdForMicrophone: false, showLiveActivity: true)
+        )
+        let sealedConfig = AuthenticatedWrite.seal(payload: config, nonce: nonce, counter: 1, authenticator: authenticator)
+        let sealedStart = AuthenticatedWrite.seal(
+            payload: SitBreakBLEProtocol.encodeStart(.init()),
+            nonce: nonce,
+            counter: 2,
+            authenticator: authenticator
+        )
+        #expect(sealedConfig.count <= 20)
+        #expect(sealedStart.count <= 20)
     }
 }

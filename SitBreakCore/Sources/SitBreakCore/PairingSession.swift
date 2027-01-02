@@ -72,28 +72,25 @@ public struct PairingSession: Equatable, Sendable {
         }
     }
 
-    public mutating func submit(
-        proof: Data,
-        nonce: Data,
-        macID: UUID,
-        now: Date
-    ) -> Verdict {
+    public mutating func submit(valid: Bool, now: Date) -> Verdict {
         guard refresh(now: now) else { return .expired }
         guard case .listening(let code, let expiresAt, let failures) = phase else {
             return .idle
         }
         if failures >= Self.maxAttempts {
+            phase = .idle
             return .lockedOut
         }
-        if PairingProof.verify(proof: proof, code: code, macID: macID, nonce: nonce) {
+        if valid {
             phase = .idle
             return .accepted
         }
         let nextFailures = failures + 1
-        phase = .listening(code: code, expiresAt: expiresAt, failures: nextFailures)
         if nextFailures >= Self.maxAttempts {
+            phase = .idle
             return .lockedOut
         }
+        phase = .listening(code: code, expiresAt: expiresAt, failures: nextFailures)
         return .rejected
     }
 }
