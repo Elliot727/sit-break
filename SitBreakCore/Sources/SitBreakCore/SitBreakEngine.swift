@@ -85,7 +85,8 @@ public final class SitBreakEngine {
 
     /// The user is still in this sit. `idle` is HID idle and can start a break in the
     /// last few minutes, but wall time keeps counting. Reading at the desk does not
-    /// freeze or wipe the countdown.
+    /// freeze or wipe the countdown. HID idle at `settings.idleCreditThreshold`
+    /// still resets sitting so a long lunch is not a lock waiting at the desk.
     public func notePresent(idle seconds: TimeInterval, at date: Date? = nil) {
         let now = resolved(date)
         isActivelySitting = true
@@ -99,6 +100,7 @@ public final class SitBreakEngine {
         case .sitting, .approachingLock, .activeBreak:
             break
         }
+        if applyIdleCredit() { return }
         applyRules()
     }
 
@@ -108,6 +110,7 @@ public final class SitBreakEngine {
         isActivelySitting = false
         settle(upTo: now)
         currentIdle = max(0, seconds)
+        if applyIdleCredit() { return }
         applyRules()
     }
 
@@ -174,6 +177,22 @@ public final class SitBreakEngine {
 
     private func resolved(_ date: Date?) -> Date {
         date ?? clock.now
+    }
+
+    /// Lunch-length HID idle resets sitting, including in the approaching window.
+    /// An active overlay is left alone so unlock / skip keep working.
+    @discardableResult
+    private func applyIdleCredit() -> Bool {
+        guard phase == .sitting || phase == .approachingLock else { return false }
+        let decision = IdleCreditPolicy(settings: settings).decision(idleSeconds: currentIdle)
+        guard decision == .reset else { return false }
+        lastOutcome = nil
+        skipHoldStartedAt = nil
+        isActivelySitting = false
+        accumulatedActiveSit = 0
+        currentIdle = 0
+        enter(.idle)
+        return true
     }
 
     private func beginSitting() {

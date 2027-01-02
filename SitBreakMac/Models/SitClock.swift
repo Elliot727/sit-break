@@ -41,6 +41,8 @@ struct SitClock {
         }
         // Leave the manual clock where it is while paused. Moving it and ticking
         // later would add the whole hold, and the engine would lock immediately.
+        // Microphone hold uses the same skip: idle credit does not reset a sit
+        // while a call is holding the break.
         if !manualPaused && !microphoneHold {
             clock.advance(dt)
             let idle = cappedIdle(at: wall, idleMonitor: idleMonitor)
@@ -48,8 +50,8 @@ struct SitClock {
             let inSession = phaseNow == .sitting || phaseNow == .approachingLock
             let readyForBreak = phaseNow == .approachingLock && idle >= engine.timing.idleTriggerMin
             if !readyForBreak && (idle < 0.25 || inSession) {
-                // Keep counting through reading and other time without keyboard
-                // input. A few quiet minutes does not wipe the sit.
+                // Keep counting through reading. The engine still resets after
+                // `settings.idleCreditThreshold` of HID idle (lunch).
                 engine.notePresent(idle: idle < 0.25 ? 0 : idle, at: clock.now)
             } else {
                 engine.noteIdle(seconds: idle, at: clock.now)
