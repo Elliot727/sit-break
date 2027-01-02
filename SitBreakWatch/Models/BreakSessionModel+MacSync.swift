@@ -23,7 +23,7 @@ extension BreakSessionModel {
             adoptSteps(ble.remoteLiveSteps)
         }
         let linked = ble.isConnected
-        if phase == .walking, linked, !wasLinked {
+        if phase == .walking, linked, !wasLinked, isCountingWalk {
             refreshLocalSteps()
         }
         wasLinked = linked
@@ -46,7 +46,7 @@ extension BreakSessionModel {
             // Skip returns to sitting within a tick, so a missed "skipped" packet
             // still ends the walk. Leave the complete screen alone.
             guard sawMacBreak else { return }
-            if phase == .sending {
+            if phase == .sending || !isCountingWalk {
                 sawMacBreak = false
                 markUnlocked()
                 return

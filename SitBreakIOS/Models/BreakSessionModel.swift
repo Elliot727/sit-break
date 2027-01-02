@@ -17,7 +17,14 @@ final class BreakSessionModel {
     var isConnected = false
     var needsRetry = false
     var watchCompanionStatus: WatchCompanionStatus = .unknown
+    var walkReachability = WalkReachability()
+    var walkDecision = WalkOwnerDecision(owner: .phone)
+    var lastWatchProgressAt: Date?
+    var handoverTask: Task<Void, Never>?
     var successHapticTick = 0
+
+    var walkOwner: WalkOwner { walkDecision.owner }
+    var isCountingWalk: Bool { walkDecision.isCounting(on: .phone) }
 
     let ble: any MacUnlockTransport
     let cues = [
@@ -140,7 +147,7 @@ final class BreakSessionModel {
     func onIdleDisappear() {}
 
     func foregrounded() {
-        if phase == .walking {
+        if phase == .walking, isCountingWalk {
             refreshLocalSteps()
         }
         tickAPT()

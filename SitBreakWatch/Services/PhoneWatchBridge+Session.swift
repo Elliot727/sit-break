@@ -5,7 +5,7 @@ import WatchConnectivity
 extension PhoneWatchBridge {
     func send(event: String, count: Int? = nil, breakID: Int) {
         guard WatchConnectivityClient.isSupported else { return }
-        outbound.enqueue(event: event, count: count, breakID: breakID)
+        outbound.enqueue(event: event, count: count, breakID: breakID, walkOwner: session.walkOwner)
         flushQueued()
     }
 
@@ -18,12 +18,17 @@ extension PhoneWatchBridge {
     }
 
     @discardableResult
-    func handle(event: String?, count: Int, breakID: Int) -> CompanionLinkAction? {
+    func handle(event: String?, count: Int, breakID: Int, walkOwner: WalkOwner? = nil) -> CompanionLinkAction? {
+        if let walkOwner {
+            session.notePeerOwner(walkOwner)
+        }
         let action = updateRouting { $0.receive(event: event, count: count, breakID: breakID) }
         switch action {
         case .start:
-            session.startBreak(fromRemote: true, relayToMac: true)
+            session.startBreak(fromRemote: true, declaredOwner: walkOwner)
         case .end:
+            session.completeFromPeer()
+        case .cancel:
             session.cancelBreak(fromRemote: true)
         case .steps(let count):
             session.adoptSteps(count)
@@ -72,12 +77,20 @@ extension PhoneWatchBridge {
             session.applyRemoteDue(nil, stepTarget: stepTarget)
         case "startBreak":
             guard age <= WatchBreakContext.staleLimit else { return }
-            guard handle(event: "startBreak", count: 0, breakID: breakID) == .start else { return }
+            guard handle(
+                event: "startBreak",
+                count: 0,
+                breakID: breakID,
+                walkOwner: context.walkOwner
+            ) == .start else { return }
             session.applyRemoteBreakStarted(stepTarget: stepTarget)
         case "endBreak":
             guard age <= WatchBreakContext.staleLimit else { return }
-            guard handle(event: "endBreak", count: 0, breakID: breakID) == .end else { return }
+            guard handle(event: "endBreak", count: 0, breakID: breakID, walkOwner: context.walkOwner) == .end else { return }
             session.applyRemoteDue(nil, stepTarget: stepTarget)
+        case "cancelBreak":
+            guard age <= WatchBreakContext.staleLimit else { return }
+            _ = handle(event: "cancelBreak", count: 0, breakID: breakID, walkOwner: context.walkOwner)
         default:
             break
         }
@@ -87,7 +100,12 @@ extension PhoneWatchBridge {
         let parsed = WatchConnectivityPayload.parsed(message)
         Task { @MainActor in
             guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
-            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
+            self.handle(
+                event: parsed.event,
+                count: parsed.count,
+                breakID: parsed.breakID,
+                walkOwner: parsed.walkOwner
+            )
         }
     }
 
@@ -95,7 +113,12 @@ extension PhoneWatchBridge {
         let parsed = WatchConnectivityPayload.parsed(userInfo)
         Task { @MainActor in
             guard WatchBreakContext.isFresh(parsed.sentAt) else { return }
-            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
+            self.handle(
+                event: parsed.event,
+                count: parsed.count,
+                breakID: parsed.breakID,
+                walkOwner: parsed.walkOwner
+            )
         }
     }
 }

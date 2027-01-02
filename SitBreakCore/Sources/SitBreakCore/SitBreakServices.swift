@@ -56,6 +56,7 @@ public protocol CompanionLinking: AnyObject {
     func activate()
     func pingStartBreak()
     func pingEndBreak()
+    func pingCancelBreak()
     func pingSteps(_ count: Int)
     /// Tells the other device when the sit countdown hits zero. `nil` means not counting.
     func pingBreakDue(_ date: Date?, stepTarget: Int)

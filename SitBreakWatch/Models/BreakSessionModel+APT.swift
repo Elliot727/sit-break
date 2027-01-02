@@ -11,6 +11,7 @@ extension BreakSessionModel {
 
     /// Shows the posture screen at 30s without starting the clock (watchOS 11 Double Tap / Start).
     func prepareAPT() {
+        guard isCountingWalk else { return }
         guard phase == .walking else { return }
         phase = .aptReset
         aptDeadline = nil
@@ -19,6 +20,7 @@ extension BreakSessionModel {
     }
 
     func beginAPT() {
+        guard isCountingWalk else { return }
         guard phase == .walking || phase == .aptReset else { return }
         guard aptDeadline == nil else { return }
         phase = .aptReset
@@ -56,6 +58,8 @@ extension BreakSessionModel {
 
     func finishResetAndUnlock() {
         stopTimers()
+        guard walkDecision.shouldSendUnlock(on: .watch) else { return }
+        walkDecision = walkDecision.notingUnlockSent()
         phase = .sending
         ble.sendUnlock(steps: max(steps, settings.stepTarget), aptResetCompleted: aptResetCompleted)
     }

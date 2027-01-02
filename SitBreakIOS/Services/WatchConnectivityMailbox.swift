@@ -10,12 +10,19 @@ struct WatchConnectivityMailbox {
 
     /// Latest sit state for the watch. Application context replaces the queue, so a
     /// sleeping watch still gets the current due time instead of a delayed user-info transfer.
-    mutating func storeContext(event: String, dueAt: TimeInterval?, stepTarget: Int, breakID: Int) {
+    mutating func storeContext(
+        event: String,
+        dueAt: TimeInterval?,
+        stepTarget: Int,
+        breakID: Int,
+        walkOwner: WalkOwner? = nil
+    ) {
         latestContext = CompanionWireMessage(
             event: event,
             breakID: breakID,
             dueAt: dueAt,
-            stepTarget: stepTarget
+            stepTarget: stepTarget,
+            walkOwner: walkOwner
         )
         pushStoredContext()
     }
@@ -25,8 +32,8 @@ struct WatchConnectivityMailbox {
         WatchConnectivityClient.updateContext(latestContext)
     }
 
-    mutating func send(event: String, count: Int? = nil, breakID: Int) {
-        queued.append(CompanionWireMessage(event: event, breakID: breakID, count: count))
+    mutating func send(event: String, count: Int? = nil, breakID: Int, walkOwner: WalkOwner? = nil) {
+        queued.append(CompanionWireMessage(event: event, breakID: breakID, count: count, walkOwner: walkOwner))
         flushQueued()
     }
 

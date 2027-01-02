@@ -23,6 +23,10 @@ extension PhoneWatchBridge {
         publishWatchState(from: session, activation: Self.activation(from: session.activationState))
     }
 
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        publishWatchState(from: session, activation: Self.activation(from: session.activationState))
+    }
+
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
         publishWatchState(from: session, activation: .pending)
         Task { @MainActor in
@@ -42,7 +46,12 @@ extension PhoneWatchBridge {
         let parsed = WatchConnectivityPayload.parsed(message)
         Task { @MainActor in
             guard self.mailbox.isFresh(parsed.sentAt) else { return }
-            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
+            self.handle(
+                event: parsed.event,
+                count: parsed.count,
+                breakID: parsed.breakID,
+                walkOwner: parsed.walkOwner
+            )
         }
     }
 
@@ -50,7 +59,12 @@ extension PhoneWatchBridge {
         let parsed = WatchConnectivityPayload.parsed(userInfo)
         Task { @MainActor in
             guard self.mailbox.isFresh(parsed.sentAt) else { return }
-            self.handle(event: parsed.event, count: parsed.count, breakID: parsed.breakID)
+            self.handle(
+                event: parsed.event,
+                count: parsed.count,
+                breakID: parsed.breakID,
+                walkOwner: parsed.walkOwner
+            )
         }
     }
 
@@ -69,8 +83,14 @@ extension PhoneWatchBridge {
             isInstalled: session.isWatchAppInstalled,
             activation: activation
         )
+        let reachability = WalkReachability(
+            isPaired: session.isPaired,
+            isWatchAppInstalled: session.isWatchAppInstalled,
+            isReachable: session.isReachable
+        )
         Task { @MainActor in
             self.session.watchCompanionStatus = status
+            self.session.noteWatchReachability(reachability)
         }
     }
 }

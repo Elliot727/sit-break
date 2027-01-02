@@ -2,45 +2,50 @@ import Foundation
 import SitBreakCore
 
 extension BreakSessionModel {
-    func startBreak(fromRemote: Bool = false, relayToMac: Bool = false) {
-        let tellMac = !fromRemote || relayToMac
+    func startBreak(fromRemote: Bool = false, relayToMac: Bool = false, declaredOwner: WalkOwner? = nil) {
         if phase == .complete {
             // The done screen stays until a new break actually starts. A leftover
             // notification tap must not lock the Mac again.
             guard fromRemote else { return }
         } else if phase != .idle {
-            if tellMac, phase == .walking { ble.sendStartBreak() }
+            if isCountingWalk, relayToMac || !fromRemote, phase == .walking {
+                ble.sendStartBreak()
+            }
+            if let declaredOwner {
+                notePeerOwner(declaredOwner)
+            }
             return
         }
         guard canStartBreak else { return }
         hapticPlayed = false
         aptResetCompleted = false
-        let carried = max(carriedSteps, ble.remoteLiveSteps)
+        walkDecision = WalkOwnerDecision(
+            owner: WalkOwnerPolicy.startFromPeer(
+                device: .phone,
+                declaredOwner: declaredOwner,
+                reachability: walkReachability
+            )
+        )
+        let seeded = BreakWalkMerge.baseline(
+            carried: carriedSteps,
+            remoteLiveSteps: ble.remoteLiveSteps,
+            stepTarget: settings.stepTarget
+        )
         steps = 0
-        carriedSteps = 0
-        stepBaseline = min(settings.stepTarget, max(0, carried))
+        carriedSteps = seeded.carried
+        stepBaseline = seeded.baseline
         stepOrigin = Date()
         phase = .walking
         ble.prepareForBreak()
-        if tellMac { ble.sendStartBreak() }
+        if isCountingWalk {
+            ble.sendStartBreak()
+        }
         if !fromRemote { companion?.pingStartBreak() }
         if stepBaseline > 0 { applyTotal(stepBaseline, broadcast: false) }
-        let origin = stepOrigin
-        stepTask?.cancel()
-        stepPoll?.cancel()
-        stepTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            for await liveSteps in self.stepCounter.updates(from: origin) {
-                self.handleSteps(liveSteps)
-            }
-        }
-        stepPoll = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.phase == .walking {
-                let count = await self.stepCounter.cumulativeSteps(since: origin)
-                guard !Task.isCancelled else { return }
-                self.handleSteps(count)
-                try? await Task.sleep(for: .seconds(1))
-            }
+        if isCountingWalk {
+            startPedometer(from: stepOrigin)
+        } else {
+            startHandoverWatch()
         }
         refreshLiveActivity()
     }
@@ -51,41 +56,57 @@ extension BreakSessionModel {
         abandonWalk()
     }
 
+    func completeFromPeer() {
+        guard phase == .walking || phase == .aptReset || phase == .sending else { return }
+        showComplete()
+    }
+
     func retryUnlock() {
+        guard walkDecision.shouldSendUnlock(on: .phone) else { return }
+        walkDecision = walkDecision.notingUnlockSent()
         ble.sendUnlock(steps: steps, aptResetCompleted: aptResetCompleted)
         phase = .sending
         refreshLiveActivity()
     }
 
     func adoptSteps(_ liveSteps: Int) {
-        let remote = max(0, liveSteps)
-        carriedSteps = max(carriedSteps, remote)
+        let adopted = BreakWalkMerge.adopt(carried: carriedSteps, liveSteps: liveSteps)
+        carriedSteps = adopted.carried
+        lastWatchProgressAt = Date()
         guard phase == .walking else { return }
-        applyTotal(remote, broadcast: false)
+        applyTotal(adopted.remote, broadcast: false)
     }
 
 #if targetEnvironment(simulator)
     func debugAddSteps(_ amount: Int = 10) {
-        applyTotal(steps + amount, broadcast: true)
+        applyTotal(steps + amount, broadcast: isCountingWalk)
     }
 #endif
 
     func handleSteps(_ localSinceJoin: Int) {
-        guard phase == .walking else { return }
-        applyTotal(stepBaseline + max(0, localSinceJoin), broadcast: true)
+        guard phase == .walking, isCountingWalk else { return }
+        applyTotal(BreakWalkMerge.localTotal(baseline: stepBaseline, localSinceJoin: localSinceJoin), broadcast: true)
     }
 
     func applyTotal(_ total: Int, broadcast: Bool) {
-        let merged = min(settings.stepTarget, max(steps, max(0, total)))
-        guard merged > steps else { return }
-        steps = merged
-        carriedSteps = max(carriedSteps, steps)
-        if broadcast {
+        guard let merged = BreakWalkMerge.applied(
+            current: steps,
+            incoming: total,
+            stepTarget: settings.stepTarget,
+            carried: carriedSteps
+        ) else { return }
+        steps = merged.steps
+        carriedSteps = merged.carried
+        if broadcast, isCountingWalk {
             companion?.pingSteps(steps)
             ble.sendSteps(steps)
         }
         if steps >= settings.stepTarget {
             stepCounter.stop()
+            guard isCountingWalk else {
+                refreshLiveActivity()
+                return
+            }
             if settings.aptResetEnabled {
                 beginAPT()
             } else {
@@ -97,11 +118,121 @@ extension BreakSessionModel {
     }
 
     func refreshLocalSteps() {
+        guard isCountingWalk else { return }
         let origin = stepOrigin
         Task { @MainActor [weak self] in
             guard let self else { return }
             let count = await self.stepCounter.cumulativeSteps(since: origin)
             self.handleSteps(count)
         }
+    }
+
+    func noteWatchReachability(_ reachability: WalkReachability) {
+        let appeared = !walkReachability.isReachable && reachability.isReachable
+        walkReachability = reachability
+        if appeared, phase == .walking || phase == .aptReset || phase == .sending {
+            walkDecision = WalkOwnerDecision(
+                owner: WalkOwnerPolicy.watchAppeared(current: walkOwner),
+                carriedSteps: walkDecision.carriedSteps,
+                didSendUnlock: walkDecision.didSendUnlock
+            )
+        }
+        if phase == .walking, !isCountingWalk {
+            considerHandover(now: Date())
+        }
+    }
+
+    func notePeerOwner(_ owner: WalkOwner) {
+        let next = WalkOwnerPolicy.applyPeerOwner(current: walkOwner, declared: owner)
+        guard next != walkOwner else { return }
+        applyOwner(next, carried: steps)
+    }
+
+    func startHandoverWatch() {
+        lastWatchProgressAt = Date()
+        handoverTask?.cancel()
+        handoverTask = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.phase == .walking, !self.isCountingWalk {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self.considerHandover(now: Date())
+            }
+        }
+    }
+
+    func considerHandover(now: Date) {
+        guard phase == .walking, !isCountingWalk else { return }
+        guard steps < settings.stepTarget else { return }
+        let silentFor = now.timeIntervalSince(lastWatchProgressAt ?? now)
+        guard let taken = WalkOwnerPolicy.considerHandover(
+            current: walkOwner,
+            watchReachable: walkReachability.isReachable,
+            silentFor: silentFor,
+            macLocked: ble.remotePhase == .activeBreak,
+            lastKnownSteps: max(steps, ble.remoteLiveSteps)
+        ) else { return }
+        applyOwner(.phone, carried: taken.carriedSteps)
+    }
+
+    func applyOwner(_ owner: WalkOwner, carried: Int) {
+        let wasCounting = isCountingWalk
+        walkDecision = WalkOwnerDecision(
+            owner: owner,
+            carriedSteps: carried,
+            didSendUnlock: walkDecision.didSendUnlock
+        )
+        let counting = isCountingWalk
+        if wasCounting, !counting {
+            stopPedometerOnly()
+            stopTimers()
+            if phase == .aptReset {
+                phase = .walking
+            }
+            startHandoverWatch()
+            return
+        }
+        guard counting, !wasCounting, phase == .walking else { return }
+        let seeded = BreakWalkMerge.baseline(
+            carried: carried,
+            remoteLiveSteps: ble.remoteLiveSteps,
+            stepTarget: settings.stepTarget
+        )
+        carriedSteps = seeded.carried
+        stepBaseline = seeded.baseline
+        stepOrigin = Date()
+        if stepBaseline > steps {
+            applyTotal(stepBaseline, broadcast: false)
+        }
+        startPedometer(from: stepOrigin)
+        companion?.pingStartBreak()
+    }
+
+    func startPedometer(from origin: Date) {
+        handoverTask?.cancel()
+        handoverTask = nil
+        stepTask?.cancel()
+        stepPoll?.cancel()
+        stepTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            for await liveSteps in self.stepCounter.updates(from: origin) {
+                self.handleSteps(liveSteps)
+            }
+        }
+        stepPoll = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.phase == .walking, self.isCountingWalk {
+                let count = await self.stepCounter.cumulativeSteps(since: origin)
+                guard !Task.isCancelled else { return }
+                self.handleSteps(count)
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    func stopPedometerOnly() {
+        stepTask?.cancel()
+        stepTask = nil
+        stepPoll?.cancel()
+        stepPoll = nil
+        stepCounter.stop()
     }
 }

@@ -38,7 +38,13 @@ final class BreakSessionModel {
     var countedBreak = false
     var hapticPlayed = false
     var sawMacBreak = false
+    var walkReachability = WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: true)
+    var walkDecision = WalkOwnerDecision(owner: .watch)
+    var lastPeerOwner: WalkOwner?
     var alertPlan = BreakAlertPlanner()
+
+    var walkOwner: WalkOwner { walkDecision.owner }
+    var isCountingWalk: Bool { walkDecision.isCounting(on: .watch) }
     /// Steps that arrived before this watch entered the walk, usually from the phone.
     var carriedSteps = 0
     /// Remote total at the moment this watch's pedometer started. New steps add to it.
@@ -104,10 +110,12 @@ final class BreakSessionModel {
             Task { @MainActor in
                 guard let self else { return }
                 let alreadyWalking = self.phase == .walking || self.phase == .aptReset || self.phase == .sending
-                self.startBreak(fromRemote: true)
+                self.startBreak(fromRemote: true, declaredOwner: self.lastPeerOwner)
                 guard !alreadyWalking else { return }
                 self.performAlert(self.alertPlan.breakStarted(stepTarget: self.settings.stepTarget))
-                self.companion?.pingStartBreak()
+                if self.isCountingWalk {
+                    self.companion?.pingStartBreak()
+                }
             }
         }
         ble.onUnlocked = { [weak self] in
@@ -157,7 +165,7 @@ final class BreakSessionModel {
 
     func foregrounded() {
         keepRuntimeAlive()
-        if phase == .walking {
+        if phase == .walking, isCountingWalk {
             refreshLocalSteps()
         }
         tickAPT()

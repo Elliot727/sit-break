@@ -6,13 +6,20 @@ struct WatchCompanionOutbound {
     var ready = false
     private(set) var queued: [CompanionWireMessage] = []
 
-    mutating func enqueue(event: String, count: Int? = nil, breakID: Int, now: Date = Date()) {
+    mutating func enqueue(
+        event: String,
+        count: Int? = nil,
+        breakID: Int,
+        walkOwner: WalkOwner? = nil,
+        now: Date = Date()
+    ) {
         queued.append(
             CompanionWireMessage(
                 event: event,
                 breakID: breakID,
                 sentAt: now.timeIntervalSince1970,
-                count: count
+                count: count,
+                walkOwner: walkOwner
             )
         )
     }

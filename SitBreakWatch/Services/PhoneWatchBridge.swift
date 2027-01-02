@@ -21,7 +21,10 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
 
     func activate() {
         UNUserNotificationCenter.current().delegate = self
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(
+            options: [.alert, .sound],
+            completionHandler: Self.ignoreAuthorization
+        )
         WatchConnectivityClient.activate(delegate: self)
     }
 
@@ -35,6 +38,13 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
         guard id > 0 else { return }
         updateRouting { $0.markEnded(id: id) }
         send(event: "endBreak", breakID: id)
+    }
+
+    func pingCancelBreak() {
+        let id = routing.currentBreakID
+        guard id > 0 else { return }
+        updateRouting { $0.markEnded(id: id) }
+        send(event: "cancelBreak", breakID: id)
     }
 
     func pingSteps(_ count: Int) {
@@ -67,6 +77,8 @@ final class PhoneWatchBridge: NSObject, CompanionLinking, WCSessionDelegate, UNU
             )
         }
     }
+
+    nonisolated private static func ignoreAuthorization(_ granted: Bool, error: Error?) {}
 
     @discardableResult
     func updateRouting<T>(_ mutate: (inout CompanionBreakRouting) -> T) -> T {
