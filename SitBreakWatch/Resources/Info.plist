@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Take a Lap uses Bluetooth to unlock the Mac after you hit your step target.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Take a Lap starts a walking workout so steps keep counting with your wrist down.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Take a Lap starts a walking workout so steps keep counting with your wrist down.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Take a Lap counts steps on Apple Watch to verify you stood up and walked.</string>
 	<key>WKApplication</key>
@@ -30,9 +34,14 @@
 	<string>com.madebyelliot.SitBreak.ios</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>physical-therapy</string>
+		<string>workout</string>
 	</array>
 	<key>WKExtendedRuntimeSession</key>
 	<dict>

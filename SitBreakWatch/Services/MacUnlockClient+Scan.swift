@@ -24,7 +24,6 @@ extension MacUnlockClient {
         peekOnly = false
         keepAliveEnabled = true
         didWriteUnlock = false
-        pendingUnlock = nil
         walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }
@@ -53,7 +52,14 @@ extension MacUnlockClient {
     func startCentralAndScan(timeout: TimeInterval) {
         scanTask?.cancel()
         if central == nil {
-            central = CBCentralManager(delegate: self, queue: .main, options: nil)
+            central = CBCentralManager(
+                delegate: self,
+                queue: .main,
+                options: [
+                    CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier,
+                    CBCentralManagerOptionShowPowerAlertKey: false,
+                ]
+            )
         } else {
             scanIfPoweredOn()
         }
@@ -130,6 +136,23 @@ extension MacUnlockClient {
 
     func stopScan() {
         central?.stopScan()
+    }
+
+    func applyRestoredIdentifiers(_ ids: [UUID]) {
+        guard let first = central?.retrievePeripherals(withIdentifiers: ids).first else {
+            if keepAliveEnabled || writes.hasPending {
+                startCentralAndScan(timeout: 10)
+            }
+            return
+        }
+        peripheral = first
+        first.delegate = self
+        state = .connecting
+        if first.state == .connected {
+            first.discoverServices([serviceUUID])
+        } else {
+            central?.connect(first, options: nil)
+        }
     }
 
     func handleDiscovered(_ id: UUID) {

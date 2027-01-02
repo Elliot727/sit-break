@@ -41,6 +41,8 @@ final class BreakSessionModel {
     var walkReachability = WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: true)
     var walkDecision = WalkOwnerDecision(owner: .watch)
     var lastPeerOwner: WalkOwner?
+    var lastPeerProgressAt: Date?
+    var handoverTask: Task<Void, Never>?
     var alertPlan = BreakAlertPlanner()
 
     var walkOwner: WalkOwner { walkDecision.owner }
@@ -100,7 +102,7 @@ final class BreakSessionModel {
     ) {
         let ble = ble ?? MacUnlockClient()
         let stepCounter = stepCounter ?? PedometerStepCounter()
-        let runtime = runtime ?? ExtendedRuntimeController()
+        let runtime = runtime ?? WatchWalkRuntime()
         let notifier = notifier ?? WatchBreakNotifier()
         self.ble = ble
         self.stepCounter = stepCounter

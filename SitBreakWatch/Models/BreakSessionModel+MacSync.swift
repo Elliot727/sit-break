@@ -20,6 +20,7 @@ extension BreakSessionModel {
             }
         }
         if phase == .walking, ble.remoteLiveSteps > steps {
+            lastPeerProgressAt = Date()
             adoptSteps(ble.remoteLiveSteps)
         }
         let linked = ble.isConnected

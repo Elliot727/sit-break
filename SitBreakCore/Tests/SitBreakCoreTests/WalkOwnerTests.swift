@@ -4,12 +4,14 @@ import Testing
 
 @Suite
 struct WalkOwnerTests {
+    private let installed = WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: false)
     private let reachable = WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: true)
     private let none = WalkReachability()
 
-    @Test func watchReachableMeansWatchOwns() {
+    @Test func pairedInstalledWatchOwnsEvenIfUnreachable() {
+        #expect(WalkOwnerPolicy.start(device: .phone, reachability: installed) == .watch)
         #expect(WalkOwnerPolicy.start(device: .phone, reachability: reachable) == .watch)
-        #expect(WalkOwnerPolicy.start(device: .watch, reachability: reachable) == .watch)
+        #expect(WalkOwnerPolicy.start(device: .watch, reachability: installed) == .watch)
         let decision = WalkOwnerDecision(owner: .watch)
         #expect(decision.isCounting(on: .watch))
         #expect(!decision.isCounting(on: .phone))
@@ -17,18 +19,43 @@ struct WalkOwnerTests {
 
     @Test func noWatchMeansPhoneOwns() {
         #expect(WalkOwnerPolicy.start(device: .phone, reachability: none) == .phone)
-        #expect(WalkOwnerPolicy.start(device: .phone, reachability: WalkReachability(isPaired: true, isWatchAppInstalled: true, isReachable: false)) == .phone)
         #expect(WalkOwnerPolicy.start(device: .phone, reachability: WalkReachability(isPaired: true, isWatchAppInstalled: false, isReachable: true)) == .phone)
         let decision = WalkOwnerDecision(owner: .phone)
         #expect(decision.isCounting(on: .phone))
         #expect(!decision.isCounting(on: .watch))
     }
 
-    @Test func watchDropMidWalkHandsPhoneCarriedSteps() {
+    @Test func watchClaimBeatsPhoneOwner() {
+        #expect(WalkOwnerPolicy.applyPeerOwner(current: .phone, declared: .watch) == .watch)
+        #expect(WalkOwnerPolicy.startFromPeer(device: .watch, declaredOwner: .phone, reachability: none) == .watch)
+        let claimed = WalkOwnerPolicy.watchClaim(lastKnownSteps: 40)
+        #expect(claimed.owner == .watch)
+        #expect(claimed.carriedSteps == 40)
+        let seeded = BreakWalkMerge.baseline(carried: claimed.carriedSteps, remoteLiveSteps: 12, stepTarget: 150)
+        #expect(seeded.baseline == 40)
+    }
+
+    @Test func phoneDeclarationDoesNotStealFromWatch() {
+        #expect(WalkOwnerPolicy.applyPeerOwner(current: .watch, declared: .phone) == .watch)
+    }
+
+    @Test func installedWatchSilenceDoesNotHandPhone() {
         #expect(
             WalkOwnerPolicy.considerHandover(
                 current: .watch,
-                watchReachable: false,
+                watchCanOwn: true,
+                silentFor: 30,
+                macLocked: true,
+                lastKnownSteps: 40
+            ) == nil
+        )
+    }
+
+    @Test func watchUninstalledSilenceHandsPhoneCarriedSteps() {
+        #expect(
+            WalkOwnerPolicy.considerHandover(
+                current: .watch,
+                watchCanOwn: false,
                 silentFor: 9,
                 macLocked: true,
                 lastKnownSteps: 40
@@ -36,30 +63,46 @@ struct WalkOwnerTests {
         )
         let taken = WalkOwnerPolicy.considerHandover(
             current: .watch,
-            watchReachable: false,
+            watchCanOwn: false,
             silentFor: 10,
             macLocked: true,
             lastKnownSteps: 40
         )
         #expect(taken?.owner == .phone)
         #expect(taken?.carriedSteps == 40)
-        let seeded = BreakWalkMerge.baseline(carried: taken?.carriedSteps ?? 0, remoteLiveSteps: 12, stepTarget: 150)
-        #expect(seeded.baseline == 40)
     }
 
-    @Test func watchAppearingMidPhoneWalkDoesNotSteal() {
-        #expect(WalkOwnerPolicy.watchAppeared(current: .phone) == .phone)
-        #expect(WalkOwnerPolicy.applyPeerOwner(current: .phone, declared: .watch) == .phone)
+    @Test func phoneSilentLetsWatchTakeOver() {
         #expect(
-            WalkOwnerPolicy.startFromPeer(device: .watch, declaredOwner: .phone, reachability: reachable) == .phone
-        )
-        #expect(
-            WalkOwnerPolicy.considerHandover(
+            WalkOwnerPolicy.considerWatchTakeover(
                 current: .phone,
-                watchReachable: false,
+                silentFor: 9,
+                macLocked: true,
+                lastKnownSteps: 55
+            ) == nil
+        )
+        let taken = WalkOwnerPolicy.considerWatchTakeover(
+            current: .phone,
+            silentFor: 10,
+            macLocked: true,
+            lastKnownSteps: 55
+        )
+        #expect(taken?.owner == .watch)
+        #expect(taken?.carriedSteps == 55)
+        #expect(
+            WalkOwnerPolicy.considerWatchTakeover(
+                current: .watch,
                 silentFor: 30,
                 macLocked: true,
-                lastKnownSteps: 80
+                lastKnownSteps: 55
+            ) == nil
+        )
+        #expect(
+            WalkOwnerPolicy.considerWatchTakeover(
+                current: .phone,
+                silentFor: 10,
+                macLocked: false,
+                lastKnownSteps: 55
             ) == nil
         )
     }
@@ -79,15 +122,6 @@ struct WalkOwnerTests {
         #expect(!phone.shouldSendUnlock(on: .phone))
     }
 
-    @Test func peerDeclaredOwnerWinsOnStart() {
-        #expect(
-            WalkOwnerPolicy.startFromPeer(device: .watch, declaredOwner: .watch, reachability: none) == .watch
-        )
-        #expect(
-            WalkOwnerPolicy.applyPeerOwner(current: .watch, declared: .phone) == .phone
-        )
-    }
-
     @Test func freshWatchStartWithoutPeerStillOwns() {
         #expect(
             WalkOwnerPolicy.startFromPeer(device: .watch, declaredOwner: nil, reachability: none) == .watch
@@ -97,7 +131,7 @@ struct WalkOwnerTests {
     @Test func handoverRunsEvenAfterStepTargetIsMet() {
         let taken = WalkOwnerPolicy.considerHandover(
             current: .watch,
-            watchReachable: false,
+            watchCanOwn: false,
             silentFor: 10,
             macLocked: true,
             lastKnownSteps: 150
@@ -107,18 +141,8 @@ struct WalkOwnerTests {
         #expect(
             WalkOwnerPolicy.considerHandover(
                 current: .watch,
-                watchReachable: false,
                 silentFor: 10,
                 macLocked: false,
-                lastKnownSteps: 150
-            ) == nil
-        )
-        #expect(
-            WalkOwnerPolicy.considerHandover(
-                current: .watch,
-                watchReachable: true,
-                silentFor: 30,
-                macLocked: true,
                 lastKnownSteps: 150
             ) == nil
         )

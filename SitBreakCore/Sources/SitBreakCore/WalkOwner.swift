@@ -12,7 +12,9 @@ public enum WalkDevice: Equatable, Sendable {
     case watch
 }
 
-/// Live WatchConnectivity facts the phone uses to decide if the Watch can own a walk.
+/// WatchConnectivity pairing facts. Foreground `isReachable` is recorded but is
+/// not used to decide who owns a walk — the Watch app is usually unreachable
+/// with the wrist down.
 public struct WalkReachability: Equatable, Sendable {
     public var isPaired: Bool
     public var isWatchAppInstalled: Bool
@@ -24,8 +26,9 @@ public struct WalkReachability: Equatable, Sendable {
         self.isReachable = isReachable
     }
 
+    /// A paired Watch with Take a Lap can own the walk even if WCSession is not reachable.
     public var watchCanOwn: Bool {
-        isPaired && isWatchAppInstalled && isReachable
+        isPaired && isWatchAppInstalled
     }
 }
 
@@ -57,12 +60,13 @@ public struct WalkOwnerDecision: Equatable, Sendable {
     }
 }
 
-/// Pure ownership rules. One device counts; the other mirrors until a Watch drop.
+/// Pure ownership rules. The Watch takes precedence whenever it exists or claims.
 public enum WalkOwnerPolicy {
     public static let handoverSilence: TimeInterval = 10
 
     /// First assignment when a break starts.
-    /// On the Watch, the Watch itself owns unless a peer already declared otherwise.
+    /// On the Watch, the Watch itself always claims. On the phone, a paired
+    /// installed Watch owns even if `isReachable` is false.
     public static func start(device: WalkDevice, reachability: WalkReachability) -> WalkOwner {
         switch device {
         case .watch:
@@ -77,38 +81,54 @@ public enum WalkOwnerPolicy {
         declaredOwner: WalkOwner?,
         reachability: WalkReachability
     ) -> WalkOwner {
-        if let declaredOwner {
-            return declaredOwner
+        if device == .watch {
+            return .watch
+        }
+        if declaredOwner == .watch {
+            return .watch
         }
         return start(device: device, reachability: reachability)
     }
 
-    /// Watch became reachable while a walk is already owned. Never steal from the phone.
-    public static func watchAppeared(current: WalkOwner) -> WalkOwner {
-        current
+    /// A Watch that starts or joins the walk takes it. Phone-declared ownership never steals.
+    public static func applyPeerOwner(current: WalkOwner, declared: WalkOwner) -> WalkOwner {
+        if declared == .watch {
+            return .watch
+        }
+        return current
     }
 
-    /// Phone takes over after the Watch is silent and unreachable while the Mac is still locked.
-    /// Step count is not a gate: a Watch that drops during posture or unlock still needs a successor.
+    /// Immediate Watch claim, carrying the last known total.
+    public static func watchClaim(lastKnownSteps: Int) -> WalkOwnerDecision {
+        WalkOwnerDecision(owner: .watch, carriedSteps: max(0, lastKnownSteps))
+    }
+
+    /// Phone takes over after the Watch is silent while the Mac is still locked,
+    /// but only when there is no paired installed Watch. Wrist-down walks are
+    /// unreachable over WCSession; stealing would freeze the Watch mid-count.
     public static func considerHandover(
         current: WalkOwner,
-        watchReachable: Bool,
+        watchCanOwn: Bool = false,
         silentFor: TimeInterval,
         macLocked: Bool,
         lastKnownSteps: Int,
         silenceLimit: TimeInterval = handoverSilence
     ) -> WalkOwnerDecision? {
-        guard current == .watch else { return nil }
-        guard !watchReachable else { return nil }
+        guard current == .watch, !watchCanOwn else { return nil }
         guard macLocked, silentFor >= silenceLimit else { return nil }
         return WalkOwnerDecision(owner: .phone, carriedSteps: max(0, lastKnownSteps))
     }
 
-    /// Peer-declared owner mid-walk. The phone never yields to the Watch after it already owns.
-    public static func applyPeerOwner(current: WalkOwner, declared: WalkOwner) -> WalkOwner {
-        if current == .phone {
-            return .phone
-        }
-        return declared
+    /// Watch takes over after the phone is silent while the Mac is still locked.
+    public static func considerWatchTakeover(
+        current: WalkOwner,
+        silentFor: TimeInterval,
+        macLocked: Bool,
+        lastKnownSteps: Int,
+        silenceLimit: TimeInterval = handoverSilence
+    ) -> WalkOwnerDecision? {
+        guard current == .phone else { return nil }
+        guard macLocked, silentFor >= silenceLimit else { return nil }
+        return WalkOwnerDecision(owner: .watch, carriedSteps: max(0, lastKnownSteps))
     }
 }

@@ -13,6 +13,8 @@ extension BreakSessionModel {
             }
             if let declaredOwner {
                 notePeerOwner(declaredOwner)
+            } else if !isCountingWalk {
+                claimWalk()
             }
             return
         }
@@ -41,17 +43,12 @@ extension BreakSessionModel {
         stepOrigin = Date()
         phase = .walking
         ble.prepareForBreak()
-        if isCountingWalk {
-            ble.sendStartBreak()
-        }
         if !fromRemote { companion?.pingStartBreak() }
         if stepBaseline > 0 { applyTotal(stepBaseline, broadcast: false) }
         if isCountingWalk {
-            runtime.onExpired = nil
-            runtime.startFromUserAction()
-            startPedometer(from: stepOrigin)
+            beginCounting(fromUserAction: !fromRemote)
         } else {
-            runtime.invalidate()
+            startPhoneSilenceWatch()
         }
     }
 
@@ -69,6 +66,7 @@ extension BreakSessionModel {
     func adoptSteps(_ liveSteps: Int) {
         let adopted = BreakWalkMerge.adopt(carried: carriedSteps, liveSteps: liveSteps)
         carriedSteps = adopted.carried
+        lastPeerProgressAt = Date()
         guard phase == .walking else { return }
         applyTotal(adopted.remote, broadcast: false)
     }
@@ -131,11 +129,16 @@ extension BreakSessionModel {
         applyOwner(next)
     }
 
+    func claimWalk() {
+        let claimed = WalkOwnerPolicy.watchClaim(lastKnownSteps: max(steps, ble.remoteLiveSteps))
+        applyOwner(claimed.owner)
+    }
+
     func applyOwner(_ owner: WalkOwner) {
         let wasCounting = isCountingWalk
         walkDecision = WalkOwnerDecision(
             owner: owner,
-            carriedSteps: steps,
+            carriedSteps: max(steps, walkDecision.carriedSteps),
             didSendUnlock: walkDecision.didSendUnlock
         )
         if wasCounting, !isCountingWalk {
@@ -145,7 +148,78 @@ extension BreakSessionModel {
             if phase == .aptReset || phase == .sending {
                 phase = .walking
             }
+            startPhoneSilenceWatch()
+            return
         }
+        guard !wasCounting, isCountingWalk, phase == .walking || phase == .aptReset || phase == .sending else {
+            return
+        }
+        beginCounting(fromUserAction: false)
+    }
+
+    func beginCounting(fromUserAction: Bool) {
+        handoverTask?.cancel()
+        handoverTask = nil
+        let seeded = BreakWalkMerge.baseline(
+            carried: max(steps, carriedSteps),
+            remoteLiveSteps: ble.remoteLiveSteps,
+            stepTarget: settings.stepTarget
+        )
+        carriedSteps = seeded.carried
+        stepBaseline = seeded.baseline
+        stepOrigin = Date()
+        if stepBaseline > steps {
+            applyTotal(stepBaseline, broadcast: false)
+        }
+        ble.sendStartBreak()
+        companion?.pingStartBreak()
+        runtime.onExpired = { [weak self] in
+            self?.keepRuntimeAlive()
+        }
+        if fromUserAction {
+            runtime.startFromUserAction()
+        } else {
+            runtime.startInBackground()
+        }
+        if phase == .walking, isCountingWalk, steps >= settings.stepTarget {
+            if settings.aptResetEnabled {
+                if #available(watchOS 11.0, *) {
+                    prepareAPT()
+                } else {
+                    beginAPT()
+                }
+            } else {
+                aptResetCompleted = false
+                finishResetAndUnlock()
+            }
+            return
+        }
+        guard phase == .walking, isCountingWalk else { return }
+        startPedometer(from: stepOrigin)
+    }
+
+    func startPhoneSilenceWatch() {
+        lastPeerProgressAt = Date()
+        handoverTask?.cancel()
+        handoverTask = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.phase == .walking, !self.isCountingWalk {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self.considerWatchTakeover(now: Date())
+            }
+        }
+    }
+
+    func considerWatchTakeover(now: Date) {
+        guard phase == .walking, !isCountingWalk else { return }
+        let silentFor = now.timeIntervalSince(lastPeerProgressAt ?? now)
+        guard WalkOwnerPolicy.considerWatchTakeover(
+            current: walkOwner,
+            silentFor: silentFor,
+            macLocked: ble.remotePhase == .activeBreak,
+            lastKnownSteps: max(steps, ble.remoteLiveSteps)
+        ) != nil else { return }
+        claimWalk()
     }
 
     func startPedometer(from origin: Date) {

@@ -18,7 +18,6 @@ extension MacUnlockClient {
     func prepareForBreak() {
         peekOnly = false
         didWriteUnlock = false
-        pendingUnlock = nil
         walkUnlock.attach(macPhase: remotePhase)
         startCentralAndScan(timeout: 20)
     }

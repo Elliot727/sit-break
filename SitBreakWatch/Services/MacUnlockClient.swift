@@ -90,6 +90,8 @@ final class MacUnlockClient: NSObject, MacUnlockTransport {
     var scanTask: Task<Void, Never>?
     var didWriteUnlock = false
 
+    static let restoreIdentifier = "sitbreak.watch.central"
+
     let serviceUUID = CBUUID(nsuuid: SitBreakBLEProtocol.serviceUUID)
     let unlockUUID = CBUUID(nsuuid: SitBreakBLEProtocol.unlockCharacteristicUUID)
     let statusUUID = CBUUID(nsuuid: SitBreakBLEProtocol.statusCharacteristicUUID)

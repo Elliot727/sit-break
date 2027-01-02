@@ -9,6 +9,16 @@ extension MacUnlockClient: CBCentralManagerDelegate {
         }
     }
 
+    nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let ids = ((dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? [])
+            .map(\.identifier)
+        Task { @MainActor in
+            self.keepAliveEnabled = true
+            self.central?.delegate = self
+            self.applyRestoredIdentifiers(ids)
+        }
+    }
+
     nonisolated func centralManager(
         _ central: CBCentralManager,
         didDiscover peripheral: CBPeripheral,

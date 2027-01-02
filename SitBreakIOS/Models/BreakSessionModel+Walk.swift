@@ -128,29 +128,9 @@ extension BreakSessionModel {
     }
 
     func noteWatchReachability(_ reachability: WalkReachability) {
-        let appeared = !walkReachability.isReachable && reachability.isReachable
         walkReachability = reachability
-        if appeared, phase == .walking || phase == .aptReset || phase == .sending {
-            walkDecision = WalkOwnerDecision(
-                owner: WalkOwnerPolicy.watchAppeared(current: walkOwner),
-                carriedSteps: walkDecision.carriedSteps,
-                didSendUnlock: walkDecision.didSendUnlock
-            )
-            announceWalkOwnerIfCounting()
-        }
         if phase == .walking, !isCountingWalk {
             considerHandover(now: Date())
-        }
-    }
-
-    /// Tells a Watch that just showed up (or just started) that this phone already owns the walk.
-    func announceWalkOwnerIfCounting() {
-        guard isCountingWalk else { return }
-        switch phase {
-        case .walking, .aptReset, .sending:
-            companion?.pingStartBreak()
-        case .idle, .complete:
-            break
         }
     }
 
@@ -177,7 +157,7 @@ extension BreakSessionModel {
         let silentFor = now.timeIntervalSince(lastWatchProgressAt ?? now)
         guard let taken = WalkOwnerPolicy.considerHandover(
             current: walkOwner,
-            watchReachable: walkReachability.isReachable,
+            watchCanOwn: walkReachability.watchCanOwn,
             silentFor: silentFor,
             macLocked: ble.remotePhase == .activeBreak,
             lastKnownSteps: max(steps, ble.remoteLiveSteps)

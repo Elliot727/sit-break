@@ -4,9 +4,11 @@ extension BreakSessionModel {
     func keepRuntimeAlive() {
         guard isCountingWalk else { return }
         guard phase == .walking || phase == .aptReset || phase == .sending else { return }
+        runtime.onExpired = { [weak self] in
+            self?.keepRuntimeAlive()
+        }
         guard !runtime.isRunning else { return }
-        runtime.onExpired = nil
-        runtime.startFromUserAction()
+        runtime.startInBackground()
     }
 
     func retryUnlock() {
@@ -55,6 +57,8 @@ extension BreakSessionModel {
     }
 
     func stopMotionAndTimers() {
+        handoverTask?.cancel()
+        handoverTask = nil
         stepTask?.cancel()
         stepTask = nil
         stepPoll?.cancel()
